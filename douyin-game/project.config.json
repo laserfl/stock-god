@@ -1,0 +1,12 @@
+{
+  "description": "牛熊闯关 · 抖音原生小游戏",
+  "appid": "tt647d12c0fa0e0fb102",
+  "projectname": "niuxiong-chuangguan",
+  "compileType": "game",
+  "setting": {
+    "es6": true,
+    "urlCheck": false,
+    "minified": false,
+    "postcss": false
+  }
+}

@@ -1,0 +1,468 @@
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const { Store } = require('./store');
+const engine = require('./engine');
+const market = require('./market');
+const indicators = require('./indicators');
+const {
+  signToken, verifyToken, nowIso, round, weekKey, sanitizeNickname, defaultNickname
+} = require('./util');
+
+const MAX_BODY = 1024 * 1024;
+const VERSION = '0.2.0';
+const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
+const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
+
+function send(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    let raw = '';
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > MAX_BODY) {
+        reject(Object.assign(new Error('body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      raw += chunk;
+    });
+    req.on('end', () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('invalid json'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function bearer(req) {
+  const h = req.headers.authorization || '';
+  return h.startsWith('Bearer ') ? h.slice(7) : '';
+}
+
+function createApp(options = {}) {
+  const dataDir = options.dataDir || process.env.DATA_DIR || require('path').join(__dirname, '..', 'data');
+  const levelsFile = options.levelsFile || process.env.LEVELS_FILE || require('path').join(__dirname, '..', 'data', 'levels.json');
+  const secret = options.secret || process.env.TOKEN_SECRET || 'dev-secret-change-me';
+  const mockLogin = options.mockLogin ?? (process.env.MOCK_LOGIN === '1');
+  const adminPassword = options.adminPassword || process.env.ADMIN_PASSWORD || 'admin123';
+  const appid = process.env.DOUYIN_APPID || '';
+  const appsecret = process.env.DOUYIN_SECRET || '';
+  const serviceMode = process.env.SERVICE_MODE || 'all';
+
+  const store = new Store({ dataDir, levelsFile }).init();
+
+  function userAuth(req) {
+    const payload = verifyToken(secret, bearer(req));
+    if (!payload || payload.role !== 'user' || !payload.sub) return null;
+    return store.user(payload.sub);
+  }
+
+  function adminAuth(req) {
+    const payload = verifyToken(secret, bearer(req));
+    if (!payload || payload.role !== 'admin') return null;
+    return payload;
+  }
+
+  async function douyinCode2Session(code) {
+    if (mockLogin) return `mock_${crypto.createHash('sha256').update(String(code)).digest('hex').slice(0, 16)}`;
+    if (!appid || !appsecret) throw Object.assign(new Error('服务端未配置 DOUYIN_APPID / DOUYIN_SECRET'), { status: 500 });
+    const url = `https://minigame.zijieapi.com/mgplatform/api/apps/jscode2session?appid=${encodeURIComponent(appid)}&secret=${encodeURIComponent(appsecret)}&code=${encodeURIComponent(code)}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const data = await resp.json();
+    if (data.error || !data.openid) {
+      throw Object.assign(new Error(`抖音登录失败: ${data.error || data.errmsg || 'no openid'}`), { status: 401 });
+    }
+    return data.openid;
+  }
+
+  function publicConfig() {
+    return {
+      gameName: store.db.config.gameName || '牛熊闯关',
+      announcement: store.db.config.announcement || '',
+      leaderboardEnabled: Boolean(store.db.config.leaderboardEnabled),
+      maintenance: Boolean(store.db.config.maintenance)
+    };
+  }
+
+  function myStats(openid) {
+    const results = store.resultsOf(openid);
+    const byLevel = {};
+    let totalStars = 0;
+    let bestReturn = 0;
+    for (const r of results) {
+      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, plays: 0 };
+      cur.stars = Math.max(cur.stars, r.stars);
+      cur.returnPct = Math.max(cur.returnPct, r.returnPct);
+      cur.plays += 1;
+      byLevel[r.levelId] = cur;
+    }
+    for (const l of store.levels) {
+      const b = byLevel[l.id];
+      if (b) {
+        totalStars += b.stars;
+        bestReturn = Math.max(bestReturn, b.returnPct);
+      }
+    }
+    return { totalStars, bestReturn: round(bestReturn, 2), byLevel };
+  }
+
+  function rank(meOpenid) {
+    const week = weekKey();
+    const weekBest = new Map();
+    const starMap = new Map();
+
+    for (const r of store.db.results) {
+      if (r.week === week) {
+        const cur = weekBest.get(r.openid);
+        if (!cur || r.returnPct > cur.returnPct) weekBest.set(r.openid, r);
+      }
+      const levels = starMap.get(r.openid) || new Map();
+      const old = levels.get(r.levelId) || 0;
+      levels.set(r.levelId, Math.max(old, r.stars));
+      starMap.set(r.openid, levels);
+    }
+
+    const weekList = [...weekBest.values()]
+      .sort((a, b) => b.returnPct - a.returnPct)
+      .slice(0, 20)
+      .map((r, i) => ({
+        rank: i + 1,
+        nickname: store.user(r.openid)?.nickname || '股友',
+        returnPct: r.returnPct,
+        stars: r.stars,
+        levelId: r.levelId,
+        openid: r.openid,
+        isMe: r.openid === meOpenid
+      }));
+
+    const starList = [...starMap.entries()]
+      .map(([openid, levels]) => ({
+        nickname: store.user(openid)?.nickname || '股友',
+        stars: [...levels.values()].reduce((a, b) => a + b, 0),
+        levels: levels.size,
+        openid,
+        isMe: openid === meOpenid
+      }))
+      .sort((a, b) => b.stars - a.stars)
+      .slice(0, 20)
+      .map((x, i) => ({ rank: i + 1, ...x }));
+
+    return { week, returns: weekList, stars: starList };
+  }
+
+  function validateLevel(level) {
+    if (!level || typeof level !== 'object') throw Object.assign(new Error('level 必须是对象'), { status: 400 });
+    if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
+    if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
+    if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
+    for (const c of level.candles) {
+      if (!c.date || !Number.isFinite(c.open) || !Number.isFinite(c.close) || !Number.isFinite(c.high) || !Number.isFinite(c.low)) {
+        throw Object.assign(new Error(`K 线字段非法: ${c.date || '?'}`), { status: 400 });
+      }
+      if (c.high < Math.max(c.open, c.close) || c.low > Math.min(c.open, c.close)) {
+        throw Object.assign(new Error(`K 线高低价矛盾: ${c.date}`), { status: 400 });
+      }
+    }
+    engine.sliceLevel(level); // 校验 start/end/背景/帧数
+  }
+
+  async function route(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+
+    // 云端拆成 game-api / admin-api 两个服务时，用 SERVICE_MODE 隔离路由。
+    // all = 本地开发；game = 只暴露玩家接口；admin = 只暴露后台接口。
+    const isAdminPath = path === '/admin' || path.startsWith('/api/admin/');
+    if (serviceMode === 'game' && isAdminPath) {
+      return send(res, 404, { error: 'not found' });
+    }
+    if (serviceMode === 'admin' && !isAdminPath && path !== '/api/health') {
+      return send(res, 404, { error: 'not found' });
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+      });
+      return res.end();
+    }
+
+    if (req.method === 'GET' && path === '/api/health') {
+      return send(res, 200, {
+        ok: true,
+        service: 'stock-god',
+        game: '牛熊闯关',
+        version: VERSION,
+        levels: store.levels.length,
+        week: weekKey(),
+        mode: mockLogin ? 'mock' : 'douyin',
+        time: nowIso()
+      });
+    }
+
+    if (req.method === 'GET' && path === '/api/config') {
+      return send(res, 200, publicConfig());
+    }
+
+    if (req.method === 'POST' && path === '/api/login') {
+      const body = await readBody(req);
+      if (!body.code) return send(res, 400, { error: '缺少 code' });
+      const openid = await douyinCode2Session(body.code);
+      const nickname = sanitizeNickname(body.nickname) || store.user(openid)?.nickname || defaultNickname(openid);
+      const user = store.ensureUser(openid, nickname);
+      const token = signToken(secret, { role: 'user', sub: openid }, 7 * 24 * 3600);
+      return send(res, 200, { token, user: { nickname: user.nickname } });
+    }
+
+    if (req.method === 'GET' && path === '/api/me') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const stats = myStats(user.openid);
+      return send(res, 200, {
+        user: { nickname: user.nickname },
+        stats: { totalStars: stats.totalStars, bestReturn: stats.bestReturn, playedLevels: Object.keys(stats.byLevel).length, totalLevels: store.levels.length },
+        levels: stats.byLevel
+      });
+    }
+
+    if (req.method === 'GET' && path === '/api/levels') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const stats = myStats(user.openid);
+      return send(res, 200, {
+        levels: store.levels.map(l => {
+          const b = stats.byLevel[l.id];
+          return {
+            ...store.publicLevel(l),
+            bestStars: b ? b.stars : 0,
+            bestReturn: b ? round(b.returnPct, 2) : null,
+            plays: b ? b.plays : 0
+          };
+        })
+      });
+    }
+
+    if (req.method === 'POST' && path === '/api/run/start') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      if (store.db.config.maintenance) return send(res, 503, { error: '维护中，稍后再来' });
+      const body = await readBody(req);
+      const level = store.getLevel(body.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在' });
+      const run = engine.createRun(level, user.openid);
+      store.saveRun(run);
+      return send(res, 200, engine.startPayload(run, level));
+    }
+
+    if (req.method === 'POST' && path === '/api/run/step') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const run = store.getRun(body.runId);
+      if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      const level = store.getLevel(run.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在' });
+
+      if (run.status === 'finished') {
+        const result = store.db.results.find(r => r.id === run.resultId);
+        if (result) return send(res, 200, { done: true, result: engine.resultPayload(result, level, run) });
+        return send(res, 409, { error: '对局已结束' });
+      }
+
+      if (Number(body.frame) !== run.frameIndex + 1) {
+        return send(res, 409, { error: '帧号不匹配', expected: run.frameIndex + 1 });
+      }
+
+      try {
+        const { done } = engine.applyAction(run, body.action);
+        if (done) {
+          const result = engine.calculateResult(run);
+          store.finishRun(run, result);
+          return send(res, 200, { done: true, result: engine.resultPayload(result, level, run) });
+        }
+        store.saveRun(run);
+        return send(res, 200, {
+          done: false,
+          frame: run.frameIndex + 1,
+          totalFrames: run.play.length,
+          candle: engine.publicCandle(run.play[run.frameIndex]),
+          portfolio: engine.portfolio(run)
+        });
+      } catch (e) {
+        if (e.code) return send(res, 409, { error: e.message, code: e.code });
+        throw e;
+      }
+    }
+
+    if (req.method === 'GET' && path === '/api/rank') {
+      const user = userAuth(req);
+      const data = rank(user?.openid || null);
+      if (user) {
+        data.me = {
+          weekRank: data.returns.find(x => x.isMe)?.rank || null,
+          starsRank: data.stars.find(x => x.isMe)?.rank || null,
+          ...myStats(user.openid)
+        };
+      }
+      for (const list of [data.returns, data.stars]) {
+        for (const item of list) delete item.openid;
+      }
+      return send(res, 200, data);
+    }
+
+    if (req.method === 'POST' && path === '/api/admin/login') {
+      const body = await readBody(req);
+      const given = String(body.password || '');
+      const expect = adminPassword;
+      const ok = given.length === expect.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expect));
+      if (!ok) return send(res, 401, { error: '密码错误' });
+      const token = signToken(secret, { role: 'admin', sub: 'admin' }, 12 * 3600);
+      return send(res, 200, { token });
+    }
+
+    if (path.startsWith('/api/admin/')) {
+      if (!adminAuth(req)) return send(res, 401, { error: '管理员未登录' });
+
+      if (req.method === 'GET' && path === '/api/admin/overview') {
+        return send(res, 200, {
+          users: Object.keys(store.db.users).length,
+          runs: Object.keys(store.db.runs).length,
+          results: store.db.results.length,
+          levels: store.levels.length,
+          config: store.db.config,
+          recent: store.db.results.slice(-10).reverse().map(r => ({
+            nickname: store.user(r.openid)?.nickname || '股友',
+            levelId: r.levelId,
+            returnPct: r.returnPct,
+            stars: r.stars,
+            createdAt: r.createdAt
+          }))
+        });
+      }
+
+      if (req.method === 'GET' && path === '/api/admin/market/datasets') {
+        const dir = require('path').join(store.dataDir, 'market');
+        const join = require('path').join;
+        let files = [];
+        try {
+          files = fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => {
+            const full = join(dir, f);
+            let meta = {};
+            try { meta = JSON.parse(fs.readFileSync(full, 'utf8')); } catch {}
+            return {
+              file: f,
+              bytes: fs.statSync(full).size,
+              symbol: meta.symbol || '',
+              name: meta.name || '',
+              start: meta.start || '',
+              end: meta.end || '',
+              before: meta.before || 0,
+              fetchedAt: meta.fetchedAt || ''
+            };
+          });
+        } catch {}
+        return send(res, 200, { datasets: files.sort((a, b) => String(b.fetchedAt).localeCompare(String(a.fetchedAt))) });
+      }
+
+      if (req.method === 'POST' && path === '/api/admin/market/preview') {
+        const body = await readBody(req);
+        const data = await market.preview({
+          code: body.code,
+          start: body.start,
+          end: body.end,
+          before: body.before,
+          frames: 5,
+          dataDir: store.dataDir
+        });
+        return send(res, 200, data);
+      }
+
+      if (req.method === 'GET' && path.startsWith('/api/admin/levels/')) {
+        const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
+        const level = store.getLevel(id);
+        if (!level) return send(res, 404, { error: '关卡不存在' });
+        const win = market.sliceWindow(level.candles, level.start, level.end, level.before, level.frames || 5);
+        return send(res, 200, {
+          level,
+          indicators: indicators.computeAll(level.candles),
+          snapshot: indicators.snapshot(level.candles.slice(0, win.b + 1)),
+          play: win.play
+        });
+      }
+
+      if (req.method === 'GET' && path === '/api/admin/levels') {
+        return send(res, 200, { levels: store.levels });
+      }
+
+      if (req.method === 'POST' && path === '/api/admin/levels') {
+        const body = await readBody(req);
+        validateLevel(body.level);
+        store.upsertLevel(body.level);
+        return send(res, 200, { ok: true, levels: store.levels.length });
+      }
+
+      if (req.method === 'POST' && path === '/api/admin/config') {
+        const body = await readBody(req);
+        const patch = {};
+        if (typeof body.announcement === 'string') patch.announcement = body.announcement.slice(0, 200);
+        if (typeof body.leaderboardEnabled === 'boolean') patch.leaderboardEnabled = body.leaderboardEnabled;
+        if (typeof body.maintenance === 'boolean') patch.maintenance = body.maintenance;
+        return send(res, 200, { ok: true, config: store.updateConfig(patch) });
+      }
+
+      return send(res, 404, { error: 'admin api not found' });
+    }
+
+    if (req.method === 'GET' && (path === '/demo' || path === '/demo/')) {
+      const html = fs.readFileSync(PUBLIC_DEMO);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
+
+    if (req.method === 'GET' && (path === '/admin' || path === '/admin/')) {
+      const html = fs.readFileSync(PUBLIC_ADMIN);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
+
+    if (req.method === 'GET' && path === '/') {
+      return send(res, 200, { service: '牛熊闯关 API', version: VERSION, health: '/api/health' });
+    }
+
+    return send(res, 404, { error: 'not found' });
+  }
+
+  const server = http.createServer((req, res) => {
+    route(req, res).catch(err => {
+      const status = err.status || 500;
+      console.error('[ERROR]', req.method, req.url, err.message);
+      send(res, status, { error: err.message || 'server error' });
+    });
+  });
+
+  server.store = store;
+  return server;
+}
+
+module.exports = { createApp, VERSION };

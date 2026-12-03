@@ -1,0 +1,8 @@
+server/data/db.json
+server/data/market/*
+server/*.log
+server/test/.tmp-*
+assets/*
+docs/*
+douyin-game/*
+tools/*

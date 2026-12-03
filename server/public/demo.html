@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>牛熊闯关 · 演示</title>
+<style>
+  :root{
+    --bg:#080c18; --card:#11182b; --card2:#0d1424; --line:#24304a;
+    --text:#e8eefc; --muted:#8a9ab8; --red:#ff4d5e; --green:#20c997;
+    --gold:#f7c948; --blue:#6ea8ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  body{display:block;margin:0}
+  .app{width:430px;max-width:100%;min-height:100vh;background:radial-gradient(120% 60% at 50% 0,#17213a 0,#080c18 55%);padding:14px 14px 18px;position:relative;overflow:hidden}
+  header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2b3d68,#151d33);display:grid;place-items:center;border:1px solid #34456b;font-size:18px}
+  .brand h1{margin:0;font-size:19px;letter-spacing:.5px}
+  .brand p{margin:2px 0 0;font-size:11px;color:var(--muted)}
+  .env{font-size:10px;color:#9fb3ff;border:1px solid #33456e;background:#16203a;border-radius:999px;padding:5px 8px;white-space:nowrap}
+  .announce{margin-top:10px;padding:9px 11px;border-radius:10px;background:#1b2033;border:1px solid #2b3552;font-size:12px;color:#c7d3ea;line-height:1.5;display:none}
+  .level-head{margin-top:13px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+  .level-head h2{margin:0;font-size:17px}
+  .level-head .tag{font-size:11px;color:#9fb0cf;background:#151d31;border:1px solid #2a3754;border-radius:6px;padding:3px 7px}
+  .meta{margin-top:4px;font-size:11px;color:var(--muted);line-height:1.5}
+  .chart-wrap{margin-top:10px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,#0f1728,#0b1120);overflow:hidden;position:relative}
+  #chart{display:block;width:100%;height:300px}
+  .frame-dots{display:flex;align-items:center;gap:7px;margin:10px 2px 0;font-size:11px;color:var(--muted)}
+  .dots{display:flex;gap:5px}
+  .dot{width:22px;height:20px;border-radius:6px;border:1px solid #2a3752;display:grid;place-items:center;font-size:10px;color:#7586a6;background:#11182a}
+  .dot.seen{color:#dfe9ff;border-color:#3c4e74;background:#1a2440}
+  .dot.now{color:#0b1020;background:var(--gold);border-color:var(--gold);font-weight:700}
+  .stats{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px;margin-top:10px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 9px}
+  .stat .k{font-size:10px;color:var(--muted)}
+  .stat .v{font-size:15px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+  .v.up{color:var(--red)} .v.down{color:var(--green)} .v.gold{color:var(--gold)}
+  .controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;margin-top:12px}
+  button{border:0;border-radius:12px;padding:13px 6px;font-size:15px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer;transition:opacity .15s,transform .06s}
+  button:active{transform:scale(.98)}
+  button:disabled{opacity:.34;cursor:not-allowed}
+  .buy{background:linear-gradient(180deg,#ff5c6b,#d92d43)}
+  .sell{background:linear-gradient(180deg,#26d3a3,#0f9f7a)}
+  .skip{background:linear-gradient(180deg,#3a4663,#26304a);color:#dbe4f5}
+  .log{margin-top:11px;min-height:44px;background:var(--card2);border:1px solid #1e2942;border-radius:11px;padding:9px 11px;font-size:12px;color:#a9b9d4;line-height:1.5}
+  .log b{color:#e7eeff;font-weight:600}
+  footer{margin-top:14px;font-size:10px;color:#5f6f8d;line-height:1.6;text-align:center}
+  .overlay{position:fixed;inset:0;background:rgba(5,8,16,.78);backdrop-filter:blur(7px);display:none;align-items:center;justify-content:center;padding:18px;z-index:20}
+  .overlay.on{display:flex}
+  .result{width:100%;max-width:370px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:18px;padding:20px 18px 16px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  .result h3{margin:0;font-size:20px;text-align:center}
+  .result .sub{margin:5px 0 0;text-align:center;font-size:12px;color:var(--muted)}
+  .stars{font-size:30px;letter-spacing:4px;text-align:center;color:var(--gold);margin:12px 0 2px;min-height:38px}
+  .score{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:10px}
+  .score .box{background:#101a2d;border:1px solid #263451;border-radius:11px;padding:9px;text-align:center}
+  .score .k{font-size:10px;color:var(--muted)}
+  .score .v{font-size:19px;font-weight:800;margin-top:2px}
+  .note{margin-top:10px;font-size:11px;color:#91a2c0;line-height:1.55;text-align:center}
+  .again{width:100%;margin-top:13px;background:linear-gradient(180deg,#ffcf5a,#e6a700);color:#1a1400}
+  .loading{position:fixed;inset:0;background:#080c18;display:grid;place-items:center;z-index:30;color:#9fb0cf;font-size:13px}
+  .loading .bar{width:56px;height:5px;border-radius:99px;background:#1f2a44;margin-top:10px;overflow:hidden}
+  .loading .bar i{display:block;width:40%;height:100%;background:var(--gold);animation:go 1.1s infinite ease-in-out}
+  @keyframes go{0%{transform:translateX(-40%)}100%{transform:translateX(260%)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">🐻</div>
+      <div>
+        <h1>牛熊闯关</h1>
+        <p>看历史 K 线 · 做 5 次选择</p>
+      </div>
+    </div>
+    <div class="env">浏览器演示</div>
+  </header>
+
+  <div class="announce" id="announce"></div>
+
+  <div class="level-head">
+    <div>
+      <h2 id="levelName">加载中</h2>
+      <div class="meta" id="levelMeta"></div>
+    </div>
+    <div class="tag" id="levelTag">形态</div>
+  </div>
+
+  <div class="chart-wrap"><canvas id="chart"></canvas></div>
+
+  <div class="frame-dots">
+    <span>决策</span>
+    <div class="dots" id="dots"></div>
+    <span id="frameText">1 / 5</span>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="k">总资产</div><div class="v" id="equity">100.00</div></div>
+    <div class="stat"><div class="k">浮动收益</div><div class="v" id="ret">+0.00%</div></div>
+    <div class="stat"><div class="k">持仓</div><div class="v gold" id="pos">空仓</div></div>
+  </div>
+
+  <div class="controls">
+    <button class="buy" id="btnBuy">买入</button>
+    <button class="sell" id="btnSell">卖出</button>
+    <button class="skip" id="btnSkip">跳过</button>
+  </div>
+
+  <div class="log" id="log">第 1 帧：看这根 K 线，决定买、卖，还是跳过。</div>
+
+  <footer>
+    历史形态训练，仅供娱乐，不构成投资建议。<br>
+    浏览器演示使用模拟登录；抖音内为 tt.login。
+  </footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="result">
+    <h3>本局结算</h3>
+    <p class="sub" id="resultSub"></p>
+    <div class="stars" id="stars">☆☆☆☆☆</div>
+    <div class="score">
+      <div class="box"><div class="k">你的收益</div><div class="v" id="rReturn">0.00%</div></div>
+      <div class="box"><div class="k">本关理论最大</div><div class="v" id="rMax">0.00%</div></div>
+    </div>
+    <div class="note" id="rNote"></div>
+    <button class="again" id="btnAgain">再来一局</button>
+  </div>
+</div>
+
+<div class="loading" id="loading"><div>正在进入市场…<div class="bar"><i></i></div></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = location.origin;
+
+let token = localStorage.getItem('nz_token') || '';
+let state = null;
+let busy = false;
+let cfg = null;
+
+function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  return fetch(API + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } })
+    .then(async r => {
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        const e = new Error(j.error || ('HTTP ' + r.status));
+        e.status = r.status;
+        throw e;
+      }
+      return j;
+    });
+}
+
+async function login() {
+  let uid = localStorage.getItem('nz_uid');
+  const qs = new URLSearchParams(location.search);
+  if (!uid) {
+    uid = qs.get('u') || ('web-' + Math.random().toString(36).slice(2, 8));
+    localStorage.setItem('nz_uid', uid);
+  }
+  const r = await api('/api/login', { method: 'POST', body: JSON.stringify({ code: uid }) });
+  token = r.token;
+  localStorage.setItem('nz_token', token);
+}
+
+async function boot() {
+  try {
+    await login();
+    cfg = await api('/api/config');
+    if (cfg.announcement) {
+      $('announce').textContent = cfg.announcement;
+      $('announce').style.display = 'block';
+    }
+    const list = await api('/api/levels');
+    if (!list.levels.length) throw new Error('关卡库为空');
+    await startLevel(list.levels[0].id);
+    $('loading').style.display = 'none';
+  } catch (e) {
+    $('loading').innerHTML = '<div>进入失败：' + e.message + '</div>';
+  }
+}
+
+async function startLevel(levelId) {
+  busy = true;
+  const r = await api('/api/run/start', { method: 'POST', body: JSON.stringify({ levelId }) });
+  state = {
+    runId: r.runId,
+    level: r.level,
+    history: r.history,
+    visible: r.history.concat([r.candle]),
+    frame: r.frame,
+    totalFrames: r.totalFrames,
+    portfolio: r.portfolio,
+    steps: [],
+    result: null
+  };
+  $('overlay').classList.remove('on');
+  $('levelName').textContent = '第 1 关 · ' + r.level.name;
+  $('levelMeta').textContent = r.level.pattern + ' ｜ 背景 ' + r.history.length + ' 根 + 决策 ' + r.totalFrames + ' 帧';
+  $('levelTag').textContent = r.level.pattern.split('·')[0].trim() || '形态';
+  $('log').innerHTML = '第 1 帧：看这根 K 线，决定买、卖，还是跳过。';
+  busy = false;
+  render();
+
+  const auto = new URLSearchParams(location.search).get('auto');
+  if (auto === 'result') autoPlay(['buy', 'sell', 'skip', 'skip', 'skip']);
+  if (auto === 'skip') autoPlay(['skip', 'skip', 'skip', 'skip', 'skip']);
+}
+
+async function autoPlay(actions) {
+  for (const a of actions) {
+    await act(a);
+    await new Promise(r => setTimeout(r, 220));
+  }
+}
+
+function fmt(n, d = 2) { return Number(n).toFixed(d); }
+
+function render() {
+  if (!state) return;
+  const p = state.portfolio;
+  $('equity').textContent = fmt(p.equity);
+  const ret = p.returnPct;
+  $('ret').textContent = (ret >= 0 ? '+' : '') + fmt(ret) + '%';
+  $('ret').className = 'v ' + (ret >= 0 ? 'up' : 'down');
+  $('pos').textContent = p.shares > 0 ? '持股' : '空仓';
+  $('pos').className = 'v ' + (p.shares > 0 ? 'gold' : '');
+  $('frameText').textContent = state.frame + ' / ' + state.totalFrames;
+
+  const dots = [];
+  for (let i = 1; i <= state.totalFrames; i++) {
+    const cls = i < state.frame ? 'dot seen' : (i === state.frame ? 'dot now' : 'dot');
+    dots.push('<span class="' + cls + '">' + i + '</span>');
+  }
+  $('dots').innerHTML = dots.join('');
+
+  const holding = p.shares > 0;
+  $('btnBuy').disabled = busy || holding;
+  $('btnSell').disabled = busy || !holding;
+  $('btnSkip').disabled = busy;
+
+  drawChart();
+  if (location.search.includes('debug')) {
+    const r = el => { const b = el.getBoundingClientRect(); return `${Math.round(b.x)},${Math.round(b.y)},${Math.round(b.width)},${Math.round(b.height)}`; };
+    document.title = `vw=${innerWidth} vh=${innerHeight} app=${r(document.querySelector('.app'))} chart=${r($('chart'))} stats=${r(document.querySelector('.stats'))} btn=${r($('btnBuy'))}`;
+  }
+}
+
+function act(action) {
+  if (busy || !state) return Promise.resolve();
+  busy = true;
+  const frame = state.frame;
+  return api('/api/run/step', { method: 'POST', body: JSON.stringify({ runId: state.runId, frame, action }) })
+    .then(r => {
+      if (r.done) {
+        state.result = r.result;
+        state.visible = state.history.concat(r.result.play);
+        state.portfolio = { equity: r.result.equity, returnPct: r.result.returnPct, shares: 0, price: 0 };
+        state.frame = state.totalFrames;
+        showResult();
+      } else {
+        state.frame = r.frame;
+        state.portfolio = r.portfolio;
+        state.visible.push(r.candle);
+        const name = { buy: '买入', sell: '卖出', skip: '跳过' }[action];
+        const last = r.portfolio;
+        $('log').innerHTML = '第 ' + (r.frame - 1) + ' 帧：<b>' + name + '</b> @ ' +
+          fmt(state.visible[state.visible.length - 1].close) + '，总资产 <b>' + fmt(last.equity) + '</b>';
+      }
+    })
+    .catch(e => {
+      $('log').textContent = '操作失败：' + e.message;
+    })
+    .finally(() => {
+      busy = false;
+      render();
+    });
+}
+
+function showResult() {
+  const r = state.result;
+  const stars = '★'.repeat(r.stars) + '☆'.repeat(5 - r.stars);
+  $('stars').textContent = stars;
+  $('resultSub').textContent = '第 1 关 · ' + r.levelName + ' · ' + (r.pattern || '');
+  $('rReturn').textContent = (r.returnPct >= 0 ? '+' : '') + fmt(r.returnPct) + '%';
+  $('rReturn').style.color = r.returnPct >= 0 ? 'var(--red)' : 'var(--green)';
+  $('rMax').textContent = '+' + fmt(r.maxReturnPct) + '%';
+  const fc = r.forcedClose ? '结束时仍持股，按最后一根收盘价强制结算。' : '已按你的最后一次卖出结算。';
+  $('rNote').textContent = fc + ' 本关理论最大收益是「最低点买、最高点卖」的上限，不是真实收益承诺。';
+  $('overlay').classList.add('on');
+}
+
+function drawChart() {
+  const canvas = $('chart');
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(320, rect.width);
+  const H = 300;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const cs = state.visible;
+  const n = cs.length;
+  const pad = { l: 44, r: 10, t: 12, b: 52 };
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  let hi = -Infinity, lo = Infinity, vmax = 0;
+  for (const c of cs) { hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); vmax = Math.max(vmax, c.volume || 0); }
+  if (!Number.isFinite(hi)) return;
+  const span = Math.max(0.01, hi - lo);
+  hi += span * 0.06; lo -= span * 0.06;
+  const y = v => pad.t + (hi - v) / (hi - lo) * ph;
+  const x = i => pad.l + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
+
+  // grid
+  ctx.font = '10px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4;
+    const yy = y(v);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W - pad.r, yy); ctx.stroke();
+    ctx.fillStyle = 'rgba(160,178,210,.55)';
+    ctx.fillText(v.toFixed(1), pad.l - 6, yy);
+  }
+  ctx.textAlign = 'left';
+
+  // volume baseline
+  const volTop = H - pad.b + 10;
+  ctx.strokeStyle = 'rgba(255,255,255,.08)';
+  ctx.beginPath(); ctx.moveTo(pad.l, volTop); ctx.lineTo(W - pad.r, volTop); ctx.stroke();
+
+  // candles
+  const cw = Math.min(9, Math.max(3, pw / Math.max(1, n) * 0.55));
+  const histN = state.history.length;
+  for (let i = 0; i < n; i++) {
+    const c = cs[i];
+    const up = c.close >= c.open;
+    const isHist = i < histN;
+    const isLast = i === n - 1;
+    const col = up ? '#ff4d5e' : '#20c997';
+    ctx.globalAlpha = isHist ? 0.38 : 1;
+    const cx = x(i);
+    // wick
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, y(c.high)); ctx.lineTo(cx, y(c.low)); ctx.stroke();
+    // body
+    const top = y(Math.max(c.open, c.close));
+    const bot = y(Math.min(c.open, c.close));
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - cw / 2, top, cw, Math.max(1.5, bot - top));
+    if (isLast && !isHist) {
+      ctx.strokeStyle = 'rgba(247,201,72,.9)';
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, Math.max(4, bot - top + 4));
+    }
+    // volume
+    const vh = vmax ? (c.volume / vmax) * 26 : 0;
+    ctx.fillStyle = up ? 'rgba(255,77,94,.45)' : 'rgba(32,201,151,.45)';
+    ctx.fillRect(cx - cw / 2, H - pad.b + 10 - vh, cw, vh);
+  }
+  ctx.globalAlpha = 1;
+
+  // MA5 / MA10
+  const closes = cs.map(c => c.close);
+  function ma(period) {
+    const out = [];
+    let sum = 0;
+    for (let i = 0; i < closes.length; i++) {
+      sum += closes[i];
+      if (i >= period) sum -= closes[i - period];
+      out.push(i >= period - 1 ? sum / period : null);
+    }
+    return out;
+  }
+  function line(vals, color) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] == null) continue;
+      const px = x(i), py = y(vals[i]);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  line(ma(5), 'rgba(247,201,72,.85)');
+  line(ma(10), 'rgba(110,168,255,.7)');
+
+  // date labels
+  ctx.fillStyle = 'rgba(150,168,198,.66)';
+  ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textBaseline = 'top';
+  if (n) {
+    ctx.textAlign = 'left';
+    ctx.fillText(cs[0].date, pad.l, H - 14);
+    ctx.textAlign = 'right';
+    ctx.fillText(cs[n - 1].date, W - pad.r, H - 14);
+  }
+
+  // legend
+  ctx.textAlign = 'left';
+  ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.fillStyle = 'rgba(247,201,72,.9)'; ctx.fillText('MA5', pad.l + 2, 8);
+  ctx.fillStyle = 'rgba(110,168,255,.85)'; ctx.fillText('MA10', pad.l + 34, 8);
+}
+
+window.addEventListener('resize', () => { if (state) drawChart(); });
+$('btnBuy').onclick = () => act('buy');
+$('btnSell').onclick = () => act('sell');
+$('btnSkip').onclick = () => act('skip');
+$('btnAgain').onclick = () => startLevel(state.level.id);
+
+boot();
+</script>
+</body>
+</html>

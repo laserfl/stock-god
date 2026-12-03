@@ -1,0 +1,20 @@
+# 本地/云端运行数据，不进仓库
+server/data/db.json
+server/data/market/*.json
+server/*.log
+server/test/.tmp-*
+
+# 密钥与本地配置
+.env
+.env.local
+*.pem
+*.key
+
+# 依赖与临时文件
+node_modules/
+*.tmp
+*.bak
+
+# 系统文件
+.DS_Store
+Thumbs.db

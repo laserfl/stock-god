@@ -1,0 +1,158 @@
+const fs = require('fs');
+const path = require('path');
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return fallback;
+    throw e;
+  }
+}
+
+function writeJsonAtomic(file, obj) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+function defaultDb() {
+  return {
+    users: {},
+    runs: {},
+    results: [],
+    config: {
+      gameName: '牛熊闯关',
+      announcement: '',
+      leaderboardEnabled: true,
+      maintenance: false,
+      updatedAt: new Date().toISOString()
+    }
+  };
+}
+
+class Store {
+  constructor({ dataDir, levelsFile }) {
+    this.dataDir = path.resolve(dataDir);
+    this.dbFile = path.join(this.dataDir, 'db.json');
+    this.levelsFile = path.resolve(levelsFile);
+    this.db = null;
+    this.levels = null;
+  }
+
+  init() {
+    ensureDir(this.dataDir);
+    this.db = readJson(this.dbFile, defaultDb());
+    this.db.users ||= {};
+    this.db.runs ||= {};
+    this.db.results ||= [];
+    this.db.config = { ...defaultDb().config, ...(this.db.config || {}) };
+    this.levels = readJson(this.levelsFile, null);
+    if (!Array.isArray(this.levels) || !this.levels.length) {
+      throw new Error(`关卡库为空或不存在: ${this.levelsFile}`);
+    }
+    this.saveDb();
+    return this;
+  }
+
+  saveDb() {
+    writeJsonAtomic(this.dbFile, this.db);
+  }
+
+  getLevel(id) {
+    return this.levels.find(l => l.id === id) || null;
+  }
+
+  publicLevel(l) {
+    return {
+      id: l.id,
+      name: l.name,
+      pattern: l.pattern,
+      note: l.note,
+      frames: l.frames,
+      before: l.before
+    };
+  }
+
+  upsertLevel(level) {
+    const idx = this.levels.findIndex(l => l.id === level.id);
+    if (idx >= 0) this.levels[idx] = level;
+    else this.levels.push(level);
+    writeJsonAtomic(this.levelsFile, this.levels);
+  }
+
+  deleteLevel(id) {
+    const idx = this.levels.findIndex(l => l.id === id);
+    if (idx < 0) return false;
+    this.levels.splice(idx, 1);
+    writeJsonAtomic(this.levelsFile, this.levels);
+    return true;
+  }
+
+  user(openid) {
+    return this.db.users[openid] || null;
+  }
+
+  ensureUser(openid, nickname) {
+    let u = this.db.users[openid];
+    if (!u) {
+      u = {
+        openid,
+        nickname,
+        createdAt: new Date().toISOString(),
+        lastSeen: new Date().toISOString()
+      };
+      this.db.users[openid] = u;
+      this.saveDb();
+    } else {
+      u.lastSeen = new Date().toISOString();
+    }
+    return u;
+  }
+
+  resultsOf(openid) {
+    return this.db.results.filter(r => r.openid === openid);
+  }
+
+  bestOf(openid, levelId) {
+    let best = null;
+    for (const r of this.db.results) {
+      if (r.openid !== openid || r.levelId !== levelId) continue;
+      if (!best || r.returnPct > best.returnPct || (r.returnPct === best.returnPct && r.stars > best.stars)) best = r;
+    }
+    return best;
+  }
+
+  saveRun(run) {
+    this.db.runs[run.id] = run;
+    this.saveDb();
+  }
+
+  getRun(id) {
+    return this.db.runs[id] || null;
+  }
+
+  finishRun(run, result) {
+    run.status = 'finished';
+    run.resultId = result.id;
+    run.finishedAt = new Date().toISOString();
+    this.db.results.push(result);
+    // 只保留最近 2000 条已完成对局，防止本地 JSON 无限增长
+    if (this.db.results.length > 2000) {
+      this.db.results = this.db.results.slice(-2000);
+    }
+    this.saveDb();
+  }
+
+  updateConfig(patch) {
+    this.db.config = { ...this.db.config, ...patch, updatedAt: new Date().toISOString() };
+    this.saveDb();
+    return this.db.config;
+  }
+}
+
+module.exports = { Store, defaultDb, writeJsonAtomic, readJson };

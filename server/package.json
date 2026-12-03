@@ -1,0 +1,17 @@
+{
+  "name": "stock-god-server",
+  "version": "0.2.0",
+  "private": true,
+  "description": "牛熊闯关 · 抖音小游戏服务端（登录/关卡/逐帧判分/榜单/管理后台/真实K线抓取）",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node dev.js",
+    "test": "node test/test-api.js && node test/test-market.js",
+    "test:douyin": "node ../douyin-game/test/smoke.js",
+    "import:legacy": "node ../tools/import-legacy.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
