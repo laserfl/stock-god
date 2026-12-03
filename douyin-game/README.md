@@ -14,7 +14,7 @@
 1. 启动服务端（已开 `MOCK_LOGIN=1`，先不接真实抖音登录）：
 
 ```powershell
-cd C:\Users\Administrator\Doubao\chats\2026-12-03\new-chat\stock-god\server
+cd D:\stock-god\server
 $env:PORT='8091'; $env:MOCK_LOGIN='1'; node dev.js
 ```
 
