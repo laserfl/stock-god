@@ -195,7 +195,7 @@ function createApp(options = {}) {
     if (serviceMode === 'game' && isAdminPath) {
       return send(res, 404, { error: 'not found' });
     }
-    if (serviceMode === 'admin' && !isAdminPath && path !== '/api/health') {
+    if (serviceMode === 'admin' && !isAdminPath && path !== '/api/health' && path !== '/v1/ping') {
       return send(res, 404, { error: 'not found' });
     }
 
@@ -206,6 +206,10 @@ function createApp(options = {}) {
         'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
       });
       return res.end();
+    }
+
+    if (req.method === 'GET' && path === '/v1/ping') {
+      return send(res, 200, { ok: true, service: 'stock-god' });
     }
 
     if (req.method === 'GET' && path === '/api/health') {
