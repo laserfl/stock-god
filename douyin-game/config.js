@@ -1,8 +1,8 @@
-// 抖音小游戏本地/云端地址配置。
-// 本地开发者工具联调：保持 127.0.0.1，并在工具里勾选“不校验合法域名”。
-// 上传/真机预览前：改成抖音云服务的 HTTPS 域名，例如 https://game-api.xxx.douyincloud.com
+// 抖音小游戏 API 地址配置。
+// 当前已切到抖音云 dev 的默认域名；本地服务联调可临时改回 http://127.0.0.1:8091。
+// 真机/上传前，需要在开放平台把该域名加入 request 合法域名（或改用 callContainer）。
 module.exports = {
-  API_BASE: 'http://127.0.0.1:8091',
+  API_BASE: 'https://1mm5kxg6nteyy-env-zF8VQr0GXl.service.douyincloud.run',
   GAME_NAME: '牛熊闯关',
-  VERSION: '0.3.0'
+  VERSION: '0.3.1'
 };
