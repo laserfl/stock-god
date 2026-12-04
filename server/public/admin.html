@@ -278,7 +278,7 @@ async function selectLevel(id) {
     drawChart(r.level.candles, r.play);
     renderIndicators(r.snapshot);
     $('stockBadge').textContent = (r.level.source?.name || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;
-    $('dataMeta').textContent = `K 线 ${r.level.candles?.length || 0} 根 · 默认展示 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'} ｜ ${r.level.layout === 'inside' ? '新窗口' : '旧窗口'}`;
+    $('dataMeta').textContent = `窗口 K 线 ${(r.level.before || 0) + (r.level.stepBars || []).reduce((a, b) => a + b, 0)} 根 · 默认展示 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'} ｜ ${r.level.layout === 'inside' ? '新窗口' : '旧窗口'}`;
     status('已载入 ' + r.level.id);
   } catch (e) {
     status(e.message, 'err');
