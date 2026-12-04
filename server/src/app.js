@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -152,7 +152,8 @@ function createApp(options = {}) {
       totalPnl: s.totalPnl,
       totalReturnPct: s.totalReturnPct,
       runs: s.runs,
-      totalStars: s.totalStars
+      totalStars: s.totalStars,
+      items: store.itemsOf(openid)
     };
   }
 

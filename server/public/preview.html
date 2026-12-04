@@ -132,6 +132,21 @@
     setTimeout(async () => {
       const g = window.__game;
       if (!g) return;
+      const fake = Number(q.get('fake') || 0);
+      if (fake > 0) {
+        const base = (g.levels || []).slice();
+        if (base.length) {
+          const list = [];
+          for (let i = 0; i < fake; i++) {
+            const b = base[i % base.length];
+            list.push(Object.assign({}, b, { id: b.id + '-' + i, name: b.name, plays: i < 3 ? 1 : 0 }));
+          }
+          g.levels = list;
+          g.selectPage = Number(q.get('page') || 0);
+          g.draw();
+        }
+        return;
+      }
       g.openSelect();
       await wait(400);
       g.startLevel(level);
