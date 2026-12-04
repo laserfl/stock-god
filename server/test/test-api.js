@@ -48,7 +48,7 @@ async function main() {
   const health = await req('GET', '/api/health');
   assert.equal(health.status, 200);
   assert.equal(health.json.ok, true);
-  assert.equal(health.json.levels, 1);
+  assert.equal(health.json.levels, 5);
   assert.equal(health.json.mode, 'mock');
 
   // login
@@ -59,7 +59,7 @@ async function main() {
   // levels
   const levels = await req('GET', '/api/levels', undefined, tokenA);
   assert.equal(levels.status, 200);
-  assert.equal(levels.json.levels.length, 1);
+  assert.equal(levels.json.levels.length, 5);
   assert.equal(levels.json.levels[0].id, 'L001');
   assert.ok(!('source' in levels.json.levels[0]), '玩家端不能看到 source/code');
 
@@ -150,7 +150,7 @@ async function main() {
 
   const overview = await req('GET', '/api/admin/overview', undefined, adminToken);
   assert.equal(overview.status, 200);
-  assert.equal(overview.json.levels, 1);
+  assert.equal(overview.json.levels, 5);
   assert.ok(overview.json.results >= 2);
 
   const levelsAdmin = await req('GET', '/api/admin/levels', undefined, adminToken);
