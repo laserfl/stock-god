@@ -110,6 +110,7 @@ class Game {
     this.summary = { cash: 10000, totalPnl: 0, totalReturnPct: 0, runs: 0, totalStars: 0 };
     this.selectScroll = 0;
     this.selectMaxScroll = 0;
+    this.rank = null;
     this.cross = null;
     this.drag = null;
     this.geo = null;
@@ -330,8 +331,8 @@ class Game {
 
       g.font = 'bold 30px sans-serif';
       g.fillStyle = '#fff8f0';
-      g.fillText('投资 ' + runs + ' 次', w / 2 - 120, 462);
-      g.fillText('累计 ' + (totalPnl >= 0 ? '+' : '') + fmt(totalPnl) + ' 元', w / 2 + 110, 462);
+      g.fillText('闯关 ' + runs + ' 次', w / 2 - 120, 462);
+      g.fillText('共赚 ' + (totalPnl >= 0 ? '+' : '') + fmt(totalPnl) + ' 元', w / 2 + 110, 462);
       g.font = '20px sans-serif';
       g.fillStyle = '#cfc2ef';
       g.fillText('总收益率 ' + (Number(r.totalPct || 0) >= 0 ? '+' : '') + fmt(r.totalPct || 0) + '%', w / 2, 492);
@@ -598,6 +599,7 @@ class Game {
       this.busy = false;
       this.selectScroll = 0;
       this.draw();
+      this.request('/api/rank').then((r) => { this.rank = r; this.draw(); }).catch(() => {});
     } catch (e) {
       this.error = e.message || '进入失败';
       this.busy = false;
@@ -621,6 +623,7 @@ class Game {
       this.levels = list.levels || this.levels;
       this.summary = list.summary || this.summary;
       this.draw();
+      this.request('/api/rank').then((r) => { this.rank = r; this.draw(); }).catch(() => {});
     } catch (e) {}
   }
 
@@ -1130,26 +1133,61 @@ class Game {
     const cardH = 86;
     const rows = Math.ceil(this.levels.length / cols);
     const contentH = rows * (cardH + gap);
-    this.selectMaxScroll = Math.max(0, contentH - (listBottom - listTop));
+    const rankH = 100;
+    const showRank = contentH + 12 + rankH <= listBottom - listTop && !!this.rank;
+    const listAreaBottom = showRank ? listBottom - rankH - 8 : listBottom;
+    this.selectMaxScroll = Math.max(0, contentH - (listAreaBottom - listTop));
     this.selectScroll = clamp(this.selectScroll || 0, 0, this.selectMaxScroll);
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, listTop, W, listBottom - listTop);
+    ctx.rect(0, listTop, W, listAreaBottom - listTop);
     ctx.clip();
     this.levels.forEach((l, i) => {
       const col = i % cols, row = Math.floor(i / cols);
       const x = 14 + col * (cardW + gap);
       const cy2 = listTop + row * (cardH + gap) - this.selectScroll;
-      if (cy2 > listBottom || cy2 + cardH < listTop - 6) return;
+      if (cy2 > listAreaBottom || cy2 + cardH < listTop - 6) return;
       this.drawLevelCard(x, cy2, cardW, cardH, l, i);
     });
     ctx.restore();
+
+    if (showRank) {
+      const tipY = listTop + contentH + 6;
+      const tipH = Math.min(84, listBottom - rankH - 16 - tipY);
+      if (tipH >= 52) {
+        const ty = tipY + Math.max(8, (tipH - 46) / 2);
+        this.cartoonPanel(14, tipY, W - 28, tipH, 14, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.16)');
+        this.text('🎯 怎么玩', 28, ty, 10, C.text, 'left', 'bold');
+        this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, ty + 17, 9, 'rgba(255,255,255,.62)');
+        this.text('赚到的钱会带进下一关，最终按累计总资产排榜。', 28, ty + 31, 9, 'rgba(255,255,255,.62)');
+      }
+    }
+    if (showRank) this.drawRankPanel(14, listBottom - rankH, W - 28, rankH);
 
     if (this.selectMaxScroll > 0) {
       this.text('上下滑动查看更多关卡', W - 16, H - 26, 8, 'rgba(255,255,255,.4)', 'right');
     }
     this.text('历史形态训练，仅供娱乐，不构成投资建议。', 16, H - 14, 8, 'rgba(255,255,255,.35)');
+  }
+
+  drawRankPanel(x, y, w, h) {
+    this.cartoonPanel(x, y, w, h, 14, 'rgba(48,28,100,.94)', 'rgba(255,255,255,.22)');
+    this.text('🏆 资金排行榜', x + 12, y + 9, 11, C.gold, 'left', 'bold');
+    this.text('按累计总资产', x + w - 12, y + 10, 8, 'rgba(255,255,255,.45)', 'right');
+    const rows = (this.rank.cash || []).slice(0, 3);
+    if (!rows.length) {
+      this.text('还没有人上榜，来抢第一', x + w / 2, y + h / 2, 10, 'rgba(255,255,255,.5)', 'center');
+      return;
+    }
+    rows.forEach((r, i) => {
+      const ry = y + 30 + i * 20;
+      const medal = i === 0 ? '①' : i === 1 ? '②' : '③';
+      this.text(medal, x + 12, ry, 10, i === 0 ? C.gold : 'rgba(255,255,255,.55)', 'left');
+      this.text(this.ellipsis(r.nickname || '玩家', w - 150, 10), x + 28, ry, 10, r.isMe ? C.gold : C.text, 'left');
+      this.text(fmt(r.cash), x + w - 74, ry, 10, C.gold, 'right', 'bold');
+      this.text((r.pnl >= 0 ? '+' : '') + fmt(r.pnl), x + w - 12, ry, 9, r.pnl >= 0 ? C.red : C.green, 'right');
+    });
   }
 
   drawLevelCard(x, y, w, h, l, i) {
@@ -1950,11 +1988,11 @@ class Game {
     this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 42, 10, C.muted, 'center');
 
     const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
-    this.text(stars, W / 2, y + 60, 26, C.gold, 'center');
-    this.text('理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 94, 9, 'rgba(255,255,255,.5)', 'center');
+    this.text(stars, W / 2, y + 66, 26, C.gold, 'center');
+    this.text('理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 90, 9, 'rgba(255,255,255,.5)', 'center');
 
-    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 108, 30, up ? C.red : C.green, 'center', 'bold');
-    this.text('本关收益率', W / 2, y + 144, 9, C.muted, 'center');
+    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 128, 30, up ? C.red : C.green, 'center', 'bold');
+    this.text('本关收益率', W / 2, y + 150, 9, C.muted, 'center');
 
     const gap = 8;
     const sw = (cw - 36 - gap * 2) / 3;
