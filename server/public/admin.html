@@ -135,6 +135,8 @@
       </div>
       <label>游戏公告</label>
       <textarea id="cfgAnnounce" maxlength="200" placeholder="例如：本周新增 10 关，欢迎挑战。"></textarea>
+      <label>激励视频广告位 ID</label>
+      <input id="cfgAdUnit" maxlength="64" placeholder="例如 adunit-xxxxxxxx；留空则玩家端不弹广告">
       <div class="actions">
         <label class="check"><input type="checkbox" id="cfgBoard"> 开启排行榜</label>
         <label class="check"><input type="checkbox" id="cfgMaint"> 维护模式（玩家端暂停开局）</label>
@@ -236,6 +238,7 @@ async function loadAll() {
   $('statResults').textContent = ov.results;
   $('statLevels').textContent = ov.levels;
   $('cfgAnnounce').value = ov.config.announcement || '';
+  $('cfgAdUnit').value = ov.config.adUnitId || '';
   $('cfgBoard').checked = Boolean(ov.config.leaderboardEnabled);
   $('cfgMaint').checked = Boolean(ov.config.maintenance);
 
@@ -425,6 +428,7 @@ async function saveConfig() {
       method: 'POST',
       body: JSON.stringify({
         announcement: $('cfgAnnounce').value.trim(),
+        adUnitId: $('cfgAdUnit').value.trim(),
         leaderboardEnabled: $('cfgBoard').checked,
         maintenance: $('cfgMaint').checked
       })

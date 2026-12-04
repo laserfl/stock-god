@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.5.1';
+const VERSION = '0.7.0';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 
@@ -99,7 +99,9 @@ function createApp(options = {}) {
       gameName: store.db.config.gameName || '牛熊闯关',
       announcement: store.db.config.announcement || '',
       leaderboardEnabled: Boolean(store.db.config.leaderboardEnabled),
-      maintenance: Boolean(store.db.config.maintenance)
+      maintenance: Boolean(store.db.config.maintenance),
+      adUnitId: store.db.config.adUnitId || '',
+      adItemDailyCap: 10
     };
   }
 
@@ -174,6 +176,7 @@ function createApp(options = {}) {
     if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
     normalizeStepBars(level);
     if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
+    if (level.note !== undefined && String(level.note).length > 120) throw Object.assign(new Error('关卡说明最多 120 字'), { status: 400 });
     if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
     for (const c of level.candles) {
       if (!c.date || !Number.isFinite(c.open) || !Number.isFinite(c.close) || !Number.isFinite(c.high) || !Number.isFinite(c.low)) {
@@ -274,6 +277,22 @@ function createApp(options = {}) {
       });
     }
 
+    if (req.method === 'GET' && path === '/api/items') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      return send(res, 200, { items: store.itemsOf(user.openid) });
+    }
+
+    // 激励视频看完后发道具；客户端在 onClose(isEnded) 后调用
+    if (req.method === 'POST' && path === '/api/items/ad') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const r = store.grantAdItem(user.openid, body.type);
+      if (!r.ok) return send(res, 429, { error: r.error, items: r.items, cap: !!r.cap });
+      return send(res, 200, { ok: true, items: r.items, left: r.left });
+    }
+
     if (req.method === 'GET' && path === '/api/levels') {      const user = userAuth(req);
       if (!user) return send(res, 401, { error: '未登录' });
       const stats = myStats(user.openid);
@@ -338,6 +357,8 @@ function createApp(options = {}) {
       const body = await readBody(req);
       const run = store.getRun(body.runId);
       if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      const level = store.getLevel(run.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在' });
       if (run.status === 'finished') return send(res, 409, { error: '本局已结束，不能反悔' });
       if (!run.prev) return send(res, 409, { error: '没有可反悔的操作', code: 'NO_UNDO' });
       if (!store.takeItem(user.openid, 'undo')) {
@@ -364,8 +385,8 @@ function createApp(options = {}) {
         totalFrames: run.stepBars.length,
         totalBars: run.totalBars,
         stepBars: run.stepBars,
-        group: group.map(engine.publicCandle),
-        visiblePlay: run.play.slice(0, start + count).map(engine.publicCandle),
+        group: group.map(c => engine.publicCandle(c, level)),
+        visiblePlay: run.play.slice(0, start + count).map(c => engine.publicCandle(c, level)),
         portfolio: engine.portfolio(run),
         hints: run.hints,
         unlocked: run.unlocked,
@@ -421,8 +442,8 @@ function createApp(options = {}) {
           totalFrames: run.stepBars.length,
           totalBars: run.totalBars,
           stepBars: run.stepBars,
-          group: group.map(engine.publicCandle),
-          candle: group.length ? engine.publicCandle(group[0]) : null,
+          group: group.map(c => engine.publicCandle(c, level)),
+          candle: group.length ? engine.publicCandle(group[0], level) : null,
           portfolio: engine.portfolio(run)
         });
       } catch (e) {
@@ -545,6 +566,7 @@ function createApp(options = {}) {
         const body = await readBody(req);
         const patch = {};
         if (typeof body.announcement === 'string') patch.announcement = body.announcement.slice(0, 200);
+        if (typeof body.adUnitId === 'string') patch.adUnitId = body.adUnitId.slice(0, 64);
         if (typeof body.leaderboardEnabled === 'boolean') patch.leaderboardEnabled = body.leaderboardEnabled;
         if (typeof body.maintenance === 'boolean') patch.maintenance = body.maintenance;
         return send(res, 200, { ok: true, config: store.updateConfig(patch) });

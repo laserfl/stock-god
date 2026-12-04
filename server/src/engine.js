@@ -1,11 +1,38 @@
 const { randomId, round, clamp, nowIso, weekKey } = require('./util');
+const indicators = require('./indicators');
+
+const indCache = new WeakMap();
+
+// 用整段关卡行情（含关卡前的真实历史）算指标，再把每根 K 线对应那一行挂到 candle.ind 上，
+// 客户端直接展示即可，不会因为“只看到 20 根”而让 MACD / BOLL 前段失真。
+function indicatorMap(level) {
+  if (!level || !Array.isArray(level.candles)) return null;
+  const hit = indCache.get(level);
+  if (hit) return hit;
+  const all = indicators.computeAll(level.candles);
+  const map = new Map();
+  level.candles.forEach((c, i) => {
+    map.set(c.date, {
+      ma5: all.ma5[i], ma10: all.ma10[i], ma20: all.ma20[i],
+      ema12: all.ema12[i], ema26: all.ema26[i],
+      macd: { dif: all.macd.dif[i], dea: all.macd.dea[i], hist: all.macd.hist[i] },
+      kdj: { k: all.kdj.k[i], d: all.kdj.d[i], j: all.kdj.j[i] },
+      rsi14: all.rsi14[i],
+      boll: { mid: all.boll.mid[i], up: all.boll.up[i], low: all.boll.low[i] },
+      volMa5: all.volMa5[i], volMa10: all.volMa10[i]
+    });
+  });
+  indCache.set(level, map);
+  return map;
+}
 
 function avgPrice(c) {
   return (c.high + c.low + c.close) / 3;
 }
 
-function publicCandle(c) {
-  return {
+function publicCandle(c, level) {
+  const map = level ? indicatorMap(level) : null;
+  const out = {
     date: c.date,
     open: round(c.open, 2),
     close: round(c.close, 2),
@@ -13,6 +40,8 @@ function publicCandle(c) {
     low: round(c.low, 2),
     volume: c.volume
   };
+  if (map) out.ind = map.get(c.date) || null;
+  return out;
 }
 
 function normalizeStepBars(level, totalBars) {
@@ -65,9 +94,14 @@ function sliceLevel(level) {
   if (total !== play.length) {
     throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);
   }
+  // 指标预热：取可见区间之前的一段真实 K 线，只用于客户端计算 MA20/BOLL/MACD 等预热值，
+  // 不参与展示、不进入收益计算，避免“第 1 根 K 线看不到均线/布林带”。
+  const histStart = level.layout === 'inside' ? a : a - before;
+  const warmup = candles.slice(Math.max(0, histStart - 80), histStart);
   return {
     history,
     play,
+    warmup,
     before,
     stepBars,
     stepStarts: stepStarts(stepBars),
@@ -101,7 +135,7 @@ function portfolio(state) {
 }
 
 function createRun(level, openid) {
-  const { history, play, before, stepBars, stepStarts, totalBars } = sliceLevel(level);
+  const { history, play, warmup, before, stepBars, stepStarts, totalBars } = sliceLevel(level);
   return {
     id: randomId(9),
     openid,
@@ -111,6 +145,7 @@ function createRun(level, openid) {
     updatedAt: nowIso(),
     history,
     play,
+    warmup,
     before,
     stepBars,
     stepStarts,
@@ -147,9 +182,10 @@ function startPayload(run, level) {
     stepBars: run.stepBars,
     hints: run.hints,
     unlocked: run.unlocked,
-    history: run.history.map(publicCandle),
-    group: group.map(publicCandle),
-    candle: group.length ? publicCandle(group[0]) : null,
+    history: run.history.map(c => publicCandle(c, level)),
+    warmup: (run.warmup || []).map(c => publicCandle(c, level)),
+    group: group.map(c => publicCandle(c, level)),
+    candle: group.length ? publicCandle(group[0], level) : null,
     portfolio: portfolio(run),
     steps: []
   };
@@ -277,7 +313,7 @@ function resultPayload(result, level, run) {
     steps: result.steps,
     forcedClose: result.forcedClose,
     equity: round(run.cash, 2),
-    play: run.play.map(publicCandle),
+    play: run.play.map(c => publicCandle(c, level)),
     stepBars: run.stepBars,
     week: result.week
   };

@@ -42,6 +42,7 @@ function defaultDb() {
       announcement: '',
       leaderboardEnabled: true,
       maintenance: false,
+      adUnitId: '',
       updatedAt: new Date().toISOString()
     }
   };
@@ -177,8 +178,28 @@ class Store {
     return true;
   }
 
-  claimSidebarReward(openid) {
+  // 看广告奖励道具：按「每人每天」限次，防止刷接口
+  grantAdItem(openid, type, dailyCap = 10) {
     const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
+    const key = String(type);
+    if (!['hint', 'undo', 'replay'].includes(key)) return { ok: false, error: '道具有误' };
+    const now = new Date(Date.now() + 8 * 3600 * 1000);
+    const day = now.toISOString().slice(0, 10);
+    if (u.adItemDay !== day) {
+      u.adItemDay = day;
+      u.adItemCount = 0;
+    }
+    if (Number(u.adItemCount || 0) >= dailyCap) {
+      return { ok: false, error: '今天看广告领道具的次数已用完，明天再来', cap: true, items: this.itemsOf(openid) };
+    }
+    u.items = normalizeItems(u.items);
+    u.items[key] += 1;
+    u.adItemCount = Number(u.adItemCount || 0) + 1;
+    this.saveDb();
+    return { ok: true, items: this.itemsOf(openid), left: dailyCap - u.adItemCount };
+  }
+
+  claimSidebarReward(openid) {    const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
     const now = new Date(Date.now() + 8 * 3600 * 1000);
     const day = now.toISOString().slice(0, 10);
     if (u.sidebarRewardDay === day) {

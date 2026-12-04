@@ -95,10 +95,19 @@ class Game {
     this.bgmOn = getStorage('nz_bgm_on', '1') !== '0';
     this.bgm = null;
     this.audioStarted = false;
+    this.sfx = { win: null, lose: null };
     this.recorder = null;
     this.recording = false;
     this.videoPath = '';
+    this.videoPathAt = 0;
+    this.pendingVideoShare = false;
     this.shareMsg = '';
+    this.dialog = null;
+    this.idleTip = false;
+    this.idleTimer = null;
+    this.idleHideTimer = null;
+    const stTop = (sys.safeArea && sys.safeArea.top) || sys.statusBarHeight || 0;
+    this.topPad = Math.max(10, Math.min(stTop + 8, 56));
     this.initAudio();
     this.initRecorder();
     if (typeof tt.onShareAppMessage === 'function') {
@@ -124,11 +133,27 @@ class Game {
       this.bgm = tt.createInnerAudioContext();
       this.bgm.src = 'assets/bgm-loop.wav';
       this.bgm.loop = true;
-      this.bgm.volume = 0.32;
+      this.bgm.volume = 0.26;
       if (typeof this.bgm.obeyMuteSwitch !== 'undefined') this.bgm.obeyMuteSwitch = false;
     } catch (e) {
       this.bgm = null;
     }
+  }
+
+  playSfx(kind) {
+    if (!this.bgmOn || typeof tt.createInnerAudioContext !== 'function') return;
+    try {
+      if (!this.sfx[kind]) {
+        const a = tt.createInnerAudioContext();
+        a.src = kind === 'win' ? 'assets/sfx-win.wav' : 'assets/sfx-lose.wav';
+        a.volume = 0.55;
+        if (typeof a.obeyMuteSwitch !== 'undefined') a.obeyMuteSwitch = false;
+        this.sfx[kind] = a;
+      }
+      const a = this.sfx[kind];
+      try { a.stop(); } catch (e) {}
+      a.play();
+    } catch (e) {}
   }
 
   startAudioOnce() {
@@ -157,12 +182,20 @@ class Game {
       this.recorder.onStop(res => {
         this.recording = false;
         this.videoPath = (res && res.videoPath) || '';
+        this.videoPathAt = this.videoPath ? Date.now() : 0;
+        if (this.pendingVideoShare) {
+          this.pendingVideoShare = false;
+          setTimeout(() => this.shareVideoNow(), 350);
+          return;
+        }
         this.shareMsg = this.videoPath ? '录屏已准备好，可以分享到抖音了' : '录屏没有生成，请重试';
         this.draw();
       });
       this.recorder.onError(() => {
         this.recording = false;
         this.videoPath = '';
+        this.pendingVideoShare = false;
+        this.shareMsg = '录屏出错，请重试';
         this.draw();
       });
     } catch (e) {
@@ -202,7 +235,14 @@ class Game {
     };
     if (kind === 'video') {
       base.channel = 'video';
-      base.extra = { hashtag_list: ['牛熊闯关', 'K线闯关', '小游戏'] };
+      // createChallenge / video_title 是 video 通道的必填项，缺了会被发布器判为失效
+      base.extra = {
+        createChallenge: false,
+        video_title: title,
+        videoTopics: ['牛熊闯关', 'K线闯关', '小游戏'],
+        hashtag_list: ['牛熊闯关', 'K线闯关', '小游戏'],
+        withVideoId: true
+      };
       if (this.videoPath) base.extra.videoPath = this.videoPath;
     } else if (kind === 'picture') {
       const path = this.buildShareCard();
@@ -290,13 +330,17 @@ class Game {
   shareResult(kind) {
     if (this.shareBusy) return;
     if (kind === 'picture' && !this.result) return;
+    if (kind === 'video') {
+      this.shareVideoNow();
+      return;
+    }
     if (typeof tt.shareAppMessage !== 'function') {
       this.shareMsg = '当前版本不支持分享，请升级抖音';
       this.draw();
       return;
     }
     this.shareBusy = true;
-    this.shareMsg = kind === 'video' ? '正在准备录屏分享…' : '正在生成分享图…';
+    this.shareMsg = '正在生成分享图…';
     this.draw();
     try {
       tt.shareAppMessage(this.sharePayload(kind));
@@ -304,7 +348,58 @@ class Game {
       this.shareMsg = '分享失败：' + (e.message || '未知错误');
       this.draw();
     }
-    setTimeout(() => { this.shareBusy = false; this.draw(); }, 600);
+    setTimeout(() => { this.shareBusy = false; this.draw(); }, 1500);
+  }
+
+  // 视频分享：录屏文件是临时文件，可能被系统清理，也可能还在录制中。
+  // 统一走这里：先等录屏收尾 → 校验文件 → 再拉起发布器。
+  shareVideoNow() {
+    if (this.shareBusy) return;
+    if (typeof tt.shareAppMessage !== 'function') {
+      this.shareMsg = '当前版本不支持分享，请升级抖音';
+      this.draw();
+      return;
+    }
+    if (this.recording) {
+      this.pendingVideoShare = true;
+      this.shareMsg = '正在收尾录屏，马上拉起发布器…';
+      this.draw();
+      this.stopRecording();
+      setTimeout(() => {
+        if (!this.pendingVideoShare) return;
+        this.pendingVideoShare = false;
+        this.recording = false;
+        this.shareMsg = '录屏没拿到，直接拍一段';
+        this.draw();
+        this.shareVideoNow();
+      }, 2500);
+      return;
+    }
+    if (!this.videoPath) {
+      this.shareMsg = '这局没录到视频，玩一局后再分享';
+      this.draw();
+      return;
+    }
+    if (typeof tt.getFileSystemManager === 'function') {
+      let ok = true;
+      try { tt.getFileSystemManager().accessSync(this.videoPath); } catch (e) { ok = false; }
+      if (!ok) {
+        this.videoPath = '';
+        this.shareMsg = '录屏文件已过期，重玩一局再分享';
+        this.draw();
+        return;
+      }
+    }
+    this.shareBusy = true;
+    this.shareMsg = '正在打开抖音发布器…';
+    this.draw();
+    try {
+      tt.shareAppMessage(this.sharePayload('video'));
+    } catch (e) {
+      this.shareMsg = '分享失败：' + (e.message || '未知错误');
+      this.draw();
+    }
+    setTimeout(() => { this.shareBusy = false; this.draw(); }, 2000);
   }
 
   // ---------- 侧边栏复访（平台必接） ----------
@@ -490,7 +585,9 @@ class Game {
         runId: r.runId,
         level: r.level,
         history: r.history || [],
+        warmup: r.warmup || [],
         historyN: (r.history || []).length,
+        note: (r.level && r.level.note) || '',
         visible: (r.history || []).concat(r.group || [r.candle]),
         group: r.group || [r.candle],
         frame: r.frame || 1,
@@ -509,7 +606,11 @@ class Game {
       this.log = '第 1 跳：看这 ' + (r.group || []).length + ' 根 K 线，决定买、卖，还是跳过。';
       this.busy = false;
       this.shareMsg = '';
+      this.dialog = null;
+      this.idleTip = false;
+      this.pendingVideoShare = false;
       this.startRecording();
+      this.resetIdle();
       this.draw();
     } catch (e) {
       this.error = e.message || '关卡加载失败';
@@ -534,6 +635,9 @@ class Game {
         this.state.frame = this.state.totalFrames;
         this.log = '本局结束。';
         this.stopRecording();
+        this.idleTip = false;
+        if (this.idleTimer) clearTimeout(this.idleTimer);
+        this.playSfx(r.result.returnPct > 0 ? 'win' : 'lose');
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
@@ -552,7 +656,22 @@ class Game {
     });
   }
 
-  unlockIndicator(name) {
+  // ---------- 弹窗 ----------
+
+  openDialog(d) {
+    this.dialog = d;
+    this.idleTip = false;
+    this.draw();
+  }
+
+  closeDialog() {
+    this.dialog = null;
+    this.draw();
+  }
+
+  // ---------- 指标解锁：先确认，再扣免费次数/提示道具 ----------
+
+  clickIndicator(name) {
     if (this.busy || !this.state || this.result) return;
     const st = this.state;
     if (!(st.optional || []).includes(name)) return;
@@ -562,6 +681,40 @@ class Game {
       this.draw();
       return;
     }
+    const free = Number(st.hints || 0) > 0;
+    const hintItems = (st.items && Number(st.items.hint)) || 0;
+    if (free) {
+      this.openDialog({
+        kind: 'unlock',
+        name,
+        title: '解锁指标 ' + name,
+        text: '每关可免费解锁 1 个指标。确认解锁后可在图上查看，来回切换不再消耗。',
+        ok: '确认解锁'
+      });
+    } else if (hintItems > 0) {
+      this.openDialog({
+        kind: 'unlock',
+        name,
+        title: '解锁指标 ' + name,
+        text: '本关免费解锁已用完，本次将消耗 1 个提示道具（当前 ' + hintItems + ' 个）。',
+        ok: '消耗道具解锁'
+      });
+    } else {
+      this.openDialog({
+        kind: 'ad',
+        item: 'hint',
+        name,
+        title: '提示道具不足',
+        text: '看一段激励视频可获得 1 个提示道具，看完自动到账。',
+        ok: '看视频获取'
+      });
+    }
+  }
+
+  unlockIndicator(name) {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    if (!(st.optional || []).includes(name)) return;
     this.busy = true;
     this.log = '正在解锁 ' + name + '…';
     this.draw();
@@ -573,7 +726,7 @@ class Game {
       st.items = r.items || st.items;
       st.unlocked = r.unlocked || st.unlocked.concat(name);
       st.activeIndicator = name;
-      this.log = (r.source === 'free' ? '用掉本局免费提示，' : '消耗 1 个提示道具，') + '解锁 ' + name + '。';
+      this.log = (r.source === 'free' ? '用掉本关免费提示，' : '消耗 1 个提示道具，') + '解锁 ' + name + '。';
     }).catch(e => {
       this.log = e.status === 409 ? '提示次数和提示道具都不足。' : ('解锁失败：' + (e.message || '未知错误'));
     }).then(() => {
@@ -582,9 +735,72 @@ class Game {
     });
   }
 
+  // ---------- 激励视频 ----------
+
+  watchAd(item, after) {
+    this.dialog = null;
+    const cfg = this.cfg || {};
+    if (!cfg.adUnitId) {
+      this.openDialog({
+        kind: 'info',
+        title: '广告位还没配置',
+        text: '激励视频广告位还没开通，暂时领不到道具。可以每天从抖音首页侧边栏进来领 1 个提示道具。',
+        ok: '知道了'
+      });
+      return;
+    }
+    if (typeof tt.createRewardedVideoAd !== 'function') {
+      this.openDialog({ kind: 'info', title: '当前版本不支持', text: '请升级抖音后再试。', ok: '知道了' });
+      return;
+    }
+    try {
+      if (!this.ad) this.ad = tt.createRewardedVideoAd({ adUnitId: cfg.adUnitId });
+      const ad = this.ad;
+      const onClose = res => {
+        try { ad.offClose(onClose); } catch (e) {}
+        if (res && res.isEnded) this.claimAdItem(item, after);
+        else { this.log = '视频没看完，没有领到道具'; this.draw(); }
+      };
+      ad.onClose(onClose);
+      const show = ad.show();
+      if (show && show.catch) {
+        show.catch(() => ad.load().then(() => ad.show()).catch(() => {
+          this.log = '广告加载失败，稍后再试';
+          this.draw();
+        }));
+      }
+    } catch (e) {
+      this.log = '广告拉起失败：' + (e.message || '未知错误');
+      this.draw();
+    }
+  }
+
+  claimAdItem(item, after) {
+    this.request('/api/items/ad', { method: 'POST', data: { type: item } }).then(r => {
+      if (this.state) this.state.items = r.items || this.state.items;
+      const label = { hint: '提示', undo: '反悔', replay: '重演' }[item] || '道具';
+      this.log = '看广告获得 1 个' + label + '道具。';
+      this.draw();
+      if (after) after();
+    }).catch(e => {
+      this.log = (e && e.message) || '领取失败';
+      this.draw();
+    });
+  }
+
   undoAction() {
     if (this.busy || !this.state || this.result) return;
     const st = this.state;
+    if (!st.items || Number(st.items.undo) <= 0) {
+      this.openDialog({
+        kind: 'ad',
+        item: 'undo',
+        title: '反悔道具不足',
+        text: '看一段激励视频可获得 1 个反悔道具，看完自动到账。',
+        ok: '看视频获取'
+      });
+      return;
+    }
     this.busy = true;
     this.log = '正在反悔…';
     this.draw();
@@ -610,9 +826,14 @@ class Game {
   replayLevel() {
     if (this.busy || !this.state || this.result) return;
     const st = this.state;
-    if (!st.items || st.items.replay <= 0) {
-      this.log = '重演道具不足，后续可通过看广告获取。';
-      this.draw();
+    if (!st.items || Number(st.items.replay) <= 0) {
+      this.openDialog({
+        kind: 'ad',
+        item: 'replay',
+        title: '重演道具不足',
+        text: '看一段激励视频可获得 1 个重演道具，看完自动到账。',
+        ok: '看视频获取'
+      });
       return;
     }
     this.busy = true;
@@ -640,7 +861,22 @@ class Game {
       this.draw();
       return;
     }
-    this.unlockIndicator(locked[0]);
+    this.clickIndicator(locked[0]);
+  }
+
+  // ---------- 空闲提示：很久没动就给个引导 ----------
+
+  resetIdle() {
+    this.idleTip = false;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    if (this.idleHideTimer) clearTimeout(this.idleHideTimer);
+    this.idleTimer = setTimeout(() => {
+      if (this.state && !this.result && !this.busy && !this.dialog) {
+        this.idleTip = true;
+        this.draw();
+        this.idleHideTimer = setTimeout(() => { this.idleTip = false; this.draw(); }, 9000);
+      }
+    }, 20000);
   }
 
   // ---------- drawing helpers ----------
@@ -774,7 +1010,7 @@ class Game {
     this.hit = {};
     this.drawHeader();
 
-    let y = 61;
+    let y = this.topPad + 54;
     if (this.cfg.announcement) {
       const lines = this.wrap(this.cfg.announcement, W - 54, 12).slice(0, 2);
       const h = lines.length * 17 + 14;
@@ -784,70 +1020,80 @@ class Game {
     }
 
     this.drawLevel(y);
-    y += 52;
+    y += 50;
 
     this.drawIndicatorBar(y);
-    y += 47;
+    y += 48;
 
-    const chartH = Math.min(330, Math.max(222, H - 96 - y - 169));
+    const chartH = clamp(H - y - 208, 236, 392);
+    this.chartRect = { x: 14, y, w: W - 28, h: chartH };
     this.drawChartPro(14, y, W - 28, chartH);
-    this.drawActionPad(14, y, W - 28, chartH);
-    y += chartH + 5;
+    y += chartH + 3;
+
+    if (this.state && this.state.note) {
+      const line = this.wrap(this.state.note, W - 46, 9)[0] || '';
+      this.text('本关提示：' + line, 22, y, 9, 'rgba(255,255,255,.62)');
+      y += 16;
+    }
+
     this.drawDots(y);
-    y += 24;
+    y += 23;
 
     this.drawStats(y);
-    y += 47;
+    y += 48;
     this.drawItemDock(y);
-    y += 62;
+    y += 61;
 
-    const logY = Math.min(y, H - 62);
+    const logY = Math.min(y, H - 60);
     this.drawLog(logY);
     this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 18, 9, 'rgba(255,255,255,.42)', 'center');
 
+    if (this.idleTip && !this.result && this.state) this.drawIdleTip();
     if (this.result) this.drawResult();
     if (this.error) this.drawError();
     if (this.busy && !this.state && !this.error) this.drawLoading();
     if (this.sidebar && this.sidebar.show) this.drawSidebar();
+    if (this.dialog) this.drawDialog();
   }
 
   drawHeader() {
     const W = this.W;
-    this.fillRound(14, 12, 40, 40, 14, 'rgba(255,255,255,.16)');
-    this.strokeRound(14, 12, 40, 40, 14, 'rgba(255,255,255,.38)', 2);
-    this.text('🐻', 22, 17, 22, C.white);
-    this.text(CONFIG.GAME_NAME, 62, 12, 20, C.text, 'left', 'bold');
-    this.text('看 K 线 · 做决策 · 闯关卡', 62, 36, 10, C.muted);
+    const t = this.topPad;
+    this.fillRound(14, t, 40, 40, 14, 'rgba(255,255,255,.16)');
+    this.strokeRound(14, t, 40, 40, 14, 'rgba(255,255,255,.38)', 2);
+    this.text('🐻', 22, t + 5, 22, C.white);
+    this.text(CONFIG.GAME_NAME, 62, t, 20, C.text, 'left', 'bold');
+    this.text('看 K 线 · 做决策 · 闯关卡', 62, t + 24, 10, C.muted);
 
     const hints = this.state ? this.state.hints : 1;
     const bw = 38;
     let bx = W - 14 - bw;
-    this.iconBubble(bx, 15, bw, this.bgmOn ? '🎵' : '🔇', {
+    this.iconBubble(bx, t + 3, bw, this.bgmOn ? '🎵' : '🔇', {
       fill: this.bgmOn ? 'rgba(255,216,77,.22)' : 'rgba(255,255,255,.12)',
       stroke: this.bgmOn ? 'rgba(255,216,77,.72)' : 'rgba(255,255,255,.28)',
       iconSize: 17
     });
-    this.hit.bgm = { x: bx, y: 15, w: bw, h: bw };
+    this.hit.bgm = { x: bx, y: t + 3, w: bw, h: bw };
 
     bx -= bw + 6;
-    this.iconBubble(bx, 15, bw, '💡', {
+    this.iconBubble(bx, t + 3, bw, '💡', {
       fill: 'rgba(255,255,255,.14)',
       stroke: 'rgba(255,255,255,.30)',
       iconSize: 17
     });
-    this.pill(bx + bw - 16, 10, 20, 16, String(hints), { fill: C.gold, size: 10, stroke: C.white, lw: 1 });
-    this.hit.hints = { x: bx, y: 15, w: bw, h: bw };
+    this.pill(bx + bw - 16, t - 2, 20, 16, String(hints), { fill: C.gold, size: 10, stroke: C.white, lw: 1 });
+    this.hit.hints = { x: bx, y: t + 3, w: bw, h: bw };
 
     if (this.sidebar && this.sidebar.available) {
       bx -= 66;
       const active = this.sidebar.fromSidebar && !this.sidebar.claimed;
-      this.pill(bx, 17, 60, 24, this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), {
+      this.pill(bx, t + 5, 60, 24, this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), {
         fill: active ? C.gold : 'rgba(255,255,255,.14)',
         color: active ? C.ink : C.text,
         size: 10,
         stroke: 'rgba(255,255,255,.35)'
       });
-      this.hit.sidebar = { x: bx, y: 17, w: 60, h: 24 };
+      this.hit.sidebar = { x: bx, y: t + 5, w: 60, h: 24 };
     }
   }
 
@@ -878,30 +1124,60 @@ class Game {
     const histN = this.state.historyN || 0;
     const active = this.state.activeIndicator || '';
     const hasPane = ['MACD', 'KDJ', 'RSI'].includes(active);
-    const topH = 30, volH = 46, paneH = 54, gap = 4, paneFoot = 6;
-    const volTop = y + h - 12 - volH;
+    const topH = 24, actH = 40, volH = 38, paneH = 50, gap = 4;
+    const actTop = y + h - actH - 5;
+    const volTop = actTop - volH - 3;
+    const volBot = volTop + volH;
     const mainTop = y + topH;
-    const mainH = volTop - (hasPane ? paneH + gap + paneFoot : gap) - mainTop;
+    const mainH = volTop - (hasPane ? paneH + gap : 2) - mainTop;
     const mainBot = mainTop + mainH;
     this.chartMainBottom = mainBot;
     const paneTop = mainBot + gap;
     const padL = 40, padR = 8;
     const pw = w - padL - padR;
-    const all = IND.computeAll(cs);
+    // 优先用服务端按整段真实行情算好的指标值（candle.ind），保证每一根都是“那一段的真实值”；
+    // 老服务端没有 ind 时，退回用预热 K 线 + 已展示 K 线现算。
+    const warm = (this.state.warmup || []);
+    let all;
+    if (cs.every(c => c && c.ind && c.ind.macd && c.ind.boll)) {
+      const pick = k => cs.map(c => c.ind[k]);
+      all = {
+        ma5: pick('ma5'), ma10: pick('ma10'), ma20: pick('ma20'),
+        ema12: pick('ema12'), ema26: pick('ema26'),
+        macd: { dif: cs.map(c => c.ind.macd.dif), dea: cs.map(c => c.ind.macd.dea), hist: cs.map(c => c.ind.macd.hist) },
+        kdj: { k: cs.map(c => c.ind.kdj.k), d: cs.map(c => c.ind.kdj.d), j: cs.map(c => c.ind.kdj.j) },
+        rsi14: pick('rsi14'),
+        boll: { mid: cs.map(c => c.ind.boll.mid), up: cs.map(c => c.ind.boll.up), low: cs.map(c => c.ind.boll.low) },
+        volMa5: pick('volMa5'), volMa10: pick('volMa10')
+      };
+    } else {
+      const allFull = IND.computeAll(warm.concat(cs));
+      const off = warm.length;
+      const tail = arr => arr.slice(off);
+      all = {
+        ma5: tail(allFull.ma5), ma10: tail(allFull.ma10), ma20: tail(allFull.ma20),
+        ema12: tail(allFull.ema12), ema26: tail(allFull.ema26),
+        macd: { dif: tail(allFull.macd.dif), dea: tail(allFull.macd.dea), hist: tail(allFull.macd.hist) },
+        kdj: { k: tail(allFull.kdj.k), d: tail(allFull.kdj.d), j: tail(allFull.kdj.j) },
+        rsi14: tail(allFull.rsi14),
+        boll: { mid: tail(allFull.boll.mid), up: tail(allFull.boll.up), low: tail(allFull.boll.low) },
+        volMa5: tail(allFull.volMa5), volMa10: tail(allFull.volMa10)
+      };
+    }
 
-    this.fillRound(x + 10, y + 7, w - 20, 20, 8, 'rgba(255,255,255,.10)');
-    this.text('🎮 K 线训练场', x + 18, y + 9, 10, C.text, 'left', 'bold');
-    this.text('日线 · 历史', x + 108, y + 9, 9, 'rgba(255,255,255,.56)');
-    let lx = x + 178;
+    this.fillRound(x + 10, y + 3, w - 20, 18, 7, 'rgba(255,255,255,.10)');
+    this.text('🎮 K 线训练场', x + 18, y + 4, 9, C.text, 'left', 'bold');
+    this.text('日线 · 历史', x + 104, y + 4, 9, 'rgba(255,255,255,.56)');
+    let lx = x + 172;
     [['MA5', '#ffd84d'], ['MA10', '#7ad7ff'], ['MA20', '#ff8ac7']].forEach(([label, color]) => {
       ctx.fillStyle = color;
       ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
-      ctx.fillText(label, lx, y + 9);
-      lx += 34;
+      ctx.fillText(label, lx, y + 4);
+      lx += 32;
     });
     if (active) {
       const names = { MACD: 'MACD', KDJ: 'KDJ', RSI: 'RSI', BOLL: 'BOLL', EXPMA: 'EXPMA' };
-      this.pill(x + w - 64, y + 7, 54, 18, names[active] || active, {
+      this.pill(x + w - 62, y + 3, 52, 17, names[active] || active, {
         fill: 'rgba(255,216,77,.22)', color: C.gold, size: 9, stroke: 'rgba(255,216,77,.52)', lw: 1
       });
     }
@@ -1032,15 +1308,15 @@ class Game {
 
     // 成交量
     ctx.fillStyle = 'rgba(9,15,27,.65)';
-    ctx.fillRect(x + 8, volTop, w - 16, y + h - 12 - volTop);
-    this.text('VOL', x + 12, volTop + 2, 9, 'rgba(160,178,210,.8)');
-    const volBase = y + h - 20;
+    ctx.fillRect(x + 8, volTop, w - 16, volH);
+    this.text('VOL', x + padL + 2, volTop + 1, 8, 'rgba(160,178,210,.8)');
+    const volBase = volBot - 4;
     const volMax = Math.max(vmax, ...all.volMa10.filter(v => v != null), 1);
-    const volY = v => volBase - (v / volMax) * (volH - 14);
+    const volY = v => volBase - (v / volMax) * (volH - 12);
     for (let i = 0; i < n; i++) {
       const c = cs[i];
       const cx = px(i);
-      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 14));
+      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 12));
       ctx.globalAlpha = i < histN ? 0.45 : 0.9;
       ctx.fillStyle = c.close >= c.open ? 'rgba(255,77,94,.55)' : 'rgba(32,201,151,.55)';
       ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
@@ -1061,10 +1337,46 @@ class Game {
     volSeries(all.volMa5, 'rgba(247,201,72,.8)');
     volSeries(all.volMa10, 'rgba(110,168,255,.7)');
 
+    this.drawActionStrip(x, actTop, w, actH, px, n);
+
     ctx.fillStyle = 'rgba(150,168,198,.6)';
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
+  }
+
+  // 只保留一个决策键：空仓显示 ▲买入，持股显示 ▼卖出，紧贴最后一根 K 线下方
+  drawActionStrip(x, y, w, h, px, n) {
+    const st = this.state;
+    if (!st) return;
+    const p = st.portfolio || { shares: 0 };
+    const holding = Number(p.shares || 0) > 0;
+    const disabled = this.busy || !!this.result;
+    const barW = Math.max(8, (w - 48) / Math.max(1, n));
+    const chipW = clamp(barW * 3.2, 64, 86);
+    const chipH = 28;
+    const lastX = n ? px(n - 1) : x + w - 40;
+    const cx = clamp(lastX - chipW + barW * 0.7, x + 8, x + w - chipW - 8);
+    const cy = y + (h - chipH) / 2;
+
+    const skipW = 50, skipH = 22;
+    const sx = cx - skipW - 8;
+    if (sx > x + 6) {
+      this.fillRound(sx, cy + 3, skipW, skipH, 11, 'rgba(255,255,255,.10)');
+      this.strokeRound(sx, cy + 3, skipW, skipH, 11, 'rgba(255,255,255,.26)', 1);
+      this.text('⏭ 跳过', sx + skipW / 2, cy + 4, 9, C.muted, 'center', 'bold');
+      if (!disabled) this.hit.skip = { x: sx, y: cy, w: skipW, h: skipH + 6 };
+    }
+
+    const label = holding ? '卖出' : '买入';
+    const icon = holding ? '▼' : '▲';
+    const col = holding ? C.green : C.red;
+    this.fillRound(cx, cy + 2, chipW, chipH, 10, 'rgba(12,5,34,.45)');
+    this.fillRound(cx, cy, chipW, chipH, 10, disabled ? 'rgba(255,255,255,.14)' : col);
+    this.strokeRound(cx, cy, chipW, chipH, 10, disabled ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.72)', 2);
+    this.text(icon, cx + 9, cy + 8, 13, disabled ? 'rgba(255,255,255,.4)' : C.white, 'left', 'bold');
+    this.text(label, cx + chipW - 10, cy + 8, 11, disabled ? 'rgba(255,255,255,.4)' : C.white, 'right', 'bold');
+    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: cx, y: cy - 2, w: chipW, h: chipH + 6 };
   }
 
   drawMacdPane(x, y, w, h, all, px, cw) {
@@ -1155,27 +1467,24 @@ class Game {
     const W = this.W;
     const st = this.state;
     if (!st) return;
-    const chips = [
-      { name: 'K', label: 'K线', icon: '🕯️', free: true },
-      { name: 'VOL', label: '量能', icon: '📊', free: true },
-      { name: 'MA', label: '均线', icon: '〰️', free: true }
-    ];
     const icons = { MACD: '🧮', KDJ: '🎯', RSI: '🔥', BOLL: '🎈', EXPMA: '⚡' };
-    (st.optional || []).forEach(name => chips.push({ name, label: name, icon: icons[name] || '✨', free: false }));
-    const gap = 4;
-    const cw = Math.min(48, (W - 28 - gap * (chips.length - 1)) / Math.max(1, chips.length));
-    let x = 14;
+    const chips = (st.optional || []).map(name => ({ name, icon: icons[name] || '✨' }));
+    if (!chips.length) return;
+    const gap = 5;
+    const cw = Math.min(72, (W - 28 - gap * (chips.length - 1)) / Math.max(1, chips.length));
+    const totalW = cw * chips.length + gap * (chips.length - 1);
+    let x = 14 + Math.max(0, (W - 28 - totalW) / 2);
     chips.forEach(chip => {
-      const active = (chip.name === 'K' && !st.activeIndicator) || st.activeIndicator === chip.name;
-      const unlocked = chip.free || st.unlocked.includes(chip.name);
-      this.fillRound(x, y + 2, cw, 40, 12, active ? 'rgba(255,216,77,.92)' : (unlocked ? 'rgba(255,255,255,.14)' : 'rgba(17,8,44,.55)'));
-      this.strokeRound(x, y + 2, cw, 40, 12, active ? C.white : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.14)'), 2);
-      this.text(chip.icon, x + cw / 2, y + 6, 14, active ? C.ink : C.text, 'center');
-      this.text(chip.label, x + cw / 2, y + 27, 8, active ? C.ink : (unlocked ? C.text : C.dim), 'center', 'bold');
-      if (!chip.free && !unlocked) {
-        this.text('🔒', x + cw - 8, y + 4, 9, C.white, 'center');
-      }
-      if (!chip.free) this.hit['ind:' + chip.name] = { x, y: y + 2, w: cw, h: 40 };
+      const active = st.activeIndicator === chip.name;
+      const unlocked = st.unlocked.includes(chip.name);
+      const freeLeft = Number(st.hints || 0) > 0;
+      this.fillRound(x, y + 2, cw, 42, 14, active ? 'rgba(255,216,77,.94)' : (unlocked ? 'rgba(255,255,255,.16)' : 'rgba(17,8,44,.55)'));
+      this.strokeRound(x, y + 2, cw, 42, 14, active ? C.white : (unlocked ? 'rgba(255,255,255,.34)' : 'rgba(255,255,255,.14)'), 2);
+      this.text(chip.icon, x + 7, y + 3, 13, active ? C.ink : C.text);
+      this.text(chip.name, x + cw / 2, y + 22, 10, active ? C.ink : (unlocked ? C.text : C.dim), 'center', 'bold');
+      const tag = active ? '' : (unlocked ? '✓' : (freeLeft ? '免费' : '🔒'));
+      this.text(tag, x + cw - 6, y + 4, 8, active ? C.ink : (unlocked ? C.mint : C.gold), 'right', 'bold');
+      this.hit['ind:' + chip.name] = { x, y: y + 2, w: cw, h: 42 };
       x += cw + gap;
     });
   }
@@ -1217,29 +1526,52 @@ class Game {
     });
   }
 
-  drawActionPad(x, y, w, h) {
-    const p = this.state ? this.state.portfolio : { shares: 0 };
-    const holding = p.shares > 0;
-    const bw = 88, skipW = 54, bh = 40, gap = 7;
-    const total = bw * 2 + skipW + gap * 2;
-    const bx = x + (w - total) / 2;
-    const bottom = y + h - bh - 8;
-    const by = bottom;
-    this.fillRound(bx - 8, by - 4, total + 16, bh + 8, 19, 'rgba(20,10,48,.55)');
-    this.strokeRound(bx - 8, by - 4, total + 16, bh + 8, 19, 'rgba(255,255,255,.12)', 1);
-    const disBuy = this.busy || holding || !!this.result;
-    const disSell = this.busy || !holding || !!this.result;
-    const btn = (bx0, bw0, label, icon, color, disabled, id) => {
-      this.fillRound(bx0, by + 3, bw0, bh, 15, 'rgba(12,5,34,.42)');
-      this.fillRound(bx0, by, bw0, bh, 15, disabled ? 'rgba(255,255,255,.12)' : color);
-      this.strokeRound(bx0, by, bw0, bh, 15, disabled ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.62)', 2);
-      this.text(icon, bx0 + 15, by + 10, 16, disabled ? 'rgba(255,255,255,.35)' : C.white, 'left');
-      this.text(label, bx0 + bw0 / 2 + 8, by + 10, 14, disabled ? 'rgba(255,255,255,.35)' : C.white, 'center', 'bold');
-      if (!disabled) this.hit[id] = { x: bx0, y: by, w: bw0, h: bh };
-    };
-    btn(bx, bw, holding ? '持股' : '买入', '🐂', C.red, disBuy, 'buy');
-    btn(bx + bw + gap, skipW, '跳过', '⏭', 'rgba(122,215,255,.82)', this.busy || !!this.result, 'skip');
-    btn(bx + bw + gap + skipW + gap, bw, '卖出', '🐻', C.green, disSell, 'sell');
+  drawIdleTip() {
+    const r = this.chartRect;
+    if (!r) return;
+    const w = Math.min(this.W - 44, 252);
+    const h = 38;
+    const x = (this.W - w) / 2;
+    const y = r.y + 26;
+    ctx.fillStyle = 'rgba(255,216,77,.96)';
+    ctx.beginPath();
+    ctx.moveTo(x + w - 40, y + 1);
+    ctx.lineTo(x + w - 30, y - 9);
+    ctx.lineTo(x + w - 22, y + 1);
+    ctx.closePath();
+    ctx.fill();
+    this.fillRound(x, y, w, h, 14, 'rgba(255,216,77,.96)');
+    this.strokeRound(x, y, w, h, 14, C.white, 2);
+    this.text('👆', x + 9, y + 9, 15, C.ink);
+    this.text('不好判断涨跌？', x + 32, y + 6, 11, C.ink, 'left', 'bold');
+    this.text('点上面的指标来辅助判断', x + 32, y + 21, 9, 'rgba(32,18,63,.72)');
+  }
+
+  drawDialog() {
+    const W = this.W, H = this.H, d = this.dialog;
+    ctx.fillStyle = 'rgba(8,4,24,.78)';
+    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 40, 318);
+    const lines = this.wrap(d.text || '', cw - 40, 12).slice(0, 6);
+    const ch = 100 + lines.length * 18;
+    const x = (W - cw) / 2, y = Math.max(56, (H - ch) / 2);
+    this.cartoonPanel(x, y, cw, ch, 22, 'rgba(55,32,116,.98)', 'rgba(255,255,255,.46)');
+    this.text(d.title || '', W / 2, y + 16, 16, C.text, 'center', 'bold');
+    lines.forEach((l, i) => this.text(l, x + 20, y + 46 + i * 18, 12, '#e8dffb'));
+    const by = y + ch - 54;
+    const two = d.cancel !== false;
+    const bw = two ? (cw - 52) / 2 : cw - 40;
+    if (two) {
+      this.fillRound(x + 20, by, bw, 38, 13, 'rgba(255,255,255,.14)');
+      this.strokeRound(x + 20, by, bw, 38, 13, 'rgba(255,255,255,.30)', 1.5);
+      this.text('取消', x + 20 + bw / 2, by + 11, 13, C.text, 'center', 'bold');
+      this.hit.dlgCancel = { x: x + 20, y: by, w: bw, h: 38 };
+    }
+    const okX = two ? x + 32 + bw : x + 20;
+    this.fillRound(okX, by, bw, 38, 13, C.gold);
+    this.strokeRound(okX, by, bw, 38, 13, C.white, 2);
+    this.text(d.ok || '确定', okX + bw / 2, by + 11, 13, C.ink, 'center', 'bold');
+    this.hit.dlgOk = { x: okX, y: by, w: bw, h: 38 };
   }
 
   drawItemDock(y) {
@@ -1304,8 +1636,8 @@ class Game {
     const W = this.W, H = this.H;
     ctx.fillStyle = 'rgba(8,12,24,.78)';
     ctx.fillRect(0, 0, W, H);
-    this.text(this.loadingText, W / 2, H / 2 - 18, 13, '#9fb0cf', 'center');
-    this.fillRound(W / 2 - 30, H / 2 + 8, 60, 5, 3, '#1f2a44');
+    this.text(this.loadingText, W / 2, H / 2 - 18, 13, C.text, 'center');
+    this.fillRound(W / 2 - 30, H / 2 + 8, 60, 5, 3, 'rgba(255,255,255,.16)');
     this.fillRound(W / 2 - 22, H / 2 + 8, 24, 5, 3, C.gold);
   }
 
@@ -1372,6 +1704,20 @@ class Game {
     const r = this.result;
     ctx.fillStyle = 'rgba(12,5,34,.80)';
     ctx.fillRect(0, 0, W, H);
+    if (r.returnPct > 0) {
+      const cols = ['#ffd84d', '#ff8ac7', '#7ad7ff', '#37dda2', '#ff5c7a'];
+      for (let i = 0; i < 26; i++) {
+        const cx2 = (i * 97 + 30) % W;
+        const cy2 = ((i * 53 + 20) % Math.max(1, H - 140)) + 8;
+        ctx.save();
+        ctx.translate(cx2, cy2);
+        ctx.rotate((i % 7) * 0.4);
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.globalAlpha = 0.7;
+        ctx.fillRect(-3, -2, 6, 4);
+        ctx.restore();
+      }
+    }
     const cw = Math.min(W - 32, 352);
     const ch = 412;
     const x = (W - cw) / 2, y = Math.max(26, (H - ch) / 2);
@@ -1440,8 +1786,8 @@ class Game {
     const cw = Math.min(W - 40, 330);
     const ch = 210;
     const x = (W - cw) / 2, y = (H - ch) / 2;
-    this.fillRound(x, y, cw, ch, 16, '#141e35');
-    this.strokeRound(x, y, cw, ch, 16, '#2d3d60');
+    this.fillRound(x, y, cw, ch, 16, 'rgba(55,32,116,.98)');
+    this.strokeRound(x, y, cw, ch, 16, 'rgba(255,255,255,.42)', 2);
     this.text('进入失败', W / 2, y + 18, 18, C.text, 'center', 'bold');
     this.wrap(this.error, cw - 36, 11).slice(0, 4).forEach((l, i) =>
       this.text(l, x + 18, y + 52 + i * 16, 11, '#ffb3ba'));
@@ -1459,6 +1805,22 @@ class Game {
 
   onTap(x, y) {
     this.startAudioOnce();
+    if (this.idleTip) {
+      this.idleTip = false;
+      this.draw();
+    }
+    this.resetIdle();
+    if (this.dialog) {
+      if (this.inside(this.hit.dlgCancel, x, y)) return this.closeDialog();
+      if (this.inside(this.hit.dlgOk, x, y)) {
+        const d = this.dialog;
+        this.dialog = null;
+        if (d.kind === 'unlock') return this.unlockIndicator(d.name);
+        if (d.kind === 'ad') return this.watchAd(d.item, d.name ? () => this.unlockIndicator(d.name) : null);
+        return this.draw();
+      }
+      return;
+    }
     if (this.inside(this.hit.bgm, x, y)) return this.toggleBgm();
     if (this.inside(this.hit.hints, x, y)) return this.useHintItem();
     if (this.sidebar && this.sidebar.show) {
@@ -1509,7 +1871,7 @@ class Game {
     }
     for (const key of Object.keys(this.hit || {})) {
       if (key.indexOf('ind:') === 0 && this.inside(this.hit[key], x, y)) {
-        return this.unlockIndicator(key.slice(4));
+        return this.clickIndicator(key.slice(4));
       }
     }
     if (this.inside(this.hit.buy, x, y)) return this.act('buy');
