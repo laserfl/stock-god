@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const tos = require('./tos');
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -97,6 +98,34 @@ class Store {
 
   saveDb() {
     writeJsonAtomic(this.dbFile, this.db);
+    tos.pushSoon(this.dbFile, 'db.json');
+  }
+
+  // 多实例部署时，别的实例改过关卡，本进程内存里还是旧的。
+  // 玩家读关卡前按 TTL 做一次「抬头看一眼」，远端的 etag 变了就重新拉。
+  async refreshLevels(force = false) {
+    if (!tos.config()) return false;
+    const now = Date.now();
+    if (!force && now - (this.levelsCheckedAt || 0) < 15000) return false;
+    this.levelsCheckedAt = now;
+    const st = await tos.stat('levels.json');
+    if (!st.ok) return false;
+    if (st.etag && st.etag === this.levelsEtag) return false;
+    const r = await tos.pullTo(this.levelsFile, 'levels.json');
+    if (!r.ok) return false;
+    const arr = readJson(this.levelsFile, null);
+    if (!Array.isArray(arr) || !arr.length) return false;
+    arr.forEach(normalizeStepBars);
+    this.levels = arr;
+    this.levelsEtag = st.etag || null;
+    return true;
+  }
+
+  // 后台写之前先拉一次最新的，避免把另一个实例刚传的关卡覆盖掉。
+  async pullLevelsBeforeWrite() {
+    if (!tos.config()) return false;
+    this.levelsCheckedAt = 0;
+    return this.refreshLevels(true);
   }
 
   getLevel(id) {
@@ -124,6 +153,9 @@ class Store {
     if (idx >= 0) this.levels[idx] = level;
     else this.levels.push(level);
     writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
   }
 
   deleteLevel(id) {
@@ -131,6 +163,9 @@ class Store {
     if (idx < 0) return false;
     this.levels.splice(idx, 1);
     writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
     return true;
   }
 

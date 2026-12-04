@@ -21,4 +21,9 @@ if [ "$NEED_SEED" = "1" ] && [ -f /opt/application/seed/levels.json ]; then
   printf '%s' "$SEED_VERSION" > "$VERSION_FILE"
 fi
 
+# 有对象存储配置时，启动前把关卡库和账号库拉回来（失败不阻断启动）。
+if [ -n "${TOS_AK:-}" ] && [ -f /opt/application/server/scripts/sync.js ]; then
+  node /opt/application/server/scripts/sync.js || echo "[sync] skip"
+fi
+
 exec node /opt/application/server/server.js

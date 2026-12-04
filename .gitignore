@@ -20,3 +20,5 @@ node_modules/
 Thumbs.db
 
 .secrets-local.txt
+
+.tos-test/

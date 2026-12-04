@@ -295,6 +295,7 @@ function createApp(options = {}) {
 
     if (req.method === 'GET' && path === '/api/levels') {      const user = userAuth(req);
       if (!user) return send(res, 401, { error: '未登录' });
+      await store.refreshLevels();
       const stats = myStats(user.openid);
       return send(res, 200, {
         levels: store.levels.map(l => {
@@ -314,6 +315,7 @@ function createApp(options = {}) {
       if (!user) return send(res, 401, { error: '未登录' });
       if (store.db.config.maintenance) return send(res, 503, { error: '维护中，稍后再来' });
       const body = await readBody(req);
+      await store.refreshLevels();
       const level = store.getLevel(body.levelId);
       if (!level) return send(res, 404, { error: '关卡不存在' });
       const run = engine.createRun(level, user.openid);
@@ -550,6 +552,7 @@ function createApp(options = {}) {
       }
 
       if (req.method === 'GET' && path === '/api/admin/levels') {
+        await store.refreshLevels();
         return send(res, 200, {
           levels: store.levels.map(({ candles, ...rest }) => ({ ...rest, totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) => a + b, 0) : rest.frames }))
         });
@@ -558,12 +561,14 @@ function createApp(options = {}) {
       if (req.method === 'POST' && path === '/api/admin/levels') {
         const body = await readBody(req);
         validateLevel(body.level);
+        await store.pullLevelsBeforeWrite();
         store.upsertLevel(body.level);
         return send(res, 200, { ok: true, levels: store.levels.length });
       }
 
       if (req.method === 'DELETE' && path.startsWith('/api/admin/levels/')) {
         const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
+        await store.pullLevelsBeforeWrite();
         if (!store.getLevel(id)) return send(res, 404, { error: '关卡不存在' });
         if (store.levels.length <= 1) return send(res, 400, { error: '至少保留 1 关' });
         store.deleteLevel(id);
