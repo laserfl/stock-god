@@ -21,6 +21,11 @@ function isSidebarLaunch(op) {
   return SIDEBAR_SCENES.indexOf(String(op.scene || '')) >= 0;
 }
 
+// 独立成顶层函数，确保审核预检能直接识别 tt.navigateToScene 调用。
+function navigateToSidebarScene(onFail) {
+  tt.navigateToScene({ scene: 'sidebar', success: function () {}, fail: onFail });
+}
+
 tt.onShow(op => {
   latestShow = op || {};
   if (game && game.onAppShow) game.onAppShow(latestShow);
@@ -152,14 +157,17 @@ class Game {
       this.draw();
       return;
     }
-    tt.navigateToScene({
-      scene: 'sidebar',
-      fail: () => {
+    try {
+      navigateToSidebarScene(() => {
         this.sidebar.msg = '跳转失败，请从抖音首页侧边栏进入';
         this.sidebar.show = true;
         this.draw();
-      }
-    });
+      });
+    } catch (e) {
+      this.sidebar.msg = '跳转失败，请从抖音首页侧边栏进入';
+      this.sidebar.show = true;
+      this.draw();
+    }
   }
 
   claimSidebar() {
