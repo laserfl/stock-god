@@ -250,17 +250,26 @@ class Store {
   }
 
   // 账户累计资金：新号 10000；老号没有 cash 字段时用历史盈亏补一次并落库。
-  cashOf(openid) {
+  cashOf(openid, persist) {
     const u = this.db.users[openid];
     if (!u) return 10000;
-    if (Number(u.cash) > 0) return Number(u.cash);
-    let cash = 10000;
+    // 按关卡顺序，用每关「最新一次」的收益率连续累乘：
+    // 重演某一关只替换这一关的因数，不会把同一关的盈亏重复叠加，后面的关卡会自动跟着复利重算。
+    const latest = {};
     for (const r of this.db.results) {
-      if (r.openid === openid && Number.isFinite(Number(r.pnl))) cash += Number(r.pnl);
+      if (r.openid !== openid) continue;
+      const cur = latest[r.levelId];
+      if (!cur || String(r.createdAt) > String(cur.createdAt)) latest[r.levelId] = r;
     }
-    u.cash = Math.round(cash * 100) / 100;
-    this.saveDb();
-    return u.cash;
+    let cash = 10000;
+    for (const l of (this.levels || [])) {
+      const r = latest[l.id];
+      if (!r) break; // 关卡顺序解锁，遇到没打过的关就停
+      cash *= 1 + (Number(r.returnPct) || 0) / 100;
+    }
+    cash = Math.round(cash * 100) / 100;
+    if (Number(u.cash) !== cash) { u.cash = cash; if (persist !== false) this.saveDb(); }
+    return cash;
   }
 
   resultsOf(openid) {

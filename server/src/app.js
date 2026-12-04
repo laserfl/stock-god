@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -113,7 +113,7 @@ function createApp(options = {}) {
     let totalStars = 0;
     let bestReturn = 0;
     for (const r of results) {
-      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, firstReturnPct: null, firstStars: 0, firstAt: '', plays: 0 };
+      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, firstReturnPct: null, firstStars: 0, firstAt: '', plays: 0, lastReturnPct: null, lastStars: 0, lastAt: '' };
       cur.stars = Math.max(cur.stars, r.stars);
       cur.returnPct = Math.max(cur.returnPct, r.returnPct);
       // 首次投资得分：这一关最早那一次的成绩
@@ -121,6 +121,12 @@ function createApp(options = {}) {
         cur.firstAt = String(r.createdAt);
         cur.firstReturnPct = r.returnPct;
         cur.firstStars = r.stars;
+      }
+      // 最新一次：总资产按每关最新收益率连续累乘，重演只替换这一关的因数
+      if (!cur.lastAt || String(r.createdAt) >= cur.lastAt) {
+        cur.lastAt = String(r.createdAt);
+        cur.lastReturnPct = r.returnPct;
+        cur.lastStars = r.stars;
       }
       cur.plays += 1;
       byLevel[r.levelId] = cur;
@@ -180,16 +186,17 @@ function createApp(options = {}) {
       levels.set(r.levelId, Math.max(old, r.stars));
       starMap.set(r.openid, levels);
     }
-    // 资金榜：按玩家累计总资产排序（每关收益连续累加）
+    // 资金榜：按玩家累计总资产排序（每关最新收益率连续累乘）
     const cashList = Object.keys(store.db.users || {})
       .map(openid => {
         const u = store.db.users[openid] || {};
         const levels = starMap.get(openid);
+        const cash = store.cashOf(openid, false);
         return {
           openid,
           nickname: u.nickname || '股友',
-          cash: round(Number(u.cash) > 0 ? Number(u.cash) : engine.BASE_CASH, 2),
-          pnl: round((Number(u.cash) > 0 ? Number(u.cash) : engine.BASE_CASH) - engine.BASE_CASH, 2),
+          cash: round(cash, 2),
+          pnl: round(cash - engine.BASE_CASH, 2),
           plays: store.resultsOf(openid).length,
           stars: levels ? [...levels.values()].reduce((a, b) => a + b, 0) : 0,
           levels: levels ? levels.size : 0
@@ -197,7 +204,7 @@ function createApp(options = {}) {
       })
       .filter(x => x.plays > 0)
       .sort((a, b) => b.cash - a.cash)
-      .slice(0, 20)
+      .slice(0, 100)
       .map((x, i) => ({ rank: i + 1, ...x, isMe: x.openid === meOpenid }));
 
     const starList = [...starMap.entries()]
@@ -209,7 +216,7 @@ function createApp(options = {}) {
         isMe: openid === meOpenid
       }))
       .sort((a, b) => b.stars - a.stars)
-      .slice(0, 20)
+      .slice(0, 100)
       .map((x, i) => ({ rank: i + 1, ...x }));
 
     // 首次资金榜：只看每个人第一局结束时的总资产
@@ -231,7 +238,7 @@ function createApp(options = {}) {
         isMe: openid === meOpenid
       }))
       .sort((a, b) => b.cash - a.cash)
-      .slice(0, 20)
+      .slice(0, 100)
       .map((x, i) => ({ rank: i + 1, ...x }));
 
     // 城市榜：按用户填写的城市聚合总资产（没填写就归到「未填写」）
@@ -249,11 +256,11 @@ function createApp(options = {}) {
     const cityList = [...cityMap.values()]
       .map(c => ({ city: c.city, cash: round(c.cash, 2), players: c.players, best: round(c.best, 2) }))
       .sort((a, b) => b.cash - a.cash)
-      .slice(0, 20)
+      .slice(0, 100)
       .map((x, i) => ({ rank: i + 1, ...x }));
 
     // 好友榜：还没有好友关系授权，先用全服榜单占位，等接入关系链再替换
-    const friendList = cashList.slice(0, 20);
+    const friendList = cashList.slice(0, 100);
 
     return {
       week,
@@ -401,6 +408,8 @@ function createApp(options = {}) {
             bestReturn: b ? round(b.returnPct, 2) : null,
             firstReturn: b && b.firstReturnPct != null ? round(b.firstReturnPct, 2) : null,
             firstStars: b ? b.firstStars : 0,
+            lastReturn: b && b.lastReturnPct != null ? round(b.lastReturnPct, 2) : null,
+            lastStars: b ? b.lastStars : 0,
             plays: b ? b.plays : 0
           };
         }),
