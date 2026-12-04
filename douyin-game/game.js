@@ -723,6 +723,7 @@ class Game {
           this.summary = l.summary || this.summary;
           this.draw();
         }).catch(() => {});
+        this.request('/api/rank').then(r => { this.rank = r; }).catch(() => {});
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
@@ -1386,9 +1387,7 @@ class Game {
     this.board = { tab: tab || 0, scroll: 0 };
     this.rankScroll = 0;
     this.draw();
-    if (!this.rank) {
-      this.request('/api/rank').then(r => { this.rank = r; this.draw(); }).catch(() => {});
-    }
+    this.request('/api/rank').then(r => { this.rank = r; this.draw(); }).catch(() => {});
   }
 
   boardRows(tab) {
