@@ -123,6 +123,17 @@ async function main() {
   assert.equal(me.json.stats.totalStars, last.json.result.stars);
   assert.equal(me.json.stats.playedLevels, 1);
 
+  // 侧边栏复访奖励：每日一次，领取后提示道具 +1
+  const sb1 = await req('POST', '/api/sidebar/reward', {}, tokenA);
+  assert.equal(sb1.status, 200, JSON.stringify(sb1.json));
+  assert.equal(sb1.json.already, false);
+  assert.equal(sb1.json.reward.type, 'hint');
+  const hintAfter = sb1.json.items.hint;
+  const sb2 = await req('POST', '/api/sidebar/reward', {}, tokenA);
+  assert.equal(sb2.status, 200);
+  assert.equal(sb2.json.already, true);
+  assert.equal(sb2.json.items.hint, hintAfter);
+
   // second user full skip (0 stars, 0% return)
   const startB = await req('POST', '/api/run/start', { levelId: 'L001' }, tokenB);
   assert.equal(startB.status, 200);

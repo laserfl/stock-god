@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 
@@ -262,8 +262,19 @@ function createApp(options = {}) {
       });
     }
 
-    if (req.method === 'GET' && path === '/api/levels') {
+    if (req.method === 'POST' && path === '/api/sidebar/reward') {
       const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const result = store.claimSidebarReward(user.openid);
+      return send(res, 200, {
+        ok: true,
+        already: result.already,
+        reward: result.reward || null,
+        items: result.items
+      });
+    }
+
+    if (req.method === 'GET' && path === '/api/levels') {      const user = userAuth(req);
       if (!user) return send(res, 401, { error: '未登录' });
       const stats = myStats(user.openid);
       return send(res, 200, {

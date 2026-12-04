@@ -10,6 +10,22 @@ const canvas = tt.createCanvas();
 const ctx = canvas.getContext('2d');
 const sys = tt.getSystemInfoSync();
 
+// 侧边栏复访：必须在 game.js 运行阶段同步监听 onShow。
+const SIDEBAR_SCENES = ['021036', '101036', '181036', '261036'];
+let game = null;
+let latestShow = null;
+
+function isSidebarLaunch(op) {
+  if (!op) return false;
+  if (op.location === 'sidebar_card') return true;
+  return SIDEBAR_SCENES.indexOf(String(op.scene || '')) >= 0;
+}
+
+tt.onShow(op => {
+  latestShow = op || {};
+  if (game && game.onAppShow) game.onAppShow(latestShow);
+});
+
 const C = {
   bg0: '#080c18', bg1: '#111a2f', card: '#11182b', card2: '#0d1424',
   line: '#24304a', text: '#e8eefc', muted: '#8a9ab8', dim: '#5f6f8d',
@@ -32,6 +48,11 @@ function setStorage(key, value) {
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 function fmt(n, d) { return Number(n || 0).toFixed(d === undefined ? 2 : d); }
+function localDayKey() {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 
 class Game {
   constructor() {
@@ -54,6 +75,16 @@ class Game {
     this.result = null;
     this.log = '正在连接服务器…';
     this.hit = {};
+    this.sidebar = {
+      available: false,
+      checked: false,
+      fromSidebar: false,
+      show: false,
+      busy: false,
+      claimed: getStorage('nz_sidebar_claim_day', '') === localDayKey(),
+      claimDay: getStorage('nz_sidebar_claim_day', ''),
+      msg: ''
+    };
 
     tt.onTouchStart(e => {
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
@@ -61,7 +92,97 @@ class Game {
       this.onTap(Number(t.clientX), Number(t.clientY));
     });
 
+    if (latestShow) this.onAppShow(latestShow);
+    this.checkSidebar();
     this.boot();
+  }
+
+  // ---------- 侧边栏复访（平台必接） ----------
+
+  checkSidebar() {
+    if (typeof tt.checkScene !== 'function') {
+      this.sidebar.checked = true;
+      return;
+    }
+    try {
+      tt.checkScene({
+        scene: 'sidebar',
+        success: res => {
+          this.sidebar.checked = true;
+          this.sidebar.available = !!(res && res.isExist);
+          if (this.sidebar.fromSidebar && this.sidebar.available && !this.sidebar.claimed) {
+            this.sidebar.show = true;
+          }
+          this.draw();
+        },
+        fail: () => {
+          this.sidebar.checked = true;
+          this.sidebar.available = false;
+          this.draw();
+        }
+      });
+    } catch (e) {
+      this.sidebar.checked = true;
+      this.sidebar.available = false;
+    }
+  }
+
+  onAppShow(op) {
+    this.sidebar.fromSidebar = isSidebarLaunch(op);
+    this.sidebar.msg = '';
+    if (this.sidebar.fromSidebar && this.sidebar.available && !this.sidebar.claimed) {
+      this.sidebar.show = true;
+    }
+    if (this.state) this.draw();
+  }
+
+  openSidebar() {
+    this.sidebar.msg = '';
+    this.sidebar.show = true;
+    this.draw();
+  }
+
+  goSidebar() {
+    this.sidebar.show = false;
+    this.sidebar.msg = '';
+    this.draw();
+    if (typeof tt.navigateToScene !== 'function') {
+      this.sidebar.msg = '当前版本不支持侧边栏，请升级抖音';
+      this.sidebar.show = true;
+      this.draw();
+      return;
+    }
+    tt.navigateToScene({
+      scene: 'sidebar',
+      fail: () => {
+        this.sidebar.msg = '跳转失败，请从抖音首页侧边栏进入';
+        this.sidebar.show = true;
+        this.draw();
+      }
+    });
+  }
+
+  claimSidebar() {
+    if (this.sidebar.busy || this.sidebar.claimed) return;
+    if (!this.sidebar.fromSidebar) return this.goSidebar();
+    this.sidebar.busy = true;
+    this.sidebar.msg = '正在领取…';
+    this.draw();
+    this.request('/api/sidebar/reward', { method: 'POST' }).then(r => {
+      this.sidebar.busy = false;
+      this.sidebar.claimed = true;
+      this.sidebar.claimDay = localDayKey();
+      setStorage('nz_sidebar_claim_day', this.sidebar.claimDay);
+      if (this.state && r.items) this.state.items = r.items;
+      this.sidebar.msg = r.already ? '今天已经领过了，明天再来' : '已领取提示道具 ×1';
+      this.sidebar.show = true;
+      this.draw();
+    }).catch(e => {
+      this.sidebar.busy = false;
+      this.sidebar.msg = (e && e.message) || '领取失败，请稍后再试';
+      this.sidebar.show = true;
+      this.draw();
+    });
   }
 
   // ---------- network ----------
@@ -401,6 +522,7 @@ class Game {
     if (this.result) this.drawResult();
     if (this.error) this.drawError();
     if (this.busy && !this.state && !this.error) this.drawLoading();
+    if (this.sidebar && this.sidebar.show) this.drawSidebar();
   }
 
   drawHeader() {
@@ -416,6 +538,16 @@ class Game {
     this.fillRound(W - 14 - pw, 18, pw, 23, 11, '#16203a');
     this.strokeRound(W - 14 - pw, 18, pw, 23, 11, '#33456e');
     this.text(label, W - 14 - pw / 2, 24, 10, '#9fb3ff', 'center', 'bold');
+
+    if (this.sidebar && this.sidebar.available) {
+      const bw = 64;
+      const bx = W - 14 - pw - 8 - bw;
+      const active = this.sidebar.fromSidebar && !this.sidebar.claimed;
+      this.fillRound(bx, 18, bw, 23, 11, active ? '#4a3608' : '#1a2438');
+      this.strokeRound(bx, 18, bw, 23, 11, active ? '#f7c948' : '#33456e');
+      this.text(this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), bx + bw / 2, 24, 10, active ? C.gold : '#9fb3ff', 'center', 'bold');
+      this.hit.sidebar = { x: bx, y: 18, w: bw, h: 23 };
+    }
   }
 
   drawLevel(y) {
@@ -858,6 +990,64 @@ class Game {
     this.fillRound(W / 2 - 22, H / 2 + 8, 24, 5, 3, C.gold);
   }
 
+  drawSidebar() {
+    const W = this.W, H = this.H;
+    const sb = this.sidebar;
+    ctx.fillStyle = 'rgba(5,8,16,.84)';
+    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 36, 340);
+    const ch = 358;
+    const x = (W - cw) / 2, y = Math.max(28, (H - ch) / 2);
+    const g = ctx.createLinearGradient(0, y, 0, y + ch);
+    g.addColorStop(0, '#18243d'); g.addColorStop(1, '#0c1324');
+    ctx.fillStyle = g;
+    this.roundRect(x, y, cw, ch, 18); ctx.fill();
+    this.strokeRound(x, y, cw, ch, 18, '#35486f', 1);
+
+    this.text('首页侧边栏入口奖励', W / 2, y + 20, 19, C.text, 'center', 'bold');
+    this.text('每天从抖音首页侧边栏进入，领 1 个提示道具', W / 2, y + 48, 11, C.muted, 'center');
+
+    const steps = [
+      ['1', '点下方按钮，去抖音首页侧边栏'],
+      ['2', '在侧边栏点「牛熊闯关」图标'],
+      ['3', '回到游戏，领取今日奖励']
+    ];
+    steps.forEach((s, i) => {
+      const sy = y + 82 + i * 38;
+      this.fillRound(x + 22, sy, 22, 22, 11, '#1d2c4a');
+      this.text(s[0], x + 33, sy + 4, 11, '#9fb3ff', 'center', 'bold');
+      this.text(s[1], x + 52, sy + 5, 12, '#c9d6ec');
+    });
+
+    this.fillRound(x + 22, y + 208, cw - 44, 38, 10, '#101a2d');
+    this.strokeRound(x + 22, y + 208, cw - 44, 38, 10, '#263451');
+    this.text('今日奖励', x + 36, y + 218, 10, C.muted);
+    this.text('提示道具 ×1', x + cw - 36, y + 216, 15, C.gold, 'right', 'bold');
+
+    const by = y + 260;
+    let label = '去首页侧边栏';
+    let color = C.gold;
+    let textColor = '#1a1400';
+    if (sb.claimed) {
+      label = '今天已领取';
+      color = '#263451';
+      textColor = '#8a9ab8';
+    } else if (sb.fromSidebar) {
+      label = sb.busy ? '领取中…' : '立即领奖';
+    }
+    this.fillRound(x + 22, by, cw - 44, 44, 12, color);
+    this.text(label, W / 2, by + 11, 15, textColor, 'center', 'bold');
+    this.hit.sidebarAction = { x: x + 22, y: by, w: cw - 44, h: 44 };
+
+    if (sb.msg) {
+      this.text(sb.msg, W / 2, y + 312, 11, sb.msg.indexOf('失败') >= 0 ? '#ffb3ba' : '#9fb3ff', 'center');
+    }
+
+    this.fillRound(x + cw - 38, y + 12, 26, 26, 8, '#1b2438');
+    this.text('×', x + cw - 25, y + 15, 18, '#8a9ab8', 'center');
+    this.hit.sidebarClose = { x: x + cw - 38, y: y + 12, w: 26, h: 26 };
+  }
+
   drawResult() {
     const W = this.W, H = this.H;
     const r = this.result;
@@ -934,6 +1124,20 @@ class Game {
   // ---------- input ----------
 
   onTap(x, y) {
+    if (this.sidebar && this.sidebar.show) {
+      if (this.inside(this.hit.sidebarClose, x, y)) {
+        this.sidebar.show = false;
+        this.draw();
+        return;
+      }
+      if (this.inside(this.hit.sidebarAction, x, y)) {
+        if (this.sidebar.claimed) return;
+        if (this.sidebar.fromSidebar) return this.claimSidebar();
+        return this.goSidebar();
+      }
+      return;
+    }
+    if (this.inside(this.hit.sidebar, x, y)) return this.openSidebar();
     if (this.error) {
       if (this.inside(this.hit.retry, x, y)) this.boot();
       return;
@@ -971,5 +1175,5 @@ class Game {
   }
 }
 
-const game = new Game();
+game = new Game();
 if (typeof GameGlobal !== 'undefined') GameGlobal.__game = game;

@@ -177,6 +177,20 @@ class Store {
     return true;
   }
 
+  claimSidebarReward(openid) {
+    const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
+    const now = new Date(Date.now() + 8 * 3600 * 1000);
+    const day = now.toISOString().slice(0, 10);
+    if (u.sidebarRewardDay === day) {
+      return { already: true, items: this.itemsOf(openid) };
+    }
+    u.items = normalizeItems(u.items);
+    u.items.hint += 1;
+    u.sidebarRewardDay = day;
+    this.saveDb();
+    return { already: false, items: this.itemsOf(openid), reward: { type: 'hint', amount: 1 } };
+  }
+
   resultsOf(openid) {
     return this.db.results.filter(r => r.openid === openid);
   }
