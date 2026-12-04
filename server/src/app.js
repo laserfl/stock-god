@@ -581,7 +581,7 @@ function createApp(options = {}) {
       return res.end(html);
     }
 
-    if (req.method === 'GET' && (path === '/admin' || path === '/admin/' || path === '/api/admin/ui' || path === '/api/admin/ui/')) {
+    if (req.method === 'GET' && (path === '/admin' || path === '/admin/' || path === '/api/console' || path === '/api/console/')) {
       const html = fs.readFileSync(PUBLIC_ADMIN);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
