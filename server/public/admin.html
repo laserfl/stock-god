@@ -20,7 +20,9 @@
   .side-title{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-top:2px}
   .side-title button{font-size:10px;padding:5px 8px}
   .level-list{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:100px}
-  .lv{background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:9px 10px;cursor:pointer}
+  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:9px 26px 9px 10px;cursor:pointer}
+.lv .del{position:absolute;right:6px;top:6px;width:18px;height:18px;line-height:16px;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:12px;cursor:pointer}
+.lv .del:hover{border-color:#e0555a;color:#ff8a8f}
   .lv.on{border-color:var(--gold);background:#1a2135}
   .lv .id{font-size:10px;color:var(--gold);font-weight:700}
   .lv .nm{font-size:13px;font-weight:600;margin-top:2px}
@@ -259,9 +261,26 @@ function renderLevelList() {
       '<div class="id">' + l.id + '</div>' +
       '<div class="nm">' + esc(l.name) + '</div>' +
       '<div class="sub">' + esc(l.source?.name || '未知标的') + '</div>' +
+      '<button class="del" data-del="' + l.id + '" title="删除关卡">×</button>' +
     '</div>'
   ).join('');
   document.querySelectorAll('.lv').forEach(el => el.onclick = () => selectLevel(el.dataset.id));
+  document.querySelectorAll('.lv .del').forEach(el => el.onclick = (ev) => {
+    ev.stopPropagation();
+    removeLevel(el.dataset.del);
+  });
+}
+
+async function removeLevel(id) {
+  if (!confirm('删除关卡 ' + id + '？删除后不可恢复。')) return;
+  try {
+    await api('/api/admin/levels/' + encodeURIComponent(id), { method: 'DELETE' });
+    status('已删除 ' + id);
+    if (currentLevelId === id) currentLevelId = null;
+    await loadAll();
+  } catch (e) {
+    status(e.message, 'err');
+  }
 }
 
 function esc(s) {

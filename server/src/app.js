@@ -218,7 +218,7 @@ function createApp(options = {}) {
       res.writeHead(204, {
         'Access-Control-Allow-Origin': '*',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS'
       });
       return res.end();
     }
@@ -559,6 +559,14 @@ function createApp(options = {}) {
         const body = await readBody(req);
         validateLevel(body.level);
         store.upsertLevel(body.level);
+        return send(res, 200, { ok: true, levels: store.levels.length });
+      }
+
+      if (req.method === 'DELETE' && path.startsWith('/api/admin/levels/')) {
+        const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
+        if (!store.getLevel(id)) return send(res, 404, { error: '关卡不存在' });
+        if (store.levels.length <= 1) return send(res, 400, { error: '至少保留 1 关' });
+        store.deleteLevel(id);
         return send(res, 200, { ok: true, levels: store.levels.length });
       }
 
