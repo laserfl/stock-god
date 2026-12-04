@@ -1255,13 +1255,13 @@ class Game {
     const maxW = W - 48;
     const storyLines = story ? this.wrap(story, maxW, 10).slice(0, 3) : [];
     const noteLines = note ? this.wrap('盘面提示：' + note, maxW, 9).slice(0, 2) : [];
-    const h = 20 + storyLines.length * 14 + (noteLines.length ? 4 + noteLines.length * 12 : 0);
+    const h = 22 + storyLines.length * 14 + (noteLines.length ? 8 + noteLines.length * 12 : 0);
     this.cartoonPanel(14, y, W - 28, h, 12, 'rgba(38,22,84,.86)', 'rgba(255,255,255,.18)');
     this.text('📖 关卡说明', 24, y + 4, 9, C.gold, 'left', 'bold');
-    let ty = y + 18;
+    let ty = y + 20;
     storyLines.forEach(l => { this.text(l, 24, ty, 10, '#e9e1fb'); ty += 14; });
     if (noteLines.length) {
-      ty += 2;
+      ty += 4;
       noteLines.forEach(l => { this.text(l, 24, ty, 9, 'rgba(255,255,255,.52)'); ty += 12; });
     }
     return y + h + 6;
@@ -1878,8 +1878,8 @@ class Game {
     if (!line) return;
     this.fillRound(14, y, W - 28, 26, 12, 'rgba(255,255,255,.10)');
     this.strokeRound(14, y, W - 28, 26, 12, 'rgba(255,255,255,.18)', 1);
-    this.text('🐻', 20, y + 6, 11, C.white);
-    this.text(line, 40, y + 7, 9, '#efe8ff');
+    this.text('🐻', 21, y + 6, 11, C.white);
+    this.text(line, 42, y + 7, 9, '#efe8ff');
   }
 
   drawLog(y) {
