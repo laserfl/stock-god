@@ -316,6 +316,31 @@ function calculateResult(run) {
   };
 }
 
+// 中途退出：按当前这一跳的收盘价结算，算作本关已完成（首次也算通关）
+function abandon(run) {
+  const group = groupOf(run);
+  const last = group && group.length ? group[group.length - 1] : null;
+  const playedBars = run.stepIndex > 0
+    ? run.stepStarts[run.stepIndex - 1] + run.stepBars[run.stepIndex - 1]
+    : 0;
+  let early = null;
+  if (last) {
+    const price = avgPrice(last);
+    if (run.shares > 0) {
+      run.cash = run.shares * price;
+      run.shares = 0;
+      run.cost = 0;
+    }
+    early = { date: last.date, price: round(price, 2), early: true };
+  }
+  run.stepIndex = run.stepBars.length;
+  run.updatedAt = nowIso();
+  const result = calculateResult(run);
+  if (early) result.forcedClose = early;
+  result.earlyExit = true;
+  return { result, playedBars };
+}
+
 function resultPayload(result, level, run) {
   return {
     resultId: result.id,
@@ -341,5 +366,5 @@ function resultPayload(result, level, run) {
 module.exports = {
   BASE_CASH,
   avgPrice, publicCandle, sliceLevel, portfolio, createRun, startPayload,
-  applyAction, calculateResult, resultPayload, groupOf
+  applyAction, calculateResult, resultPayload, groupOf, abandon
 };

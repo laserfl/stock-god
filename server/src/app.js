@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.1';
+const VERSION = '0.9.2';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -530,6 +530,41 @@ function createApp(options = {}) {
         return send(res, 409, { error: '重演道具不足', code: 'ITEM_EMPTY', items: store.itemsOf(user.openid) });
       }
       return send(res, 200, { ok: true, items: store.itemsOf(user.openid) });
+    }
+
+    // 中途退出自动结算：做过至少一次决策才结算，避免刚进关就退也计一局
+    if (req.method === 'POST' && path === '/api/run/abandon') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const run = store.getRun(body.runId);
+      if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      const level = store.getLevel(run.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在' });
+      if (run.status === 'finished') {
+        const old = store.db.results.find(r => r.id === run.resultId);
+        if (old) {
+          return send(res, 200, {
+            done: true, earlyExit: true, playedBars: run.totalBars,
+            result: engine.resultPayload(old, level, run), summary: summaryOf(user.openid)
+          });
+        }
+        return send(res, 409, { error: '对局已结束' });
+      }
+      if (Number(run.stepIndex) <= 0) {
+        return send(res, 409, { error: '还没有做任何操作，不结算', code: 'NO_ACTION' });
+      }
+      const { result, playedBars } = engine.abandon(run);
+      store.finishRun(run, result);
+      const me = store.user(user.openid);
+      if (me) { me.cash = result.equity; store.saveDb(); }
+      return send(res, 200, {
+        done: true,
+        earlyExit: true,
+        playedBars,
+        result: engine.resultPayload(result, level, run),
+        summary: summaryOf(user.openid)
+      });
     }
 
     if (req.method === 'POST' && path === '/api/run/step') {

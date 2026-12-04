@@ -11,6 +11,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="c" width="390" height="844"></canvas></div>
+<button id="hidebtn" style="position:fixed;left:8px;bottom:8px;z-index:20;display:none;padding:6px 10px;font:12px sans-serif">模拟切后台</button>
 <pre id="dbg" style="position:fixed;left:0;bottom:0;right:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:#000;color:#0f0;font:11px/1.35 monospace;white-space:pre-wrap;z-index:9"></pre>
 <script>
   window.__dbg = m => {
@@ -19,6 +20,11 @@
     el.textContent += m + '\n';
   };
   if (!/[?&]dbg=1/.test(location.search)) document.getElementById('dbg').style.display = 'none';
+  if (/[?&]hidebtn=1/.test(location.search)) {
+    const hb = document.getElementById('hidebtn');
+    hb.style.display = 'block';
+    hb.onclick = () => { if (window.__onHide) window.__onHide(); };
+  }
   window.onerror = (m, u, l, c, e) => window.__dbg('ERR ' + m + ' @' + l + ':' + c + (e && e.stack ? '\n' + e.stack : ''));
   window.addEventListener('unhandledrejection', e => window.__dbg('REJ ' + (e.reason && (e.reason.stack || e.reason.message || e.reason))));
 </script>
@@ -86,6 +92,9 @@
     onShareAppMessage: () => {},
     shareAppMessage: () => {},
     onShow: () => {},
+    onHide: fn => { window.__onHide = fn; },
+    addShortcut: o => { window.__dbg('addShortcut'); if (o && o.success) o.success({ errMsg: 'addShortcut:ok' }); },
+    openAwemeUserProfile: o => { window.__dbg('openAwemeUserProfile'); if (o && o.success) o.success({ hasFollowed: true }); },
     checkScene: () => {},
     navigateToScene: () => {},
     showToast: () => {},

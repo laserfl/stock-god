@@ -31,6 +31,13 @@ tt.onShow(op => {
   if (game && game.onAppShow) game.onAppShow(latestShow);
 });
 
+// 切到后台/退出游戏：已经做过决策的进行中对局自动结算，避免“白打一局”
+if (typeof tt.onHide === 'function') {
+  tt.onHide(() => {
+    if (game && game.onAppHide) game.onAppHide();
+  });
+}
+
 const C = {
   bg0: '#241150', bg1: '#4a2a8c', card: 'rgba(52,34,108,.94)', card2: '#2a1b5c',
   line: 'rgba(255,255,255,.22)', text: '#fff8f0', muted: '#cfc2ef', dim: '#9b8cc7',
@@ -111,6 +118,9 @@ class Game {
     this.scene = 'select';
     this.summary = { cash: 10000, totalPnl: 0, totalReturnPct: 0, runs: 0, totalStars: 0 };
     this.selectPage = 0;
+    this.overlayBusy = 0;   // 拉起广告/关注面板/分享等外部界面时，onHide 不触发自动结算
+    this.abandoning = false;
+    this.abandonTry = 0;
     this.rank = null;
     this.board = null; // 排行榜浮层：{ tab: 0 }
     this.toast = null;
@@ -702,28 +712,7 @@ class Game {
       data: { runId: this.state.runId, frame, action }
     }).then(r => {
       if (r.done) {
-        this.result = r.result;
-        this.state.result = r.result;
-        if (r.summary) this.summary = r.summary;
-        this.state.visible = this.state.history.concat(r.result.play || []);
-        const eq = Number(r.result.equity) || Number(this.state.portfolio && this.state.portfolio.equity) || 0;
-        this.state.portfolio = { equity: eq, returnPct: r.result.returnPct, shares: 0, price: 0, startCash: r.result.startCash, pnl: r.result.pnl };
-        this.state.summary = this.summary;
-        this.state.frame = this.state.totalFrames;
-        this.log = '本局结束。';
-        this.stopRecording();
-        this.idleTip = false;
-        if (this.idleTimer) clearTimeout(this.idleTimer);
-        // 0.00% 不放失败音，避免刚进关就响一次
-        if (r.result.returnPct > 0) this.playSfx('win');
-        else if (r.result.returnPct < 0) this.playSfx('lose');
-        // 结算后刷新关卡/账户，保证「下一关」解锁状态与累计资产是最新的
-        this.request('/api/levels').then(l => {
-          this.levels = l.levels || this.levels;
-          this.summary = l.summary || this.summary;
-          this.draw();
-        }).catch(() => {});
-        this.request('/api/rank').then(r => { this.rank = r; }).catch(() => {});
+        this.applyResult(r);
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
@@ -740,6 +729,118 @@ class Game {
       this.busy = false;
       this.draw();
     });
+  }
+
+  // 结算落地：正常打完 / 中途退出共用一套，保证两种路径的账户与榜单刷新一致
+  applyResult(r) {
+    if (!r || !r.result) return;
+    const st = this.state;
+    this.result = r.result;
+    if (st) {
+      st.result = r.result;
+      const played = r.earlyExit && r.playedBars != null ? r.playedBars : (r.result.play || []).length;
+      st.visible = (st.history || []).concat((r.result.play || []).slice(0, played));
+      const eq = Number(r.result.equity) || Number(st.portfolio && st.portfolio.equity) || 0;
+      st.portfolio = { equity: eq, returnPct: r.result.returnPct, shares: 0, price: 0, startCash: r.result.startCash, pnl: r.result.pnl };
+      st.summary = this.summary;
+      st.frame = st.totalFrames;
+      st.endedEarly = !!r.earlyExit;
+    }
+    if (r.summary) this.summary = r.summary;
+    this.log = r.earlyExit ? '中途退出，已按当前价结算本关。' : '本局结束。';
+    if (r.earlyExit) this.result.earlyExit = true;
+    this.stopRecording();
+    this.idleTip = false;
+    if (this.idleTimer) clearTimeout(this.idleTimer);
+    // 0.00% 不放失败音，避免刚进关就响一次
+    if (r.result.returnPct > 0) this.playSfx('win');
+    else if (r.result.returnPct < 0) this.playSfx('lose');
+    // 结算后刷新关卡/账户，保证「下一关」解锁状态与累计资产是最新的
+    this.request('/api/levels').then(l => {
+      this.levels = l.levels || this.levels;
+      this.summary = l.summary || this.summary;
+      this.draw();
+    }).catch(() => {});
+    this.request('/api/rank').then(rk => { this.rank = rk; }).catch(() => {});
+    this.draw();
+  }
+
+  // 中途退出：只在「已经做过至少一次决策」时结算；广告/关注/分享拉起的 onHide 不算退出
+  onAppHide() {
+    if (this.overlayBusy > 0) return;
+    if (this.scene !== 'play' || this.result || !this.state) return;
+    if (Number(this.state.frame || 1) <= 1) return;
+    if (this.abandoning) return;
+    this.abandoning = true;
+    this.abandonTry = Date.now();
+    this.request('/api/run/abandon', { method: 'POST', data: { runId: this.state.runId } })
+      .then(r => {
+        this.abandoning = false;
+        if (r && r.done) this.applyResult(r);
+      })
+      .catch(() => { this.abandoning = false; });
+  }
+
+  // 点「返回」离开进行中的关卡：同样按当前价结算，不能白打
+  exitLevel() {
+    const st = this.state;
+    if (!st || this.result || this.busy) return this.openSelect();
+    if (Number(st.frame || 1) <= 1) return this.openSelect();
+    this.busy = true;
+    this.request('/api/run/abandon', { method: 'POST', data: { runId: st.runId } })
+      .catch(() => {})
+      .then(r => {
+        this.busy = false;
+        if (r && r.done) this.applyResult(r);
+        this.openSelect();
+        this.showToast('已按当前价结算本关');
+      });
+  }
+
+  // ---------- 关注抖音号 / 添加桌面 ----------
+
+  followDouyin() {
+    if (typeof tt.openAwemeUserProfile !== 'function') {
+      this.showToast('当前版本不支持关注，请升级抖音');
+      return;
+    }
+    this.overlayBusy++;
+    try {
+      tt.openAwemeUserProfile({
+        success: res => {
+          this.overlayBusy = Math.max(0, this.overlayBusy - 1);
+          this.showToast(res && res.hasFollowed ? '已关注，福利在做了' : '已打开官方抖音号主页');
+        },
+        fail: res => {
+          this.overlayBusy = Math.max(0, this.overlayBusy - 1);
+          const no = res && (res.errNo || res.errCode);
+          // 21102 / -5：后台还没绑定要展示的抖音号
+          this.showToast(no === 21102 || no === -5 ? '还没绑定官方抖音号，稍后再试' : '打开抖音号失败，稍后再试');
+        }
+      });
+    } catch (e) {
+      this.overlayBusy = Math.max(0, this.overlayBusy - 1);
+      this.showToast('打开抖音号失败，稍后再试');
+    }
+  }
+
+  // 必须在 tt.onTouchEnd 回调里同步调用，否则平台会拒绝
+  addShortcutNow() {
+    if (typeof tt.addShortcut !== 'function') {
+      this.showToast('当前版本不支持添加到桌面');
+      return;
+    }
+    try {
+      tt.addShortcut({
+        success: () => this.showToast('已添加到桌面'),
+        fail: err => {
+          const msg = String((err && err.errMsg) || '');
+          this.showToast(msg.indexOf('cancel') >= 0 ? '已取消添加' : '添加失败，稍后再试');
+        }
+      });
+    } catch (e) {
+      this.showToast('添加失败，稍后再试');
+    }
   }
 
   // ---------- 弹窗 ----------
@@ -851,18 +952,22 @@ class Game {
       const ad = this.ad;
       const onClose = res => {
         try { ad.offClose(onClose); } catch (e) {}
+        this.overlayBusy = Math.max(0, this.overlayBusy - 1);
         if (res && res.isEnded) this.claimAdItem(item, after);
         else { this.log = '视频没看完，没有领到道具'; this.draw(); }
       };
       ad.onClose(onClose);
+      this.overlayBusy++;
       const show = ad.show();
       if (show && show.catch) {
         show.catch(() => ad.load().then(() => ad.show()).catch(() => {
+          this.overlayBusy = Math.max(0, this.overlayBusy - 1);
           this.log = '广告加载失败，稍后再试';
           this.draw();
         }));
       }
     } catch (e) {
+      this.overlayBusy = Math.max(0, this.overlayBusy - 1);
       this.log = '广告拉起失败：' + (e.message || '未知错误');
       this.draw();
     }
@@ -1277,6 +1382,77 @@ class Game {
   }
 
   // ---------- 选关页 ----------
+  // 当前该打的关卡：第一个「已解锁且还没通关」的关；全通关则停在最后一关
+  currentLevelIndex() {
+    const n = this.levels.length;
+    for (let i = 0; i < n; i++) {
+      if (!this.levelUnlocked(i)) continue;
+      if (Number(this.levels[i].plays || 0) <= 0) return i;
+    }
+    return Math.max(0, n - 1);
+  }
+
+  // 单关阶梯行：左圆形关号 + 中间关名/星级 + 右侧状态
+  drawLevelRow(x, y, w, h, l, i, cur) {
+    const locked = !this.levelUnlocked(i);
+    const done = Number(l.plays || 0) > 0;
+    const isCur = i === cur && !done;
+    const stars = Number(l.bestStars || 0);
+    const r = Math.min(22, Math.max(14, Math.round(h * 0.32)));
+    const cx = x + 14 + r, cy = y + h / 2;
+
+    if (isCur) {
+      const gg = ctx.createLinearGradient(x, y, x + w, y);
+      gg.addColorStop(0, 'rgba(255,216,77,.20)');
+      gg.addColorStop(0.55, 'rgba(24,40,66,.96)');
+      gg.addColorStop(1, 'rgba(16,28,48,.96)');
+      this.fillRound(x, y, w, h, 14, gg);
+      this.strokeRound(x, y, w, h, 14, 'rgba(255,216,77,.75)', 2);
+    } else {
+      this.fillRound(x, y, w, h, 14, locked ? 'rgba(8,15,26,.78)' : (done ? 'rgba(22,36,58,.90)' : 'rgba(14,25,42,.88)'));
+      this.strokeRound(x, y, w, h, 14, done ? 'rgba(255,216,77,.28)' : 'rgba(255,255,255,.14)', 1.2);
+    }
+
+    // 关号圆
+    ctx.save();
+    if (isCur) { ctx.shadowColor = 'rgba(255,200,70,.55)'; ctx.shadowBlur = 12; }
+    ctx.fillStyle = locked ? 'rgba(255,255,255,.10)' : (done ? C.gold : (isCur ? '#ffe27a' : 'rgba(255,255,255,.16)'));
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (isCur) this.strokeRound(cx - r, cy - r, r * 2, r * 2, r, C.white, 2);
+    this.text(locked ? '🔒' : String(i + 1), cx, cy - (locked ? 9 : 8), locked ? 12 : 14, locked ? 'rgba(255,255,255,.55)' : C.ink, 'center', 'bold');
+
+    const tx = cx + r + 10;
+    const name = this.ellipsis(l.name || ('第 ' + (i + 1) + ' 关'), w - (tx - x) - 74, 13);
+    const ty = y + Math.round(h / 2) - 17;
+    this.text(name, tx, ty, 13, locked ? 'rgba(255,255,255,.38)' : (isCur ? C.gold : C.text), 'left', 'bold');
+    // 先挂命中区：未解锁的关卡也要能点，点开是「看 3 次广告解锁」
+    this.hit['lv:' + l.id] = { x, y, w, h };
+
+    if (locked) {
+      this.text('通关第 ' + i + ' 关后解锁', tx, ty + 18, 8, 'rgba(255,255,255,.32)');
+      return;
+    }
+    let sx = tx;
+    for (let k = 0; k < 5; k++) {
+      this.text(k < stars ? '★' : '☆', sx, ty + 17, 11, k < stars ? C.gold : 'rgba(255,255,255,.20)', 'left', 'bold');
+      sx += 12;
+    }
+    const first = l.firstReturn;
+    this.text(first == null ? '未通关' : '首次 ' + (first >= 0 ? '+' : '') + fmt(first) + '%', sx + 6, ty + 18, 8,
+      first == null ? 'rgba(255,255,255,.36)' : (first >= 0 ? 'rgba(255,139,150,.9)' : 'rgba(95,227,191,.9)'));
+
+    // 右侧状态
+    const label = done ? '已通关' : (isCur ? '继续 >' : '待挑战');
+    if (done) {
+      this.pill(x + w - 62, y + h / 2 - 11, 50, 22, label, { fill: 'rgba(255,255,255,.12)', color: 'rgba(255,216,77,.9)', size: 9, stroke: 'rgba(255,216,77,.35)', lw: 1 });
+    } else if (isCur) {
+      this.pill(x + w - 62, y + h / 2 - 11, 50, 22, label, { fill: C.gold, color: C.ink, size: 9 });
+    } else {
+      this.pill(x + w - 62, y + h / 2 - 11, 50, 22, label, { fill: 'rgba(255,255,255,.10)', color: 'rgba(255,255,255,.55)', size: 9, stroke: 'rgba(255,255,255,.18)', lw: 1 });
+    }
+  }
+
   drawSelect() {
     const W = this.W, H = this.H;
     this.drawHeader(true);
@@ -1288,97 +1464,119 @@ class Game {
     const stars = Number(sum.totalStars || 0);
     let y = this.topPad + 50;
 
-    this.cartoonPanel(14, y, W - 28, 72, 16, 'rgba(18,30,50,.94)', 'rgba(255,255,255,.28)');
-    this.text('总资产（元）', 28, y + 8, 9, C.muted);
-    this.text(fmt(cash), 28, y + 20, 25, C.gold, 'left', 'bold');
-    this.text('累计收益 ' + (pnl >= 0 ? '+' : '') + fmt(pnl) + ' 元  ·  累计星级 ' + stars + '☆', 28, y + 50, 9, pnl >= 0 ? C.red : C.green, 'left', 'bold');
-    this.text('收益率 ' + (pct >= 0 ? '+' : '') + fmt(pct) + '%  ·  ' + (sum.runs || 0) + ' 次投资', W - 28, y + 50, 9, 'rgba(255,255,255,.6)', 'right');
-    y += 80;
+    // 资产条：压成一行，把纵向空间让给关卡阶梯
+    this.cartoonPanel(14, y, W - 28, 64, 14, 'rgba(18,30,50,.94)', 'rgba(255,255,255,.26)');
+    this.text('总资产（元）', 26, y + 7, 8, C.muted);
+    this.text(fmt(cash), 26, y + 17, 22, C.gold, 'left', 'bold');
+    this.text((pct >= 0 ? '+' : '') + fmt(pct) + '%', W - 26, y + 6, 16, pct >= 0 ? C.red : C.green, 'right', 'bold');
+    this.text('累计收益率', W - 26, y + 26, 7, 'rgba(255,255,255,.42)', 'right');
+    this.text('累计 ' + (pnl >= 0 ? '+' : '') + fmt(pnl) + ' 元 · ' + (sum.runs || 0) + ' 次', W - 26, y + 41, 7.5,
+      'rgba(255,255,255,.55)', 'right');
+    this.text('累计星级 ' + stars + '☆', 26, y + 46, 8, C.gold, 'left', 'bold');
+    y += 72;
 
-    // 模式入口：当前只有 K 线（入门），分时（困难）先占位
-    const doneCount = this.levels.filter(l => Number(l.plays || 0) > 0).length;
+    // 模式：K 线（入门，当前）/ 分时（困难，占位）
     const halfPill = (W - 28 - 8) / 2;
-    this.pill(14, y, halfPill, 24, 'K 线模式 · 入门', {
+    this.pill(14, y, halfPill, 22, 'K 线模式 · 入门', {
       fill: 'rgba(255,216,77,.92)', color: C.ink, size: 9, stroke: C.white, lw: 1
     });
-    this.pill(14 + halfPill + 8, y, halfPill, 24, '分时模式 · 困难 · 敬请期待', {
+    this.pill(14 + halfPill + 8, y, halfPill, 22, '分时模式 · 困难 · 敬请期待', {
       fill: 'rgba(255,255,255,.10)', color: 'rgba(255,255,255,.45)', size: 9, stroke: 'rgba(255,255,255,.18)', lw: 1
     });
-    this.hit.modeFuture = { x: 14 + halfPill + 8, y, w: halfPill, h: 24 };
-    this.text('总关卡进度  ' + doneCount + '/' + (this.levels.length || 0), 16, y + 32, 9, 'rgba(255,255,255,.55)');
-    this.text('满分 ' + ((this.levels.length || 0) * 5) + '★', W - 16, y + 32, 9, 'rgba(255,255,255,.55)', 'right');
-    y += 50;
+    this.hit.modeFuture = { x: 14 + halfPill + 8, y, w: halfPill, h: 22 };
+    y += 28;
 
-    const cols = 2, gap = 8;
+    const total = this.levels.length || 0;
+    const doneCount = this.levels.filter(l => Number(l.plays || 0) > 0).length;
+    const cur = this.currentLevelIndex();
+
+    // 「当前关卡」跳转箭头
+    this.text('关卡进度 ' + doneCount + '/' + total, 16, y + 7, 9, 'rgba(255,255,255,.55)');
+    const jw = 86;
+    this.fillRound(W - 14 - jw, y, jw, 22, 11, 'rgba(255,216,77,.16)');
+    this.strokeRound(W - 14 - jw, y, jw, 22, 11, 'rgba(255,216,77,.55)', 1.2);
+    this.text('当前关卡 ' + (cur + 1) + ' >', W - 14 - jw / 2, y + 5, 9, C.gold, 'center', 'bold');
+    this.hit.jumpCurrent = { x: W - 14 - jw - 6, y: y - 4, w: jw + 10, h: 30 };
+    y += 30;
+
     const perPage = 10;
-    const cardW = (W - 28 - gap) / cols;
-    const totalPages = Math.max(1, Math.ceil(this.levels.length / perPage));
+    const totalPages = Math.max(1, Math.ceil(total / perPage));
     this.selectPage = clamp(this.selectPage || 0, 0, totalPages - 1);
     const page = this.selectPage;
     const start = page * perPage;
     const pageLevels = this.levels.slice(start, start + perPage);
 
-    const navY = H - 46;
+    const navY = H - 42;
+    const toolH = 44;
+    const toolY = navY - toolH - 18;
     const listTop = y;
-    const listBottom = navY - 64; // 给右下角悬浮榜单按钮留位
-    const rows = Math.ceil(pageLevels.length / cols);
-    const tipBlockH = 96;
-    let cardH = rows <= 3 ? 96 : 88;
-    // 关卡少时把卡片撑开，玩法说明压到最底部，避免中间一大块空白
-    const spare = listBottom - listTop - rows * (cardH + gap) - tipBlockH - 12;
-    if (rows <= 3 && spare > 0) cardH = Math.min(118, cardH + Math.floor(spare / Math.max(1, rows)));
-    const contentH = rows * (cardH + gap);
+    const listBottom = toolY - 12;
+    const gap = 5;
+    const rows = Math.max(1, pageLevels.length);
+    const rowH = clamp(Math.floor((listBottom - listTop - (rows - 1) * gap) / rows), 40, 92);
+    const topOff = 0;
 
     pageLevels.forEach((l, k) => {
       const i = start + k;
-      const col = k % cols, row = Math.floor(k / cols);
-      const x = 14 + col * (cardW + gap);
-      const cy2 = listTop + row * (cardH + gap);
-      if (cy2 + cardH > listBottom) return;
-      this.drawLevelCard(x, cy2, cardW, cardH, l, i);
+      const ry = listTop + topOff + k * (rowH + gap);
+      // 阶梯连线
+      if (k > 0) {
+        const rr = Math.min(22, Math.max(14, Math.round(rowH * 0.32)));
+        ctx.strokeStyle = 'rgba(255,216,77,.18)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(14 + 14 + rr, ry - gap + 1);
+        ctx.lineTo(14 + 14 + rr, ry + 1);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      this.drawLevelRow(14, ry, W - 28, rowH, l, i, cur);
     });
 
-    const tipY = listBottom - tipBlockH;
-    const restY = Math.min(listTop + contentH + 8, tipY);
-    const tipH = Math.min(tipBlockH, listBottom - restY);
-    if (tipH >= 62) {
-      const blockTop = restY + (tipH - 46) / 2;
-      this.cartoonPanel(14, restY, W - 28, tipH, 14, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.16)');
-      this.text('怎么玩', 28, blockTop, 10, C.text, 'left', 'bold');
-      this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, blockTop + 19, 9, 'rgba(255,255,255,.62)');
-      this.text('赚到的钱带进下一关；已通关的关卡再玩要耗 1 个重演道具。', 28, blockTop + 34, 9, 'rgba(255,255,255,.62)');
-    }
-
-    // 悬浮榜单按钮：点开进入排行榜页面
-    const fs = 52;
-    const fx = W - 14 - fs;
-    const fy = H - 60 - fs;
-    ctx.fillStyle = 'rgba(255,216,77,.18)';
-    ctx.beginPath(); ctx.arc(fx + fs / 2, fy + fs / 2, fs / 2 + 5, 0, Math.PI * 2); ctx.fill();
-    this.fillRound(fx, fy, fs, fs, 16, 'rgba(255,216,77,.95)');
-    this.strokeRound(fx, fy, fs, fs, 16, C.white, 2);
-    this.text('🏆', fx + fs / 2, fy + 8, 20, C.ink, 'center');
-    this.text('榜单', fx + fs / 2, fy + 34, 9, C.ink, 'center', 'bold');
-    this.hit.board = { x: fx - 6, y: fy - 6, w: fs + 12, h: fs + 12 };
+    // 三个功能按钮：排行榜 / 关注抖音 / 添加到桌面
+    const tools = [
+      { id: 'board', top: '榜', label: '排行榜', f1: 'rgba(255,226,122,.98)', f2: 'rgba(242,176,58,.98)', tc: C.ink },
+      { id: 'follow', top: '关', label: '关注抖音', f1: 'rgba(255,157,198,.96)', f2: 'rgba(255,111,168,.96)', tc: '#4a0f2a' },
+      { id: 'shortcut', top: '桌', label: '添加到桌面', f1: 'rgba(143,220,255,.96)', f2: 'rgba(79,184,232,.96)', tc: '#062a3a' }
+    ];
+    const d = 44, tgap = 12;
+    const tw = tools.length * d + (tools.length - 1) * tgap;
+    let tx = W - 14 - tw;
+    tools.forEach(t => {
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.35)';
+      ctx.shadowBlur = 8;
+      ctx.shadowOffsetY = 3;
+      const gg = ctx.createLinearGradient(tx, toolY, tx, toolY + d);
+      gg.addColorStop(0, t.f1);
+      gg.addColorStop(1, t.f2);
+      ctx.fillStyle = gg;
+      ctx.beginPath(); ctx.arc(tx + d / 2, toolY + d / 2, d / 2, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      this.strokeRound(tx, toolY, d, d, d / 2, 'rgba(255,255,255,.85)', 2);
+      this.text(t.top, tx + d / 2, toolY + 11, 18, t.tc, 'center', 'bold');
+      this.text(t.label, tx + d / 2, toolY + d + 3, 7.5, 'rgba(255,255,255,.72)', 'center', 'bold');
+      this.hit[t.id] = { x: tx - 4, y: toolY - 4, w: d + 8, h: d + 8 };
+      tx += d + tgap;
+    });
 
     // 翻页
     if (totalPages > 1) {
-      const bw = 72, bh = 28;
-      const cy = navY + 2;
+      const bw = 72, bh = 26;
+      const cy = navY;
       this.fillRound(14, cy, bw, bh, 10, page > 0 ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)');
       this.strokeRound(14, cy, bw, bh, 10, 'rgba(255,255,255,.24)', 1.2);
-      this.text('‹ 上一页', 14 + bw / 2, cy + 7, 11, page > 0 ? C.text : 'rgba(255,255,255,.3)', 'center', 'bold');
+      this.text('< 上一页', 14 + bw / 2, cy + 6, 11, page > 0 ? C.text : 'rgba(255,255,255,.3)', 'center', 'bold');
       if (page > 0) this.hit.pagePrev = { x: 10, y: cy - 4, w: bw + 8, h: bh + 8 };
 
       this.text('第 ' + (page + 1) + '/' + totalPages + ' 页', W / 2, cy + 7, 10, 'rgba(255,255,255,.6)', 'center');
 
       this.fillRound(W - 14 - bw, cy, bw, bh, 10, page < totalPages - 1 ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.06)');
       this.strokeRound(W - 14 - bw, cy, bw, bh, 10, 'rgba(255,255,255,.24)', 1.2);
-      this.text('下一页 ›', W - 14 - bw / 2, cy + 7, 11, page < totalPages - 1 ? C.text : 'rgba(255,255,255,.3)', 'center', 'bold');
+      this.text('下一页 >', W - 14 - bw / 2, cy + 6, 11, page < totalPages - 1 ? C.text : 'rgba(255,255,255,.3)', 'center', 'bold');
       if (page < totalPages - 1) this.hit.pageNext = { x: W - 14 - bw - 4, y: cy - 4, w: bw + 8, h: bh + 8 };
     }
-
-    this.text('历史形态训练，仅供娱乐，不构成投资建议。', 16, H - 14, 8, 'rgba(255,255,255,.35)');
   }
 
   // ---------- 排行榜页面：首次通关 / 资金 / 星级 / 城市 / 好友 ----------
@@ -1417,7 +1615,7 @@ class Game {
 
     this.fillRound(12, t, 58, 32, 12, 'rgba(255,255,255,.14)');
     this.strokeRound(12, t, 58, 32, 12, 'rgba(255,255,255,.34)', 1.5);
-    this.text('‹ 返回', 41, t + 9, 12, C.text, 'center', 'bold');
+    this.text('< 返回', 41, t + 9, 12, C.text, 'center', 'bold');
     this.hit.rankBack = { x: 8, y: t - 4, w: 66, h: 40 };
     this.text('排行榜', 78, t + 1, 17, C.text, 'left', 'bold');
     this.text('本周 ' + ((this.rank && this.rank.week) || ''), 78, t + 23, 8, 'rgba(255,255,255,.5)');
@@ -1699,7 +1897,7 @@ class Game {
     } else {
       this.fillRound(12, t, 58, 32, 12, 'rgba(255,255,255,.14)');
       this.strokeRound(12, t, 58, 32, 12, 'rgba(255,255,255,.34)', 1.5);
-      this.text('‹ 返回', 41, t + 9, 12, C.text, 'center', 'bold');
+      this.text('< 返回', 41, t + 9, 12, C.text, 'center', 'bold');
       this.hit.back = { x: 8, y: t - 4, w: 66, h: 40 };
       this.text(CONFIG.GAME_NAME, 78, t + 1, 15, C.text, 'left', 'bold');
       const st0 = this.state;
@@ -2423,7 +2621,7 @@ class Game {
     this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.97)', 'rgba(255,255,255,.48)');
 
     const up = r.returnPct >= 0;
-    this.text(up ? '🎉 闯关完成' : '这关亏了', W / 2, y + 14, 20, C.text, 'center', 'bold');
+    this.text(r.earlyExit ? '中途退出 · 已结算' : (up ? '🎉 闯关完成' : '这关亏了'), W / 2, y + 14, 20, C.text, 'center', 'bold');
     this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 42, 10, C.muted, 'center');
 
     const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
@@ -2449,9 +2647,9 @@ class Game {
       this.text(it.v, bx + sw / 2, y + 190, 13, it.c, 'center', 'bold');
     });
 
-    const note = r.forcedClose
-      ? '结束时仍持股，按最后一根收盘价结算。'
-      : '已按你最后一次卖出结算。';
+    const note = r.earlyExit
+      ? '中途退出，按当前价结算，剩余跳数不计入。'
+      : (r.forcedClose ? '结束时仍持股，按最后一根收盘价结算。' : '已按你最后一次卖出结算。');
     this.text(note + '收益会累加进总资产。', W / 2, y + 226, 9, 'rgba(255,255,255,.5)', 'center');
 
     // 游戏化按钮：主按钮带渐变、投影、白描边
@@ -2592,7 +2790,7 @@ class Game {
       }
       return;
     }
-    if (this.inside(this.hit.back, x, y)) return this.openSelect();
+    if (this.inside(this.hit.back, x, y)) return this.exitLevel();
     if (this.inside(this.hit.settings, x, y)) {
       this.settings = true;
       this.draw();
@@ -2662,6 +2860,14 @@ class Game {
         this.draw();
         return;
       }
+      if (this.inside(this.hit.jumpCurrent, x, y)) {
+        const cur = this.currentLevelIndex();
+        this.selectPage = Math.floor(cur / 10);
+        this.showToast('已定位到第 ' + (cur + 1) + ' 关');
+        return;
+      }
+      if (this.inside(this.hit.follow, x, y)) return this.followDouyin();
+      // 添加到桌面必须在 onTouchEnd 里同步调，这里不处理
       for (const key of Object.keys(this.hit || {})) {
         if (key.indexOf('lv:') === 0 && this.inside(this.hit[key], x, y)) {
           return this.chooseLevel(key.slice(3));
@@ -2732,8 +2938,13 @@ class Game {
     }
   }
 
-  onEnd() {
+  onEnd(x, y) {
     this.drag = null;
+    // tt.addShortcut 要求由用户点击同步触发，只能放在 onTouchEnd 里
+    if (x != null && y != null && this.scene === 'select' && !this.dialog && !this.settings &&
+      this.inside(this.hit.shortcut, x, y)) {
+      this.addShortcutNow();
+    }
   }
 }
 
