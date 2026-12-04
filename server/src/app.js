@@ -14,6 +14,8 @@ const MAX_BODY = 1024 * 1024;
 const VERSION = '0.7.0';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
+const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
+const GAME_DIR = path.join(__dirname, '..', '..', 'douyin-game');
 
 function send(res, status, obj) {
   const body = JSON.stringify(obj);
@@ -111,9 +113,15 @@ function createApp(options = {}) {
     let totalStars = 0;
     let bestReturn = 0;
     for (const r of results) {
-      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, plays: 0 };
+      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, firstReturnPct: null, firstStars: 0, firstAt: '', plays: 0 };
       cur.stars = Math.max(cur.stars, r.stars);
       cur.returnPct = Math.max(cur.returnPct, r.returnPct);
+      // 首次投资得分：这一关最早那一次的成绩
+      if (!cur.firstAt || String(r.createdAt) < cur.firstAt) {
+        cur.firstAt = String(r.createdAt);
+        cur.firstReturnPct = r.returnPct;
+        cur.firstStars = r.stars;
+      }
       cur.plays += 1;
       byLevel[r.levelId] = cur;
     }
@@ -124,37 +132,58 @@ function createApp(options = {}) {
         bestReturn = Math.max(bestReturn, b.returnPct);
       }
     }
-    return { totalStars, bestReturn: round(bestReturn, 2), byLevel };
+    const user = store.user(openid) || {};
+    const cash = store.cashOf(openid);
+    return {
+      totalStars,
+      bestReturn: round(bestReturn, 2),
+      byLevel,
+      runs: results.length,
+      cash: round(cash, 2),
+      totalPnl: round(cash - engine.BASE_CASH, 2),
+      totalReturnPct: round((cash - engine.BASE_CASH) / engine.BASE_CASH * 100, 2)
+    };
+  }
+
+  function summaryOf(openid) {
+    const s = myStats(openid);
+    return {
+      cash: s.cash,
+      totalPnl: s.totalPnl,
+      totalReturnPct: s.totalReturnPct,
+      runs: s.runs,
+      totalStars: s.totalStars
+    };
   }
 
   function rank(meOpenid) {
     const week = weekKey();
-    const weekBest = new Map();
     const starMap = new Map();
-
     for (const r of store.db.results) {
-      if (r.week === week) {
-        const cur = weekBest.get(r.openid);
-        if (!cur || r.returnPct > cur.returnPct) weekBest.set(r.openid, r);
-      }
       const levels = starMap.get(r.openid) || new Map();
       const old = levels.get(r.levelId) || 0;
       levels.set(r.levelId, Math.max(old, r.stars));
       starMap.set(r.openid, levels);
     }
-
-    const weekList = [...weekBest.values()]
-      .sort((a, b) => b.returnPct - a.returnPct)
+    // 资金榜：按玩家累计总资产排序（每关收益连续累加）
+    const cashList = Object.keys(store.db.users || {})
+      .map(openid => {
+        const u = store.db.users[openid] || {};
+        const levels = starMap.get(openid);
+        return {
+          openid,
+          nickname: u.nickname || '股友',
+          cash: round(Number(u.cash) > 0 ? Number(u.cash) : engine.BASE_CASH, 2),
+          pnl: round((Number(u.cash) > 0 ? Number(u.cash) : engine.BASE_CASH) - engine.BASE_CASH, 2),
+          plays: store.resultsOf(openid).length,
+          stars: levels ? [...levels.values()].reduce((a, b) => a + b, 0) : 0,
+          levels: levels ? levels.size : 0
+        };
+      })
+      .filter(x => x.plays > 0)
+      .sort((a, b) => b.cash - a.cash)
       .slice(0, 20)
-      .map((r, i) => ({
-        rank: i + 1,
-        nickname: store.user(r.openid)?.nickname || '股友',
-        returnPct: r.returnPct,
-        stars: r.stars,
-        levelId: r.levelId,
-        openid: r.openid,
-        isMe: r.openid === meOpenid
-      }));
+      .map((x, i) => ({ rank: i + 1, ...x, isMe: x.openid === meOpenid }));
 
     const starList = [...starMap.entries()]
       .map(([openid, levels]) => ({
@@ -168,7 +197,7 @@ function createApp(options = {}) {
       .slice(0, 20)
       .map((x, i) => ({ rank: i + 1, ...x }));
 
-    return { week, returns: weekList, stars: starList };
+    return { week, cash: cashList, returns: cashList, stars: starList };
   }
 
   function validateLevel(level) {
@@ -177,6 +206,7 @@ function createApp(options = {}) {
     normalizeStepBars(level);
     if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
     if (level.note !== undefined && String(level.note).length > 120) throw Object.assign(new Error('关卡说明最多 120 字'), { status: 400 });
+    if (level.story !== undefined && String(level.story).length > 300) throw Object.assign(new Error('关卡故事最多 300 字'), { status: 400 });
     if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
     for (const c of level.candles) {
       if (!c.date || !Number.isFinite(c.open) || !Number.isFinite(c.close) || !Number.isFinite(c.high) || !Number.isFinite(c.low)) {
@@ -304,9 +334,12 @@ function createApp(options = {}) {
             ...store.publicLevel(l),
             bestStars: b ? b.stars : 0,
             bestReturn: b ? round(b.returnPct, 2) : null,
+            firstReturn: b && b.firstReturnPct != null ? round(b.firstReturnPct, 2) : null,
+            firstStars: b ? b.firstStars : 0,
             plays: b ? b.plays : 0
           };
-        })
+        }),
+        summary: summaryOf(user.openid)
       });
     }
 
@@ -318,10 +351,13 @@ function createApp(options = {}) {
       await store.refreshLevels();
       const level = store.getLevel(body.levelId);
       if (!level) return send(res, 404, { error: '关卡不存在' });
-      const run = engine.createRun(level, user.openid);
+      const me = store.user(user.openid) || {};
+      const startCash = store.cashOf(user.openid);
+      const run = engine.createRun(level, user.openid, startCash);
       store.saveRun(run);
       const payload = engine.startPayload(run, level);
       payload.items = store.itemsOf(user.openid);
+      payload.summary = summaryOf(user.openid);
       return send(res, 200, payload);
     }
 
@@ -396,6 +432,18 @@ function createApp(options = {}) {
       });
     }
 
+    if (req.method === 'POST' && path === '/api/items/use') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const type = String(body.type || '');
+      if (!['hint', 'undo', 'replay'].includes(type)) return send(res, 400, { error: '道具有误' });
+      if (!store.takeItem(user.openid, type)) {
+        return send(res, 409, { error: '道具不足', code: 'ITEM_EMPTY', items: store.itemsOf(user.openid) });
+      }
+      return send(res, 200, { ok: true, items: store.itemsOf(user.openid) });
+    }
+
     if (req.method === 'POST' && path === '/api/run/item') {
       const user = userAuth(req);
       if (!user) return send(res, 401, { error: '未登录' });
@@ -421,7 +469,7 @@ function createApp(options = {}) {
 
       if (run.status === 'finished') {
         const result = store.db.results.find(r => r.id === run.resultId);
-        if (result) return send(res, 200, { done: true, result: engine.resultPayload(result, level, run) });
+        if (result) return send(res, 200, { done: true, result: engine.resultPayload(result, level, run), summary: summaryOf(user.openid) });
         return send(res, 409, { error: '对局已结束' });
       }
 
@@ -434,7 +482,13 @@ function createApp(options = {}) {
         if (done) {
           const result = engine.calculateResult(run);
           store.finishRun(run, result);
-          return send(res, 200, { done: true, result: engine.resultPayload(result, level, run) });
+          // 关卡收益累加到账户：下一关的起点就是这关结算后的总资产
+          const me = store.user(user.openid);
+          if (me) {
+            me.cash = result.equity;
+            store.saveDb();
+          }
+          return send(res, 200, { done: true, result: engine.resultPayload(result, level, run), summary: summaryOf(user.openid) });
         }
         store.saveRun(run);
         const group = engine.groupOf(run) || [];
@@ -598,6 +652,20 @@ function createApp(options = {}) {
       const html = fs.readFileSync(PUBLIC_ADMIN);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       return res.end(html);
+    }
+
+    // 本地预览：把客户端脚本按原路径暴露出来，方便用浏览器直接看真实渲染效果
+    if (req.method === 'GET' && (path === '/preview' || path === '/preview/')) {
+      const html = fs.readFileSync(PUBLIC_PREVIEW);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
+
+    if (req.method === 'GET' && /^\/(game|config|indicators)\.js$/.test(path)) {
+      const file = GAME_DIR + '/' + path.slice(1);
+      if (!fs.existsSync(file)) return send(res, 404, { error: 'not found' });
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(file));
     }
 
     if (req.method === 'GET' && path === '/') {

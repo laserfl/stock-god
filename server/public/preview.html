@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>牛熊闯关 · 本地预览</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #14101f; }
+  #stage { width: 390px; height: 844px; margin: 0 auto; transform: scale(0.78); transform-origin: top center; }
+  canvas { display: block; width: 390px; height: 844px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" width="390" height="844"></canvas></div>
+<pre id="dbg" style="position:fixed;left:0;bottom:0;right:0;max-height:40%;overflow:auto;margin:0;padding:8px;background:#000;color:#0f0;font:11px/1.35 monospace;white-space:pre-wrap;z-index:9"></pre>
+<script>
+  window.__dbg = m => {
+    if (!/[?&]dbg=1/.test(location.search)) return;
+    const el = document.getElementById('dbg');
+    el.textContent += m + '\n';
+  };
+  if (!/[?&]dbg=1/.test(location.search)) document.getElementById('dbg').style.display = 'none';
+  window.onerror = (m, u, l, c, e) => window.__dbg('ERR ' + m + ' @' + l + ':' + c + (e && e.stack ? '\n' + e.stack : ''));
+  window.addEventListener('unhandledrejection', e => window.__dbg('REJ ' + (e.reason && (e.reason.stack || e.reason.message || e.reason))));
+</script>
+<script>
+  window.GameGlobal = window;
+
+  const cv0 = document.getElementById('c');
+  const sys0 = {
+    windowWidth: 390, windowHeight: 844, screenWidth: 390, screenHeight: 844,
+    pixelRatio: 1, statusBarHeight: 44, platform: 'preview',
+    safeArea: { top: 44, bottom: 810, left: 0, right: 390, width: 390, height: 766 }
+  };
+
+  window.__touch = {};
+  // 把真实鼠标/触摸事件转发给游戏注册的回调，这样浏览器里点哪儿就等于手机上点哪儿
+  const relay = (fn, x, y) => { window.__dbg('TAP ' + x + ',' + y + ' handler=' + !!fn); if (fn) fn({ touches: [{ clientX: x, clientY: y }] }); };
+  const pos = e => {
+    const rect = cv0.getBoundingClientRect();
+    return [Math.round(e.clientX - rect.left), Math.round(e.clientY - rect.top)];
+  };
+  cv0.addEventListener('mousedown', e => relay(window.__touch.start, ...pos(e)));
+  cv0.addEventListener('mousemove', e => { if (e.buttons) relay(window.__touch.move, ...pos(e)); });
+  cv0.addEventListener('mouseup', e => relay(window.__touch.end, ...pos(e)));
+  cv0.addEventListener('touchstart', e => { const t = e.touches[0]; relay(window.__touch.start, ...pos(t)); e.preventDefault(); }, { passive: false });
+  cv0.addEventListener('touchmove', e => { const t = e.touches[0]; relay(window.__touch.move, ...pos(t)); e.preventDefault(); }, { passive: false });
+  cv0.addEventListener('touchend', e => { const t = e.changedTouches[0]; relay(window.__touch.end, ...pos(t)); e.preventDefault(); }, { passive: false });
+  const audioStub0 = () => ({
+    src: '', loop: false, volume: 1, playbackRate: 1,
+    play() {}, pause() {}, stop() {}, destroy() {}, seek() {},
+    onEnded() {}, onError() {}, onCanplay() {}
+  });
+
+  window.tt = {
+    getSystemInfoSync: () => sys0,
+    getMenuButtonBoundingClientRect: () => ({ top: 50, right: 376, bottom: 82, left: 288, width: 88, height: 32 }),
+    createCanvas: () => cv0,
+    getStorageSync: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+    setStorageSync: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+    onTouchStart: fn => { window.__touch.start = fn; },
+    onTouchMove: fn => { window.__touch.move = fn; },
+    onTouchEnd: fn => { window.__touch.end = fn; },
+    createInnerAudioContext: audioStub0,
+    createRewardedVideoAd: () => ({
+      load: () => Promise.resolve(),
+      show: () => Promise.resolve(),
+      onError() {}, offError() {}, onClose() {}, offClose() {}
+    }),
+    getFileSystemManager: () => ({ writeFileSync() {}, readFileSync() { return ''; } }),
+    getGameRecorderManager: () => ({ onStart() {}, onStop() {}, onError() {}, start() {}, stop() {}, clipVideo() {} }),
+    login: o => o && o.success && o.success({ code: 'preview-code' }),
+    request: o => {
+      const opt = { method: o.method || 'GET', headers: o.header || {} };
+      if (o.data && opt.method !== 'GET' && opt.method !== 'HEAD') { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(o.data); }
+      window.__dbg('REQ ' + opt.method + ' ' + o.url);
+      return fetch(o.url, opt)
+        .then(r => r.text().then(t => {
+          window.__dbg('RES ' + r.status + ' ' + o.url + ' ' + t.slice(0, 80));
+          let d = {};
+          try { d = JSON.parse(t); } catch (e) {}
+          if (o.success) o.success({ statusCode: r.status, data: d });
+        }))
+        .catch(e => { window.__dbg('FAIL ' + o.url + ' ' + String(e && (e.stack || e))); if (o.fail) o.fail(e); });
+    },
+    onShareAppMessage: () => {},
+    shareAppMessage: () => {},
+    onShow: () => {},
+    checkScene: () => {},
+    navigateToScene: () => {},
+    showToast: () => {},
+    env: { USER_DATA_PATH: '' }
+  };
+</script>
+<script>window.module = { exports: {} };</script>
+<script src="/config.js"></script>
+<script>window.__CFG = Object.assign({}, module.exports, { API_BASE: location.origin });</script>
+<script>window.module = { exports: {} };</script>
+<script src="/indicators.js"></script>
+<script>window.__IND = module.exports;</script>
+<script>
+  window.require = p => (String(p).indexOf('config') >= 0 ? window.__CFG : window.__IND);
+  window.__tap = (x, y) => {
+    const h = window.__touch;
+    if (!h.start) return;
+    h.start({ touches: [{ clientX: x, clientY: y }] });
+    if (h.end) h.end({ changedTouches: [{ clientX: x, clientY: y }] });
+  };
+  window.__move = (x, y) => {
+    const h = window.__touch;
+    if (h.move) h.move({ touches: [{ clientX: x, clientY: y }] });
+  };
+</script>
+<script src="/game.js"></script>
+<script>
+  // 预览用：URL 参数直接摆好场景
+  //   /preview?level=L001&skip=2        进关后跳过 2 跳
+  //   /preview?level=L001&auto=1        自动买一次再一路跳过，出结算页
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const level = q.get('level');
+    if (!level) return;
+    const auto = q.get('auto') === '1';
+    const skip = Number(q.get('skip') || 0);
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    const ready = async () => {
+      for (let i = 0; i < 60; i++) {
+        if (window.__game && window.__game.state && !window.__game.busy) return window.__game;
+        await wait(100);
+      }
+      return null;
+    };
+    setTimeout(async () => {
+      const g = window.__game;
+      if (!g) return;
+      g.openSelect();
+      await wait(400);
+      g.startLevel(level);
+      const gg = await ready();
+      if (!gg) return;
+      if (auto) {
+        gg.act('buy');
+        await wait(500);
+        for (let i = 0; i < 12 && !gg.result; i++) {
+          if (!gg.busy) gg.act('skip');
+          await wait(450);
+        }
+      } else {
+        for (let i = 0; i < skip; i++) {
+          if (!gg.busy) gg.act('skip');
+          await wait(450);
+        }
+        const cx = Number(q.get('cross') || 0);
+        if (cx > 0) { gg.cross = cx; gg.draw(); }
+        const ind = q.get('ind');
+        if (ind) {
+          if (!gg.state.unlocked.includes(ind)) gg.state.unlocked.push(ind);
+          gg.state.activeIndicator = ind;
+          gg.draw();
+        }
+      }
+    }, 2200);
+  })();
+</script>
+</body>
+</html>

@@ -120,22 +120,30 @@ function groupPrice(group) {
   return group && group.length ? avgPrice(group[group.length - 1]) : 0;
 }
 
+// 初始本金 10000，跨关卡连续累加；BASE_CASH 是长线账户的起点。
+const BASE_CASH = 10000;
+
 function portfolio(state) {
   const group = groupOf(state);
   const price = group ? groupPrice(group) : 0;
   const equity = state.cash + state.shares * price;
+  const startCash = Number(state.startCash) > 0 ? Number(state.startCash) : BASE_CASH;
   return {
     cash: round(state.cash, 2),
     shares: round(state.shares, 6),
     cost: state.cost ? round(state.cost, 2) : 0,
     price: round(price, 2),
     equity: round(equity, 2),
-    returnPct: round((equity - 100), 2)
+    startCash: round(startCash, 2),
+    pnl: round(equity - startCash, 2),
+    returnPct: round((equity - startCash) / startCash * 100, 2),
+    totalPct: round((equity - BASE_CASH) / BASE_CASH * 100, 2)
   };
 }
 
-function createRun(level, openid) {
+function createRun(level, openid, startCash) {
   const { history, play, warmup, before, stepBars, stepStarts, totalBars } = sliceLevel(level);
+  const cash = Number(startCash) > 0 ? Number(startCash) : BASE_CASH;
   return {
     id: randomId(9),
     openid,
@@ -153,7 +161,8 @@ function createRun(level, openid) {
     stepIndex: 0,
     hints: Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0)),
     unlocked: [],
-    cash: 100,
+    startCash: cash,
+    cash,
     shares: 0,
     cost: 0,
     steps: [],
@@ -170,6 +179,7 @@ function startPayload(run, level) {
       name: level.name,
       pattern: level.pattern,
       note: level.note,
+      story: level.story || '',
       frames: run.stepBars.length,
       before: run.history.length,
       stepBars: run.stepBars,
@@ -269,7 +279,8 @@ function calculateResult(run) {
     run.cost = 0;
   }
 
-  const returnPct = round(run.cash - 100, 2);
+  const startCash = Number(run.startCash) > 0 ? Number(run.startCash) : BASE_CASH;
+  const returnPct = round((run.cash - startCash) / startCash * 100, 2);
   const ends = run.stepStarts.map((start, i) => {
     const group = run.play.slice(start, start + run.stepBars[i]);
     return avgPrice(group[group.length - 1]);
@@ -294,6 +305,10 @@ function calculateResult(run) {
     returnPct,
     maxReturnPct,
     stars,
+    startCash: round(startCash, 2),
+    equity: round(run.cash, 2),
+    pnl: round(run.cash - startCash, 2),
+    totalPct: round((run.cash - BASE_CASH) / BASE_CASH * 100, 2),
     steps: run.steps,
     forcedClose,
     week: weekKey(new Date()),
@@ -307,12 +322,16 @@ function resultPayload(result, level, run) {
     levelId: result.levelId,
     levelName: level.name,
     pattern: level.pattern,
+    story: level.story || '',
     returnPct: result.returnPct,
     maxReturnPct: result.maxReturnPct,
     stars: result.stars,
     steps: result.steps,
     forcedClose: result.forcedClose,
+    startCash: result.startCash,
+    pnl: result.pnl,
     equity: round(run.cash, 2),
+    totalPct: result.totalPct,
     play: run.play.map(c => publicCandle(c, level)),
     stepBars: run.stepBars,
     week: result.week
@@ -320,6 +339,7 @@ function resultPayload(result, level, run) {
 }
 
 module.exports = {
+  BASE_CASH,
   avgPrice, publicCandle, sliceLevel, portfolio, createRun, startPayload,
   applyAction, calculateResult, resultPayload, groupOf
 };

@@ -138,6 +138,7 @@ class Store {
       name: l.name,
       pattern: l.pattern,
       note: l.note,
+      story: l.story || '',
       frames: l.frames,
       before: l.before,
       stepBars: l.stepBars,
@@ -180,6 +181,7 @@ class Store {
         openid,
         nickname,
         items: defaultItems(),
+        cash: 10000,
         createdAt: new Date().toISOString(),
         lastSeen: new Date().toISOString()
       };
@@ -245,6 +247,20 @@ class Store {
     u.sidebarRewardDay = day;
     this.saveDb();
     return { already: false, items: this.itemsOf(openid), reward: { type: 'hint', amount: 1 } };
+  }
+
+  // 账户累计资金：新号 10000；老号没有 cash 字段时用历史盈亏补一次并落库。
+  cashOf(openid) {
+    const u = this.db.users[openid];
+    if (!u) return 10000;
+    if (Number(u.cash) > 0) return Number(u.cash);
+    let cash = 10000;
+    for (const r of this.db.results) {
+      if (r.openid === openid && Number.isFinite(Number(r.pnl))) cash += Number(r.pnl);
+    }
+    u.cash = Math.round(cash * 100) / 100;
+    this.saveDb();
+    return u.cash;
   }
 
   resultsOf(openid) {

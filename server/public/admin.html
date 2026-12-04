@@ -113,6 +113,7 @@
         <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">时间窗口内总 K 线数，先扣掉默认展示的 20 根，剩下的才由每跳根数之和占用。</div></div>
         <div class="span2"><label>可选指标（默认 K/VOL/MA 免费）</label><div class="indchecks" id="indChecks"></div><div class="hint">勾选的是玩家可花提示解锁的指标；第 1 次免费，第 2 次起用提示道具。</div></div>
 
+        <div class="span4"><label>关卡故事（前台最下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么，导致后面这段趋势。例：2019 年四季度，公司三季报后回调，年末渠道改革预期升温，股价重拾升势。"></textarea></div>
         <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
       </div>
       <div class="actions">
@@ -319,6 +320,7 @@ function fillForm(l) {
   $('fId').value = l.id || '';
   $('fName').value = l.name || '';
   $('fNote').value = l.note || '';
+  $('fStory').value = l.story || '';
   $('fCode').value = l.source?.code || '';
   $('fStart').value = l.start || '';
   $('fEnd').value = l.end || '';
@@ -411,6 +413,7 @@ async function saveLevel() {
       name,
       pattern: '',
       note: $('fNote').value.trim(),
+      story: $('fStory').value.trim(),
       start: base.start,
       end: base.end,
       before: Number(base.before || 20),
