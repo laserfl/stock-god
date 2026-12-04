@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.8.1';
+const VERSION = '0.9.0';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -212,7 +212,57 @@ function createApp(options = {}) {
       .slice(0, 20)
       .map((x, i) => ({ rank: i + 1, ...x }));
 
-    return { week, cash: cashList, returns: cashList, stars: starList };
+    // 首次资金榜：只看每个人第一局结束时的总资产
+    const firstMap = new Map();
+    for (const r of store.db.results) {
+      const cur = firstMap.get(r.openid);
+      if (!cur || String(r.createdAt) < cur.at) {
+        firstMap.set(r.openid, { at: String(r.createdAt), pct: Number(r.returnPct) || 0, stars: r.stars || 0 });
+      }
+    }
+    const firstList = [...firstMap.entries()]
+      .map(([openid, v]) => ({
+        openid,
+        nickname: store.user(openid)?.nickname || '股友',
+        cash: round(engine.BASE_CASH * (1 + v.pct / 100), 2),
+        pnl: round(engine.BASE_CASH * v.pct / 100, 2),
+        firstPct: round(v.pct, 2),
+        stars: v.stars,
+        isMe: openid === meOpenid
+      }))
+      .sort((a, b) => b.cash - a.cash)
+      .slice(0, 20)
+      .map((x, i) => ({ rank: i + 1, ...x }));
+
+    // 城市榜：按用户填写的城市聚合总资产（没填写就归到「未填写」）
+    const cityMap = new Map();
+    for (const openid of Object.keys(store.db.users || {})) {
+      const u = store.db.users[openid] || {};
+      const city = String(u.city || '').trim() || '未填写';
+      const cur = cityMap.get(city) || { city, cash: 0, players: 0, best: 0 };
+      const cash = Number(u.cash) > 0 ? Number(u.cash) : engine.BASE_CASH;
+      cur.cash += cash;
+      cur.players += 1;
+      cur.best = Math.max(cur.best, cash);
+      cityMap.set(city, cur);
+    }
+    const cityList = [...cityMap.values()]
+      .map(c => ({ city: c.city, cash: round(c.cash, 2), players: c.players, best: round(c.best, 2) }))
+      .sort((a, b) => b.cash - a.cash)
+      .slice(0, 20)
+      .map((x, i) => ({ rank: i + 1, ...x }));
+
+    // 好友榜：还没有好友关系授权，先用全服榜单占位，等接入关系链再替换
+    const friendList = cashList.slice(0, 20);
+
+    return {
+      week,
+      cash: cashList,
+      returns: cashList,
+      stars: starList,
+      boards: { cash: cashList, stars: starList, firstCash: firstList, city: cityList, friends: friendList },
+      me: store.user(meOpenid)?.nickname || '我'
+    };
   }
 
   function validateLevel(level) {

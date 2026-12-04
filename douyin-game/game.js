@@ -110,6 +110,7 @@ class Game {
     this.summary = { cash: 10000, totalPnl: 0, totalReturnPct: 0, runs: 0, totalStars: 0 };
     this.selectPage = 0;
     this.rank = null;
+    this.board = null; // 排行榜浮层：{ tab: 0 }
     this.toast = null;
     this.cross = null;
     this.drag = null;
@@ -614,6 +615,7 @@ class Game {
     this.result = null;
     this.cross = null;
     this.dialog = null;
+    this.board = null;
     this.shareMsg = '';
     this.busy = false;
     this.stopRecording();
@@ -703,7 +705,9 @@ class Game {
         this.stopRecording();
         this.idleTip = false;
         if (this.idleTimer) clearTimeout(this.idleTimer);
-        this.playSfx(r.result.returnPct > 0 ? 'win' : 'lose');
+        // 0.00% 不放失败音，避免刚进关就响一次
+        if (r.result.returnPct > 0) this.playSfx('win');
+        else if (r.result.returnPct < 0) this.playSfx('lose');
         // 结算后刷新关卡/账户，保证「下一关」解锁状态与累计资产是最新的
         this.request('/api/levels').then(l => {
           this.levels = l.levels || this.levels;
@@ -1222,6 +1226,7 @@ class Game {
     if (this.error) this.drawError();
     if (this.busy && !this.state && !this.error) this.drawLoading();
     if (this.sidebar && this.sidebar.show) this.drawSidebar();
+    if (this.board) this.drawBoardPanel();
     if (this.dialog) this.drawDialog();
   }
 
@@ -1242,7 +1247,21 @@ class Game {
     this.text(fmt(cash), 28, y + 20, 25, C.gold, 'left', 'bold');
     this.text('累计收益 ' + (pnl >= 0 ? '+' : '') + fmt(pnl) + ' 元  ·  累计星级 ' + stars + '☆', 28, y + 50, 9, pnl >= 0 ? C.red : C.green, 'left', 'bold');
     this.text('收益率 ' + (pct >= 0 ? '+' : '') + fmt(pct) + '%  ·  ' + (sum.runs || 0) + ' 次投资', W - 28, y + 50, 9, 'rgba(255,255,255,.6)', 'right');
-    y += 82;
+    y += 80;
+
+    // 模式入口：当前只有 K 线（入门），分时（困难）先占位
+    const doneCount = this.levels.filter(l => Number(l.plays || 0) > 0).length;
+    const halfPill = (W - 28 - 8) / 2;
+    this.pill(14, y, halfPill, 24, 'K 线模式 · 入门', {
+      fill: 'rgba(255,216,77,.92)', color: C.ink, size: 9, stroke: C.white, lw: 1
+    });
+    this.pill(14 + halfPill + 8, y, halfPill, 24, '分时模式 · 困难 · 敬请期待', {
+      fill: 'rgba(255,255,255,.10)', color: 'rgba(255,255,255,.45)', size: 9, stroke: 'rgba(255,255,255,.18)', lw: 1
+    });
+    this.text('总关卡进度  ' + doneCount + '/' + (this.levels.length || 0), 16, y + 32, 9, 'rgba(255,255,255,.55)');
+    this.text('满分 ' + ((this.levels.length || 0) * 5) + '★', W - 16, y + 32, 9, 'rgba(255,255,255,.55)', 'right');
+    y += 50;
+    this.hit.modeFuture = { x: 14 + halfPill + 8, y, w: halfPill, h: 24 };
 
     const cols = 2, gap = 8;
     const perPage = 10;
@@ -1255,9 +1274,13 @@ class Game {
 
     const navY = H - 46;
     const listTop = y;
-    const listBottom = navY - 8;
+    const listBottom = navY - 64; // 给右下角悬浮榜单按钮留位
     const rows = Math.ceil(pageLevels.length / cols);
-    const cardH = rows <= 3 ? 96 : 88;
+    const tipBlockH = 96;
+    let cardH = rows <= 3 ? 96 : 88;
+    // 关卡少时把卡片撑开，玩法说明压到最底部，避免中间一大块空白
+    const spare = listBottom - listTop - rows * (cardH + gap) - tipBlockH - 12;
+    if (rows <= 3 && spare > 0) cardH = Math.min(118, cardH + Math.floor(spare / Math.max(1, rows)));
     const contentH = rows * (cardH + gap);
 
     pageLevels.forEach((l, k) => {
@@ -1269,18 +1292,9 @@ class Game {
       this.drawLevelCard(x, cy2, cardW, cardH, l, i);
     });
 
-    // 关卡少时用「我的战绩」+ 排行榜 + 玩法说明把下半屏填满，避免大块留白
-    let restY = listTop + contentH + 8;
-    if (Number(sum.runs || 0) > 0 && restY + 88 <= listBottom) {
-      this.drawRecordPanel(14, restY, W - 28, 88, sum);
-      restY += 96;
-    }
-    const rankH = 106;
-    if (this.rank && restY + rankH <= listBottom) {
-      this.drawRankPanel(14, restY, W - 28, rankH);
-      restY += rankH + 8;
-    }
-    const tipH = Math.min(100, listBottom - restY);
+    const tipY = listBottom - tipBlockH;
+    const restY = Math.min(listTop + contentH + 8, tipY);
+    const tipH = Math.min(tipBlockH, listBottom - restY);
     if (tipH >= 62) {
       const blockTop = restY + (tipH - 46) / 2;
       this.cartoonPanel(14, restY, W - 28, tipH, 14, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.16)');
@@ -1288,6 +1302,18 @@ class Game {
       this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, blockTop + 19, 9, 'rgba(255,255,255,.62)');
       this.text('赚到的钱带进下一关；已通关的关卡再玩要耗 1 个重演道具。', 28, blockTop + 34, 9, 'rgba(255,255,255,.62)');
     }
+
+    // 悬浮榜单按钮
+    const fs = 52;
+    const fx = W - 14 - fs;
+    const fy = H - 60 - fs;
+    ctx.fillStyle = 'rgba(255,216,77,.18)';
+    ctx.beginPath(); ctx.arc(fx + fs / 2, fy + fs / 2, fs / 2 + 5, 0, Math.PI * 2); ctx.fill();
+    this.fillRound(fx, fy, fs, fs, 16, 'rgba(255,216,77,.95)');
+    this.strokeRound(fx, fy, fs, fs, 16, C.white, 2);
+    this.text('🏆', fx + fs / 2, fy + 8, 20, C.ink, 'center');
+    this.text('榜单', fx + fs / 2, fy + 34, 9, C.ink, 'center', 'bold');
+    this.hit.board = { x: fx - 6, y: fy - 6, w: fs + 12, h: fs + 12 };
 
     // 翻页
     if (totalPages > 1) {
@@ -1307,6 +1333,91 @@ class Game {
     }
 
     this.text('历史形态训练，仅供娱乐，不构成投资建议。', 16, H - 14, 8, 'rgba(255,255,255,.35)');
+  }
+
+  // ---------- 排行榜浮层：资金 / 星级 / 首次资金 / 城市 / 好友 ----------
+  openBoard(tab) {
+    this.board = { tab: tab || 0 };
+    if (!this.rank) {
+      this.request('/api/rank').then(r => { this.rank = r; this.draw(); }).catch(() => {});
+    }
+    this.draw();
+  }
+
+  boardRows(tab) {
+    const r = this.rank || {};
+    const b = r.boards || {};
+    if (tab === 0) return (b.cash || r.cash || []).map(x => ({
+      t: x.nickname, v: fmt(x.cash), s: (x.pnl >= 0 ? '+' : '') + fmt(x.pnl), me: x.isMe, hot: x.stars
+    }));
+    if (tab === 1) return (b.stars || r.stars || []).map(x => ({
+      t: x.nickname, v: (x.stars || 0) + '★', s: (x.levels || 0) + ' 关满星', me: x.isMe
+    }));
+    if (tab === 2) return (b.firstCash || []).map(x => ({
+      t: x.nickname, v: fmt(x.cash), s: '首局 ' + (x.firstPct >= 0 ? '+' : '') + fmt(x.firstPct) + '%', me: x.isMe
+    }));
+    if (tab === 3) return (b.city || []).map(x => ({
+      t: x.city, v: fmt(x.cash), s: x.players + ' 位玩家 · 最高 ' + fmt(x.best)
+    }));
+    return (b.friends || []).map(x => ({
+      t: x.nickname, v: fmt(x.cash), s: (x.pnl >= 0 ? '+' : '') + fmt(x.pnl), me: x.isMe
+    }));
+  }
+
+  drawBoardPanel() {
+    const W = this.W, H = this.H;
+    const tab = this.board.tab || 0;
+    ctx.fillStyle = 'rgba(8,12,24,.72)';
+    ctx.fillRect(0, 0, W, H);
+    const rows = this.boardRows(tab);
+    const listTop0 = tab >= 3 ? 88 : 74;
+    const shown = Math.min(rows.length || 1, 9);
+    const x = 14;
+    const w = W - 28;
+    const h = Math.min(H - 200, Math.max(300, listTop0 + shown * 42 + 64));
+    const y = 96;
+    this.cartoonPanel(x, y, w, h, 16, 'rgba(48,28,100,.98)', 'rgba(255,255,255,.34)');
+    this.text('排行榜', x + 16, y + 10, 13, C.text, 'left', 'bold');
+    this.text('本周 ' + ((this.rank && this.rank.week) || ''), x + w - 44, y + 14, 8, 'rgba(255,255,255,.45)', 'right');
+    this.fillRound(x + w - 34, y + 8, 24, 24, 8, 'rgba(255,255,255,.12)');
+    this.text('✕', x + w - 22, y + 12, 12, C.text, 'center');
+    this.hit.boardClose = { x: x + w - 38, y: y + 4, w: 32, h: 32 };
+
+    const names = ['资金', '星级', '首次资金', '城市', '好友'];
+    const tw = (w - 24 - 6 * 4) / 5;
+    names.forEach((n, i) => {
+      const tx = x + 12 + i * (tw + 6);
+      const on = i === tab;
+      this.fillRound(tx, y + 40, tw, 24, 9, on ? C.gold : 'rgba(255,255,255,.12)');
+      this.text(n, tx + tw / 2, y + 47, 9, on ? C.ink : 'rgba(255,255,255,.7)', 'center', 'bold');
+      this.hit['bTab:' + i] = { x: tx, y: y + 36, w: tw, h: 32 };
+    });
+
+    const rows2 = rows;
+    if (tab === 3) {
+      this.text('城市按账号资料聚合，未填城市统一归到「未填写」', x + 14, y + 72, 8, 'rgba(255,255,255,.42)');
+    }
+    if (tab === 4) {
+      this.text('好友榜还没接关系链，先按全服榜单展示', x + 14, y + 72, 8, 'rgba(255,255,255,.42)');
+    }
+    const listTop = y + listTop0;
+    if (!rows2.length) {
+      this.text('还没有数据，先去打一局', x + w / 2, listTop + 40, 11, 'rgba(255,255,255,.5)', 'center');
+    }
+    rows2.slice(0, 9).forEach((row, i) => {
+      const ry = listTop + i * 42;
+      const box = row.me ? 'rgba(255,216,77,.16)' : 'rgba(255,255,255,.07)';
+      this.fillRound(x + 12, ry, w - 24, 36, 10, box);
+      this.text(String(i + 1), x + 26, ry + 11, 11, i < 3 ? C.gold : 'rgba(255,255,255,.55)', 'center', 'bold');
+      this.text(this.ellipsis(row.t || '股友', w - 170, 11), x + 42, ry + 6, 11, row.me ? C.gold : C.text, 'left', 'bold');
+      this.text(row.s || '', x + 42, ry + 22, 8, 'rgba(255,255,255,.45)');
+      this.text(row.v || '', x + w - 16, ry + 9, 13, C.gold, 'right', 'bold');
+    });
+
+    this.fillRound(x + 12, y + h - 44, w - 24, 32, 10, 'rgba(255,255,255,.14)');
+    this.strokeRound(x + 12, y + h - 44, w - 24, 32, 10, 'rgba(255,255,255,.26)', 1.2);
+    this.text('关闭', x + w / 2, y + h - 36, 11, C.text, 'center', 'bold');
+    this.hit.boardClose2 = { x: x + 12, y: y + h - 44, w: w - 24, h: 32 };
   }
 
   drawRecordPanel(x, y, w, h, sum) {
@@ -1365,21 +1476,23 @@ class Game {
       color: locked ? C.dim : (done ? C.ink : C.text), size: 8
     });
     this.text(this.ellipsis(l.name || '', w - 46, 13), x + 9, y + 28, 13, locked ? C.dim : C.text, 'left', 'bold');
-    const rx = h >= 112 ? 6 : 0; // 卡片被撑高时把星级和明细整体下移，别全挤在上半截
+    // 卡片高度会随剩余空间变化，用比例定位，避免撑高后内容挤在上半截
+    const starsY = y + Math.round(h * 0.45);
+    const metaY = y + Math.round(h * 0.70);
     if (locked) {
-      this.text('🔒', x + w - 20, y + 26 + rx, 13, 'rgba(255,255,255,.55)');
-      this.text('通关上一关后解锁', x + 9, y + 54 + rx, 8, 'rgba(255,255,255,.42)');
+      this.text('🔒', x + w - 20, y + Math.round(h * 0.28), 13, 'rgba(255,255,255,.55)');
+      this.text('通关上一关后解锁', x + 9, y + Math.round(h * 0.60), 8, 'rgba(255,255,255,.42)');
       this.hit['lv:' + l.id] = { x, y, w, h };
       return;
     }
     let sx = x + 9;
     for (let k = 0; k < 5; k++) {
-      this.text(k < stars ? '★' : '☆', sx, y + 45 + rx, 14, k < stars ? C.gold : 'rgba(255,255,255,.22)', 'left', 'bold');
+      this.text(k < stars ? '★' : '☆', sx, starsY, 14, k < stars ? C.gold : 'rgba(255,255,255,.22)', 'left', 'bold');
       sx += 15;
     }
-    this.text('首次 ' + (first == null ? '—' : (first >= 0 ? '+' : '') + fmt(first) + '%'), x + 9, y + 65 + rx, 8, 'rgba(255,255,255,.55)');
-    this.text('最高 ' + (best == null ? '—' : (best >= 0 ? '+' : '') + fmt(best) + '%'), x + w - 9, y + 65 + rx, 8, 'rgba(255,255,255,.55)', 'right');
-    if (done) this.text('已通关 · 重玩耗 1 重演', x + 9, y + 74 + rx, 7, 'rgba(255,216,77,.62)');
+    this.text('首次 ' + (first == null ? '—' : (first >= 0 ? '+' : '') + fmt(first) + '%'), x + 9, metaY, 8, 'rgba(255,255,255,.55)');
+    this.text('最高 ' + (best == null ? '—' : (best >= 0 ? '+' : '') + fmt(best) + '%'), x + w - 9, metaY, 8, 'rgba(255,255,255,.55)', 'right');
+    if (done) this.text('已通关 · 重玩耗 1 重演', x + 9, metaY + 9, 7, 'rgba(255,216,77,.62)');
     this.hit['lv:' + l.id] = { x, y, w, h };
   }
 
@@ -1444,7 +1557,7 @@ class Game {
     if (inSelect) {
       this.fillRound(14, t, 40, 40, 14, 'rgba(255,255,255,.16)');
       this.strokeRound(14, t, 40, 40, 14, 'rgba(255,255,255,.38)', 2);
-      this.text('🐻', 22, t + 5, 22, C.white);
+      this.text('🐮', 22, t + 5, 22, C.white);
       this.text(CONFIG.GAME_NAME, 62, t, 20, C.text, 'left', 'bold');
       this.text('选关 · 收益连续累计', 62, t + 24, 9, C.muted);
     } else {
@@ -1501,9 +1614,9 @@ class Game {
     this.cartoonPanel(14, y, W - 28, 42, 14, 'rgba(48,28,100,.92)', 'rgba(255,255,255,.28)');
     this.pill(22, y + 8, 70, 26, '第 ' + (this.levelIndex + 1) + ' 关', { fill: C.gold, size: 11 });
     this.text(this.ellipsis(name, W - 70 - 100, 15), 100, y + 10, 15, C.text, 'left', 'bold');
-    const total = this.levels.length || 1;
-    const seq = Math.min(this.levelIndex + 1, total);
-    const text = '闯关进度 ' + seq + '/' + total;
+    const totalSteps = (this.state && this.state.totalFrames) || 5;
+    const curStep = Math.min((this.state && this.state.frame) || 1, totalSteps);
+    const text = '本关进度 ' + curStep + '/' + totalSteps;
     const pw2 = 84;
     this.pill(W - 14 - pw2, y + 9, pw2, 24, text, {
       fill: 'rgba(255,255,255,.14)', color: C.text, size: 9, stroke: 'rgba(255,255,255,.28)'
@@ -2053,7 +2166,7 @@ class Game {
     if (!line) return;
     this.fillRound(14, y, W - 28, 26, 12, 'rgba(255,255,255,.10)');
     this.strokeRound(14, y, W - 28, 26, 12, 'rgba(255,255,255,.18)', 1);
-    this.text('🐻', 21, y + 6, 11, C.white);
+    this.text('🐮', 21, y + 6, 11, C.white);
     this.text(line, 42, y + 7, 9, '#efe8ff');
   }
 
@@ -2062,7 +2175,7 @@ class Game {
     this.fillRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.12)');
     this.strokeRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.26)', 1.5);
     this.fillRound(24, y + 9, 26, 26, 13, 'rgba(255,216,77,.22)');
-    this.text('🐻', 28, y + 12, 15, C.white);
+    this.text('🐮', 28, y + 12, 15, C.white);
     const lines = this.wrap(this.log, W - 84, 10).slice(0, 2);
     lines.forEach((l, i) => this.text(l, 58, y + 7 + i * 15, 10, '#f2e9ff'));
   }
@@ -2194,14 +2307,13 @@ class Game {
     this.fillRound(x + 16, by1, halfW, 40, 12, 'rgba(255,255,255,.16)');
     this.strokeRound(x + 16, by1, halfW, 40, 12, 'rgba(255,255,255,.38)', 1.6);
     this.hit.again = { x: x + 16, y: by1, w: halfW, h: 40 };
-    this.text('🔄 再玩本关', x + 16 + halfW / 2, by1 + 6, 12, C.text, 'center', 'bold');
-    this.text('耗 1 重演', x + 16 + halfW / 2, by1 + 24, 8, 'rgba(255,255,255,.45)', 'center');
+    this.text('🔄 再玩本关', x + 16 + halfW / 2, by1 + 13, 12, C.text, 'center', 'bold');
 
     const nx = x + 28 + halfW;
     this.fillRound(nx, by1, halfW, 40, 12, C.gold);
     this.strokeRound(nx, by1, halfW, 40, 12, C.white, 1.8);
     this.hit.next = { x: nx, y: by1, w: halfW, h: 40 };
-    const nextLabel = this.levelIndex + 1 < this.levels.length ? '下一关 ▶' : '回到第 1 关';
+    const nextLabel = this.levelIndex + 1 < this.levels.length ? '下一关 ▶' : '全部通关 ▶';
     this.text(nextLabel, nx + halfW / 2, by1 + 12, 13, C.ink, 'center', 'bold');
 
     const by2 = y + 288;
@@ -2258,6 +2370,22 @@ class Game {
       this.draw();
     }
     this.resetIdle();
+    // 排行榜浮层优先吃掉点击
+    if (this.board) {
+      if (this.inside(this.hit.boardClose, x, y) || this.inside(this.hit.boardClose2, x, y)) {
+        this.board = null;
+        this.draw();
+        return;
+      }
+      for (let i = 0; i < 5; i++) {
+        if (this.inside(this.hit['bTab:' + i], x, y)) {
+          this.board.tab = i;
+          this.draw();
+          return;
+        }
+      }
+      return;
+    }
     if (this.dialog) {
       if (this.inside(this.hit.dlgCancel, x, y)) return this.closeDialog();
       for (const key of Object.keys(this.hit || {})) {
@@ -2277,6 +2405,7 @@ class Game {
           this.levelIndex = Math.max(0, this.levels.findIndex(l => l.id === lid));
           return this.replayThenStart(lid);
         }
+        if (d.kind === 'allDone') return this.openSelect();
         if (d.kind === 'ad') {
           const after = d.after === 'replay' ? () => this.replayLevel() : (d.after === 'start' && d.levelId ? () => this.replayThenStart(d.levelId) : null);
           return this.watchAd(d.item, d.name ? () => this.unlockIndicator(d.name) : after);
@@ -2312,8 +2441,19 @@ class Game {
       } else if (this.inside(this.hit.again, x, y)) {
         this.replayLevel();
       } else if (this.inside(this.hit.next, x, y)) {
-        const nextIndex = (this.levelIndex + 1) % this.levels.length;
-        this.chooseLevel(this.levels[nextIndex].id);
+        // 最后一关通关后不再循环回第 1 关，提示全部通关
+        if (this.levelIndex + 1 >= this.levels.length) {
+          this.dialog = {
+            title: '全部通关 🎉',
+            text: '五关都打完了，累计资产已经结算。回列表挑一关，再找找历史的感觉。',
+            ok: '返回列表',
+            cancel: false,
+            kind: 'allDone'
+          };
+          this.draw();
+          return;
+        }
+        this.chooseLevel(this.levels[this.levelIndex + 1].id);
       } else if (this.inside(this.hit.sharePic, x, y)) {
         this.shareResult('picture');
       } else if (this.inside(this.hit.shareVideo, x, y)) {
@@ -2344,6 +2484,11 @@ class Game {
         if (key.indexOf('lv:') === 0 && this.inside(this.hit[key], x, y)) {
           return this.chooseLevel(key.slice(3));
         }
+      }
+      if (this.inside(this.hit.board, x, y)) return this.openBoard(0);
+      if (this.inside(this.hit.modeFuture, x, y)) {
+        this.showToast('分时模式（困难）正在做，先把 K 线练熟');
+        return;
       }
       return;
     }
