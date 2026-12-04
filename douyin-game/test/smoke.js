@@ -52,14 +52,22 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(game.state && game.state.runId, 'run not started');
   assert(game.state.visible.length === game.state.historyN + game.state.group.length, 'initial visible count wrong');
   assert(game.hit.buy && game.hit.skip, 'buy/skip buttons not drawn');
-  assert.equal(game.state.hints, 3, 'initial hints should be 3');
+  assert.equal(game.state.hints, 1, 'initial free hint should be 1');
+  assert.equal(typeof game.state.items.hint, 'number', 'hint item count missing');
 
   game.unlockIndicator('MACD');
   await wait(450);
   assert(!game.error, 'hint error: ' + game.error);
-  assert.equal(game.state.hints, 2, 'hint not deducted');
+  assert.equal(game.state.hints, 0, 'free hint not deducted');
   assert(game.state.activeIndicator === 'MACD', 'indicator not active');
   assert(game.state.visible.length === game.state.historyN + game.state.group.length, 'visible count changed after unlock');
+
+  if (game.state.items.hint > 0) {
+    game.unlockIndicator('KDJ');
+    await wait(450);
+    assert.equal(game.state.items.hint, 0, 'second unlock should consume hint item');
+    assert.equal(game.state.hints, 0, 'hint count should stay 0');
+  }
 
   for (const name of ['KDJ', 'RSI', 'BOLL', 'EXPMA']) {
     game.state.activeIndicator = name;

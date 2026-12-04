@@ -43,17 +43,30 @@ function sliceLevel(level) {
     else break;
   }
   if (b < a) throw new Error('关卡 end 找不到对应 K 线');
-  const play = candles.slice(a, b + 1);
+  const end = b - a + 1;
+  let history;
+  let play;
+  let before;
+  if (level.layout === 'inside') {
+    const inside = Math.max(1, Math.floor(Number(level.before || 20)));
+    if (inside >= end) throw new Error(`关卡 ${level.id} 默认展示根数不能超过时间窗口`);
+    history = candles.slice(a, a + inside);
+    play = candles.slice(a + inside, b + 1);
+    before = inside;
+  } else {
+    play = candles.slice(a, b + 1);
+    before = Number(level.before || 20);
+    if (a < before) throw new Error(`关卡 ${level.id} 历史背景不足 ${before} 根`);
+    history = candles.slice(a - before, a);
+  }
   const stepBars = normalizeStepBars(level, play.length);
   if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
   const total = stepBars.reduce((x, y) => x + y, 0);
   if (total !== play.length) {
     throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);
   }
-  const before = Number(level.before || 20);
-  if (a < before) throw new Error(`关卡 ${level.id} 历史背景不足 ${before} 根`);
   return {
-    history: candles.slice(a - before, a),
+    history,
     play,
     before,
     stepBars,
@@ -103,7 +116,7 @@ function createRun(level, openid) {
     stepStarts,
     totalBars,
     stepIndex: 0,
-    hints: Math.max(0, Math.floor(Number(level.hints === undefined ? 3 : level.hints) || 0)),
+    hints: Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0)),
     unlocked: [],
     cash: 100,
     shares: 0,
@@ -156,6 +169,15 @@ function applyAction(run, action) {
   if (!group || !group.length) throw stepError('NO_STEP', '当前决策跳不存在');
   const current = group[group.length - 1];
   const price = groupPrice(group);
+  run.prev = {
+    stepIndex: run.stepIndex,
+    cash: run.cash,
+    shares: run.shares,
+    cost: run.cost,
+    steps: run.steps.slice(),
+    forcedClose: run.forcedClose,
+    status: run.status
+  };
 
   if (action === 'buy') {
     if (run.shares > 0) throw stepError('ALREADY_HOLDING', '当前已持股，不能再买');

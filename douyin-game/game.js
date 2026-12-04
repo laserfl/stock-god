@@ -160,7 +160,8 @@ class Game {
         totalFrames: r.totalFrames || 5,
         stepBars: r.stepBars || [1, 1, 1, 1, 1],
         totalBars: r.totalBars || (r.group || []).length,
-        hints: r.hints === undefined ? 3 : r.hints,
+        hints: r.hints === undefined ? 1 : r.hints,
+        items: r.items || { hint: 1, undo: 1, replay: 1 },
         unlocked: r.unlocked || [],
         activeIndicator: '',
         optional: (r.level && r.level.indicators) || [],
@@ -221,11 +222,6 @@ class Game {
       this.draw();
       return;
     }
-    if (st.hints <= 0) {
-      this.log = '提示次数不足，先在关卡里省着用。';
-      this.draw();
-      return;
-    }
     this.busy = true;
     this.log = '正在解锁 ' + name + '…';
     this.draw();
@@ -234,15 +230,76 @@ class Game {
       data: { runId: st.runId, indicator: name }
     }).then(r => {
       st.hints = r.hints;
+      st.items = r.items || st.items;
       st.unlocked = r.unlocked || st.unlocked.concat(name);
       st.activeIndicator = name;
-      this.log = '花 1 次提示，解锁 ' + name + '，剩余 ' + st.hints + ' 次。';
+      this.log = (r.source === 'free' ? '用掉本局免费提示，' : '消耗 1 个提示道具，') + '解锁 ' + name + '。';
     }).catch(e => {
-      this.log = e.status === 409 ? '提示次数不足。' : ('解锁失败：' + (e.message || '未知错误'));
+      this.log = e.status === 409 ? '提示次数和提示道具都不足。' : ('解锁失败：' + (e.message || '未知错误'));
     }).then(() => {
       this.busy = false;
       this.draw();
     });
+  }
+
+  undoAction() {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    this.busy = true;
+    this.log = '正在反悔…';
+    this.draw();
+    this.request('/api/run/undo', {
+      method: 'POST',
+      data: { runId: st.runId }
+    }).then(r => {
+      st.frame = r.frame;
+      st.visible = st.history.concat(r.visiblePlay || []);
+      st.portfolio = r.portfolio;
+      st.hints = r.hints;
+      st.unlocked = r.unlocked || st.unlocked;
+      st.items = r.items || st.items;
+      this.log = '已反悔，回到第 ' + r.frame + ' 跳。';
+    }).catch(e => {
+      this.log = e.status === 409 ? (e.message || '反悔道具不足') : ('反悔失败：' + (e.message || '未知错误'));
+    }).then(() => {
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  replayLevel() {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    if (!st.items || st.items.replay <= 0) {
+      this.log = '重演道具不足，后续可通过看广告获取。';
+      this.draw();
+      return;
+    }
+    this.busy = true;
+    this.log = '正在重演本关…';
+    this.draw();
+    this.request('/api/run/item', {
+      method: 'POST',
+      data: { runId: st.runId, item: 'replay' }
+    }).then(() => {
+      this.startLevel(st.level.id);
+    }).catch(e => {
+      this.log = e.status === 409 ? (e.message || '重演道具不足') : ('重演失败：' + (e.message || '未知错误'));
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  useHintItem() {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    const locked = (st.optional || []).filter(name => !st.unlocked.includes(name));
+    if (!locked.length) {
+      this.log = '可选指标都已解锁。';
+      this.draw();
+      return;
+    }
+    this.unlockIndicator(locked[0]);
   }
 
   // ---------- drawing helpers ----------
@@ -323,8 +380,9 @@ class Game {
     this.drawLevel(y);
     y += 48;
 
-    const chartH = Math.min(330, Math.max(230, H - 96 - y - 164));
+    const chartH = Math.min(330, Math.max(230, H - 96 - y - 167));
     this.drawChartPro(14, y, W - 28, chartH);
+    this.drawActionPad(14, y, W - 28, chartH);
     y += chartH + 4;
     this.drawIndicatorBar(y);
     y += 38;
@@ -333,8 +391,8 @@ class Game {
 
     this.drawStats(y);
     y += 49;
-    this.drawControls(y);
-    y += 51;
+    this.drawItemDock(y);
+    y += 54;
 
     const logY = Math.min(y, H - 96);
     this.drawLog(logY);
@@ -352,7 +410,7 @@ class Game {
     this.text('🐻', 22, 18, 18, C.white);
     this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
     this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 跳决策', 56, 36, 11, C.muted);
-    const hints = this.state ? this.state.hints : 3;
+    const hints = this.state ? this.state.hints : 1;
     const label = this.cfg.maintenance ? '维护中' : ('提示 ' + hints);
     const pw = 52;
     this.fillRound(W - 14 - pw, 18, pw, 23, 11, '#16203a');
@@ -364,15 +422,9 @@ class Game {
     const W = this.W;
     const lv = this.state && this.state.level ? this.state.level : (this.levels[this.levelIndex] || null);
     const name = lv ? (lv.name || '') : '加载中';
-    const pattern = lv ? (lv.pattern || '') : '';
     this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + name, 15, y, 17, C.text, 'left', 'bold');
-    const tag = pattern.split('·')[0].trim() || '形态';
-    const tw = Math.min(92, Math.max(42, tag.length * 12 + 12));
-    this.fillRound(W - 15 - tw, y + 1, tw, 20, 6, '#151d31');
-    this.strokeRound(W - 15 - tw, y + 1, tw, 20, 6, '#2a3754');
-    this.text(tag, W - 15 - tw / 2, y + 5, 10, '#9fb0cf', 'center');
     const meta = this.state
-      ? (pattern + ' ｜ 背景 ' + this.state.historyN + ' 根 + 决策 ' + this.state.totalFrames + ' 跳')
+      ? ('默认展示 ' + this.state.historyN + ' 根 · 决策 ' + this.state.totalFrames + ' 跳')
       : '正在准备历史行情';
     this.text(meta, 15, y + 27, 10, C.muted);
   }
@@ -396,6 +448,7 @@ class Game {
     const mainTop = y + topH;
     const mainH = volTop - (hasPane ? paneH + gap + paneFoot : gap) - mainTop;
     const mainBot = mainTop + mainH;
+    this.chartMainBottom = mainBot;
     const paneTop = mainBot + gap;
     const padL = 40, padR = 8;
     const pw = w - padL - padR;
@@ -416,7 +469,7 @@ class Game {
     hi += span * 0.07; lo -= span * 0.07;
     const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
     const px = i => x + padL + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
-    const cw = Math.max(3, Math.min(10, pw / Math.max(1, n) * 0.62));
+    const cw = Math.max(4, Math.min(13, pw / Math.max(1, n) * 0.7));
 
     // 图表顶部：日线与均线图例
     ctx.textAlign = 'left';
@@ -570,13 +623,10 @@ class Game {
     volSeries(all.volMa5, 'rgba(247,201,72,.8)');
     volSeries(all.volMa10, 'rgba(110,168,255,.7)');
 
-    ctx.fillStyle = 'rgba(150,168,198,.65)';
+    ctx.fillStyle = 'rgba(150,168,198,.6)';
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillText(cs[0].date, x + padL, y + h - 12);
-    ctx.textAlign = 'right';
-    ctx.fillText(cs[n - 1].date, x + w - padR, y + h - 12);
   }
 
   drawMacdPane(x, y, w, h, all, px, cw) {
@@ -726,6 +776,54 @@ class Game {
     });
   }
 
+  drawActionPad(x, y, w, h) {
+    const p = this.state ? this.state.portfolio : { shares: 0 };
+    const holding = p.shares > 0;
+    const bw = 64, bh = 38, gap = 6;
+    const total = bw * 2 + 44 + gap * 2;
+    const bx = x + 46;
+    const bottom = Math.min(y + h - bh - 10, (this.chartMainBottom || (y + h)) - bh - 8);
+    const by = bottom;
+    this.fillRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(7,12,24,.62)');
+    this.strokeRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(90,115,160,.22)');
+    const disBuy = this.busy || holding || !!this.result;
+    const disSell = this.busy || !holding || !!this.result;
+    this.fillRound(bx, by, bw, bh, 10, disBuy ? '#35202b' : '#e33b52');
+    if (!disBuy) this.hit.buy = { x: bx, y: by, w: bw, h: bh };
+    this.text('买入', bx + bw / 2, by + 10, 13, disBuy ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
+    const sx = bx + bw + gap;
+    this.fillRound(sx, by, 44, bh, 10, this.busy || !!this.result ? '#1f3031' : '#1cc39a');
+    if (!this.busy && !this.result) this.hit.skip = { x: sx, y: by, w: 44, h: bh };
+    this.text('跳过', sx + 22, by + 12, 10, this.busy || this.result ? 'rgba(255,255,255,.35)' : '#06251d', 'center', 'bold');
+    const tx = sx + 44 + gap;
+    this.fillRound(tx, by, bw, bh, 10, disSell ? '#1f3031' : '#1cc39a');
+    if (!disSell) this.hit.sell = { x: tx, y: by, w: bw, h: bh };
+    this.text('卖出', tx + bw / 2, by + 10, 13, disSell ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
+  }
+
+  drawItemDock(y) {
+    const W = this.W;
+    const st = this.state;
+    if (!st) return;
+    const items = [
+      { key: 'hint', icon: '💡', label: '提示' },
+      { key: 'undo', icon: '↩', label: '反悔' },
+      { key: 'replay', icon: '⏳', label: '重演' }
+    ];
+    const gap = 7;
+    const iw = (W - 28 - gap * 2) / 3;
+    items.forEach((it, i) => {
+      const x = 14 + i * (iw + gap);
+      const n = st.items ? (st.items[it.key] || 0) : 0;
+      this.fillRound(x, y, iw, 48, 10, '#101a2d');
+      this.strokeRound(x, y, iw, 48, 10, n > 0 ? '#2d3f63' : '#242d43');
+      this.text(it.icon, x + 16, y + 12, 18, n > 0 ? C.gold : '#52617d');
+      this.text(it.label, x + 34, y + 8, 10, n > 0 ? '#b9c8e6' : '#67748c');
+      this.text('×' + n, x + iw - 10, y + 22, 11, n > 0 ? C.text : '#67748c', 'right', 'bold');
+      if (!this.busy && !this.result) this.hit['item:' + it.key] = { x, y, w: iw, h: 48 };
+    });
+  }
+
   button(x, y, w, h, label, bg, disabled, id) {
     this.fillRound(x, y, w, h, 11, bg);
     if (!disabled) this.hit[id] = { x, y, w, h };
@@ -850,6 +948,14 @@ class Game {
       return;
     }
     if (this.busy || !this.state) return;
+    for (const key of Object.keys(this.hit || {})) {
+      if (key.indexOf('item:') === 0 && this.inside(this.hit[key], x, y)) {
+        const item = key.slice(5);
+        if (item === 'undo') return this.undoAction();
+        if (item === 'replay') return this.replayLevel();
+        if (item === 'hint') return this.useHintItem();
+      }
+    }
     for (const key of Object.keys(this.hit || {})) {
       if (key.indexOf('ind:') === 0 && this.inside(this.hit[key], x, y)) {
         return this.unlockIndicator(key.slice(4));

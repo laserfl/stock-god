@@ -92,6 +92,31 @@ function sliceWindow(candles, start, end, before, stepBars) {
   return { a, b, beforeN: before, play, history: candles.slice(a - before, a), stepBars: bars, totalBars: play.length };
 }
 
+function sliceWindowInside(candles, start, end, stepBars, historyBars = 20) {
+  const a = candles.findIndex(c => c.date >= start);
+  if (a < 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  let b = -1;
+  for (let i = a; i < candles.length; i++) {
+    if (candles[i].date <= end) b = i;
+    else break;
+  }
+  if (b < a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
+  const windowBars = b - a + 1;
+  const beforeN = Math.min(Math.max(1, Math.floor(Number(historyBars) || 20)), windowBars - 1);
+  if (windowBars <= beforeN) {
+    throw Object.assign(new Error(`时间范围太短，至少需要 ${beforeN + 1} 根 K 线`), { status: 400 });
+  }
+  const history = candles.slice(a, a + beforeN);
+  const play = candles.slice(a + beforeN, b + 1);
+  const bars = normalizeStepBars(stepBars, play.length);
+  if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
+  const total = bars.reduce((x, y) => x + y, 0);
+  if (total !== play.length) {
+    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}（总 ${windowBars} 根 - 默认展示 ${beforeN} 根），当前 ${total}`), { status: 400 });
+  }
+  return { a, b, beforeN, windowBars, play, history, stepBars: bars, totalBars: play.length };
+}
+
 function guessPattern(seg) {
   if (!seg || seg.length < 2) return { name: '待定形态', pattern: '数据不足' };
   const up = seg.filter(c => c.close >= c.open).length;
@@ -115,11 +140,12 @@ function guessPattern(seg) {
   return { name: '震荡前行', pattern: '阴阳交错 · 方向未明' };
 }
 
-async function fetchRaw(code, start, end, before) {
+async function fetchRaw(code, start, end, before, inside) {
   const symbol = symbolOf(code);
   const extra = Math.round(before * 1.6) + 40;
-  const beg = daysBefore(start, extra);
-  const count = before + 40;
+  const beg = inside ? start : daysBefore(start, extra);
+  const span = Math.max(1, Math.ceil((Date.parse(end) - Date.parse(start)) / 86400000) + 40);
+  const count = inside ? Math.max(80, span) : before + 40;
   const url = `${API}?param=${symbol},day,${beg},${end},${count},`;
   const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
   if (!resp.ok) throw Object.assign(new Error(`行情接口 HTTP ${resp.status}`), { status: 502 });
@@ -131,22 +157,25 @@ async function fetchRaw(code, start, end, before) {
   return { symbol, name, rows };
 }
 
-async function preview({ code, start, end, before = 20, frames = 5, stepBars, dataDir }) {
+async function preview({ code, start, end, before = 20, frames = 5, stepBars, dataDir, layout = 'legacy' }) {
   if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('股票代码必须是 6 位数字'), { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Object.assign(new Error('日期格式必须是 YYYY-MM-DD'), { status: 400 });
   if (start > end) throw Object.assign(new Error('start 不能晚于 end'), { status: 400 });
-  const beforeN = Number(before);
-  if (!Number.isInteger(beforeN) || beforeN < 10 || beforeN > 60) throw Object.assign(new Error('before 必须在 10~60'), { status: 400 });
+  const inside = layout === 'inside';
+  const beforeN = inside ? 20 : Number(before);
+  if (!inside && (!Number.isInteger(beforeN) || beforeN < 10 || beforeN > 60)) throw Object.assign(new Error('before 必须在 10~60'), { status: 400 });
 
   let raw;
   try {
-    raw = await fetchRaw(code, start, end, beforeN);
+    raw = await fetchRaw(code, start, end, beforeN, inside);
   } catch (e) {
     throw Object.assign(new Error(`抓取失败：${e.message}`), { status: 502 });
   }
   const parsed = parseRows(raw.rows, code, raw.name);
   validate(parsed.candles);
-  const win = sliceWindow(parsed.candles, start, end, beforeN, stepBars);
+  const win = inside
+    ? sliceWindowInside(parsed.candles, start, end, stepBars, 20)
+    : sliceWindow(parsed.candles, start, end, beforeN, stepBars);
   const allIndicators = indicators.computeAll(parsed.candles);
   const snap = indicators.snapshot(parsed.candles.slice(0, win.b + 1));
   const pattern = guessPattern(win.play);
@@ -154,13 +183,14 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
   if (dataDir) {
     const dir = path.join(dataDir, 'market');
     fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `${raw.symbol}_${start}_${end}_b${beforeN}.json`);
+    const file = path.join(dir, `${raw.symbol}_${start}_${end}_b${win.beforeN}.json`);
     fs.writeFileSync(file, JSON.stringify({
       symbol: raw.symbol,
       name: raw.name,
       start,
       end,
-      before: beforeN,
+      before: win.beforeN,
+      layout: inside ? 'inside' : 'legacy',
       stepBars: win.stepBars,
       fetchedAt: new Date().toISOString(),
       source: 'web.ifzq.gtimg.cn 不复权日K',
@@ -174,7 +204,9 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
     stockName: raw.name,
     start,
     end,
-    before: beforeN,
+    before: win.beforeN,
+    layout: inside ? 'inside' : 'legacy',
+    windowBars: win.windowBars || win.play.length,
     frames: win.stepBars.length,
     stepBars: win.stepBars,
     totalBars: win.totalBars,
@@ -188,7 +220,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
   };
 }
 
-function buildLevel({ id, name, pattern, note, preview, before, hints = 3, indicators: selectedIndicators }) {
+function buildLevel({ id, name, pattern, note, preview, before, hints = 1, layout = 'inside', indicators: selectedIndicators }) {
   const bars = preview.stepBars || defaultStepBars((preview.play || []).length || preview.frames || 5, preview.frames || 5);
   return {
     id,
@@ -198,7 +230,8 @@ function buildLevel({ id, name, pattern, note, preview, before, hints = 3, indic
     start: preview.start,
     end: preview.end,
     before: Number(before || preview.before),
-    hints: Math.max(0, Math.floor(Number(hints) || 0)),
+    layout,
+    hints: Math.max(0, Math.floor(Number(hints === undefined ? 1 : hints) || 0)),
     frames: bars.length,
     stepBars: bars,
     indicators: selectedIndicators || ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'],
@@ -207,4 +240,4 @@ function buildLevel({ id, name, pattern, note, preview, before, hints = 3, indic
   };
 }
 
-module.exports = { preview, buildLevel, sliceWindow, parseRows, validate, guessPattern, symbolOf, defaultStepBars };
+module.exports = { preview, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars };

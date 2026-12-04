@@ -2,12 +2,29 @@
   {
     "id": "L001",
     "name": "步步登高",
-    "pattern": "五连阳 · 上升通道",
+    "pattern": "",
     "note": "5根全阳线，低点逐级抬高，收盘连续创新高。",
-    "start": "2020-01-06",
+    "start": "2019-12-06",
     "end": "2020-01-10",
     "before": 20,
+    "hints": 1,
+    "layout": "inside",
     "frames": 5,
+    "stepBars": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "indicators": [
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI",
+      "EXPMA"
+    ],
+    "totalBars": 5,
     "source": {
       "code": "600519",
       "name": "贵州茅台",
@@ -453,7 +470,7 @@
     "name": "高台跳水",
     "pattern": "重心下移 · 破位下行",
     "note": "高位连续放量下杀，反弹高点不断降低，弱势明显。",
-    "start": "2021-02-22",
+    "start": "2021-01-18",
     "end": "2021-02-26",
     "before": 20,
     "frames": 5,
@@ -855,14 +872,30 @@
         "low": 2067.3,
         "volume": 66525
       }
-    ]
+    ],
+    "layout": "inside",
+    "stepBars": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "indicators": [
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI",
+      "EXPMA"
+    ],
+    "hints": 1
   },
   {
     "id": "L003",
     "name": "宽幅震荡",
     "pattern": "振幅放大 · 多空拉锯",
     "note": "上下影线放大，多空反复拉锯，方向尚未选择。",
-    "start": "2022-03-07",
+    "start": "2022-02-07",
     "end": "2022-03-11",
     "before": 20,
     "frames": 5,
@@ -1264,14 +1297,30 @@
         "low": 14.15,
         "volume": 1493647
       }
-    ]
+    ],
+    "layout": "inside",
+    "stepBars": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "indicators": [
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI",
+      "EXPMA"
+    ],
+    "hints": 1
   },
   {
     "id": "L004",
     "name": "阶梯上行",
     "pattern": "低点抬高 · 趋势向上",
     "note": "低点逐级抬高，放量突破后连续走强。",
-    "start": "2024-09-23",
+    "start": "2024-08-22",
     "end": "2024-09-27",
     "before": 20,
     "frames": 5,
@@ -1705,14 +1754,30 @@
         "low": 50.7,
         "volume": 1394877
       }
-    ]
+    ],
+    "layout": "inside",
+    "stepBars": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "indicators": [
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI",
+      "EXPMA"
+    ],
+    "hints": 1
   },
   {
     "id": "L005",
     "name": "阴跌不止",
     "pattern": "重心下移 · 破位下行",
     "note": "重心连续下移，反弹力度偏弱，空头占据主动。",
-    "start": "2020-03-09",
+    "start": "2020-02-10",
     "end": "2020-03-13",
     "before": 20,
     "frames": 5,
@@ -2106,6 +2171,22 @@
         "low": 32.4,
         "volume": 1140958
       }
-    ]
+    ],
+    "layout": "inside",
+    "stepBars": [
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "indicators": [
+      "MACD",
+      "KDJ",
+      "BOLL",
+      "RSI",
+      "EXPMA"
+    ],
+    "hints": 1
   }
 ]

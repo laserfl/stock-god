@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const indicators = require('../src/indicators');
 const market = require('../src/market');
+const engine = require('../src/engine');
 
 const levels = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'levels.json'), 'utf8'));
 const level = levels[0];
@@ -18,9 +19,9 @@ assert.deepStrictEqual(all.kdj.k.length, level.candles.length);
 assert.deepStrictEqual(all.boll.mid.length, level.candles.length);
 
 // 2. 最后窗口能取到完整历史指标（MA20 不应为 null）
-const win = market.sliceWindow(level.candles, level.start, level.end, level.before, level.frames);
+const win = engine.sliceLevel(level);
 assert.strictEqual(win.play.length, 5);
-const snap = indicators.snapshot(level.candles.slice(0, win.b + 1));
+const snap = indicators.snapshot(win.history.concat(win.play));
 assert.strictEqual(snap.date, level.end);
 assert(snap.ma20 > 0, 'MA20 应基于完整历史计算');
 
@@ -54,5 +55,31 @@ assert.strictEqual(built.id, 'L999');
 assert.strictEqual(built.frames, 5);
 assert.strictEqual(built.candles.length, level.candles.length);
 assert.strictEqual(built.source.name, '贵州茅台');
+
+// 6. 新窗口：时间范围是总 K 线，默认展示 20 根后才是决策区
+const insideWin = market.sliceWindowInside(
+  level.candles,
+  level.candles[10].date,
+  level.candles[34].date,
+  [1, 1, 1, 1, 1],
+  20
+);
+assert.strictEqual(insideWin.windowBars, 25);
+assert.strictEqual(insideWin.history.length, 20);
+assert.strictEqual(insideWin.play.length, 5);
+assert.strictEqual(insideWin.totalBars, 5);
+
+const insideLevel = {
+  ...level,
+  layout: 'inside',
+  start: level.candles[10].date,
+  end: level.candles[34].date,
+  before: 20,
+  stepBars: [1, 1, 1, 1, 1],
+  frames: 5
+};
+const insideSlice = engine.sliceLevel(insideLevel);
+assert.strictEqual(insideSlice.history.length, 20);
+assert.strictEqual(insideSlice.play.length, 5);
 
 console.log('[PASS] stock-god market/indicator tests');

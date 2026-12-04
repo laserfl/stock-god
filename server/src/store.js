@@ -20,6 +20,18 @@ function writeJsonAtomic(file, obj) {
   fs.renameSync(tmp, file);
 }
 
+function defaultItems() {
+  return { hint: 1, undo: 1, replay: 1 };
+}
+
+function normalizeItems(items) {
+  return {
+    hint: Math.max(0, Math.floor(Number(items?.hint) || 0)),
+    undo: Math.max(0, Math.floor(Number(items?.undo) || 0)),
+    replay: Math.max(0, Math.floor(Number(items?.replay) || 0))
+  };
+}
+
 function defaultDb() {
   return {
     users: {},
@@ -52,7 +64,8 @@ function normalizeStepBars(level) {
     .map(s => String(s).toUpperCase())
     .filter(s => !['MA', 'VOL', 'K'].includes(s))
     .slice(0, 8);
-  level.hints = Math.max(0, Math.floor(Number(level.hints === undefined ? 3 : level.hints) || 0));
+  level.hints = Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0));
+  level.layout = level.layout === 'inside' ? 'inside' : 'legacy';
   return level;
 }
 
@@ -130,6 +143,7 @@ class Store {
       u = {
         openid,
         nickname,
+        items: defaultItems(),
         createdAt: new Date().toISOString(),
         lastSeen: new Date().toISOString()
       };
@@ -137,8 +151,30 @@ class Store {
       this.saveDb();
     } else {
       u.lastSeen = new Date().toISOString();
+      if (!u.items) {
+        u.items = defaultItems();
+        this.saveDb();
+      }
     }
     return u;
+  }
+
+  itemsOf(openid) {
+    const u = this.db.users[openid];
+    if (!u) return defaultItems();
+    if (!u.items) u.items = defaultItems();
+    return normalizeItems(u.items);
+  }
+
+  takeItem(openid, type) {
+    const u = this.db.users[openid];
+    if (!u || !u.items) return false;
+    const key = String(type);
+    if (!['hint', 'undo', 'replay'].includes(key)) return false;
+    if (Number(u.items[key] || 0) <= 0) return false;
+    u.items[key] = Number(u.items[key]) - 1;
+    this.saveDb();
+    return true;
   }
 
   resultsOf(openid) {

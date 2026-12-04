@@ -288,7 +288,9 @@ function createApp(options = {}) {
       if (!level) return send(res, 404, { error: '关卡不存在' });
       const run = engine.createRun(level, user.openid);
       store.saveRun(run);
-      return send(res, 200, engine.startPayload(run, level));
+      const payload = engine.startPayload(run, level);
+      payload.items = store.itemsOf(user.openid);
+      return send(res, 200, payload);
     }
 
     if (req.method === 'POST' && path === '/api/run/hint') {
@@ -304,13 +306,74 @@ function createApp(options = {}) {
       if (!optional.includes(name)) return send(res, 400, { error: '该关卡没有这个可选指标' });
       run.unlocked = run.unlocked || [];
       if (run.unlocked.includes(name)) {
-        return send(res, 200, { hints: run.hints, unlocked: run.unlocked, free: true });
+        return send(res, 200, { hints: run.hints, unlocked: run.unlocked, items: store.itemsOf(user.openid), free: true });
       }
-      if (Number(run.hints || 0) <= 0) return send(res, 409, { error: '提示次数不足', code: 'HINT_EMPTY' });
-      run.hints = Number(run.hints) - 1;
+      let source = 'free';
+      if (Number(run.hints || 0) > 0) {
+        run.hints = Number(run.hints) - 1;
+      } else if (store.takeItem(user.openid, 'hint')) {
+        source = 'item';
+      } else {
+        return send(res, 409, { error: '提示次数和提示道具都不足', code: 'HINT_EMPTY', items: store.itemsOf(user.openid) });
+      }
       run.unlocked.push(name);
       store.saveRun(run);
-      return send(res, 200, { hints: run.hints, unlocked: run.unlocked, free: false });
+      return send(res, 200, { hints: run.hints, unlocked: run.unlocked, items: store.itemsOf(user.openid), source });
+    }
+
+    if (req.method === 'POST' && path === '/api/run/undo') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const run = store.getRun(body.runId);
+      if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      if (run.status === 'finished') return send(res, 409, { error: '本局已结束，不能反悔' });
+      if (!run.prev) return send(res, 409, { error: '没有可反悔的操作', code: 'NO_UNDO' });
+      if (!store.takeItem(user.openid, 'undo')) {
+        return send(res, 409, { error: '反悔道具不足', code: 'ITEM_EMPTY', items: store.itemsOf(user.openid) });
+      }
+      const prev = run.prev;
+      run.stepIndex = prev.stepIndex;
+      run.cash = prev.cash;
+      run.shares = prev.shares;
+      run.cost = prev.cost;
+      run.steps = prev.steps;
+      run.forcedClose = prev.forcedClose;
+      run.status = 'playing';
+      delete run.prev;
+      delete run.resultId;
+      delete run.finishedAt;
+      run.updatedAt = new Date().toISOString();
+      store.saveRun(run);
+      const start = run.stepStarts[run.stepIndex];
+      const count = run.stepBars[run.stepIndex];
+      const group = run.play.slice(start, start + count);
+      return send(res, 200, {
+        frame: run.stepIndex + 1,
+        totalFrames: run.stepBars.length,
+        totalBars: run.totalBars,
+        stepBars: run.stepBars,
+        group: group.map(engine.publicCandle),
+        visiblePlay: run.play.slice(0, start + count).map(engine.publicCandle),
+        portfolio: engine.portfolio(run),
+        hints: run.hints,
+        unlocked: run.unlocked,
+        items: store.itemsOf(user.openid)
+      });
+    }
+
+    if (req.method === 'POST' && path === '/api/run/item') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const run = store.getRun(body.runId);
+      if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      if (body.item !== 'replay') return send(res, 400, { error: '道具有误' });
+      if (run.status === 'finished') return send(res, 409, { error: '本局已结束' });
+      if (!store.takeItem(user.openid, 'replay')) {
+        return send(res, 409, { error: '重演道具不足', code: 'ITEM_EMPTY', items: store.itemsOf(user.openid) });
+      }
+      return send(res, 200, { ok: true, items: store.itemsOf(user.openid) });
     }
 
     if (req.method === 'POST' && path === '/api/run/step') {
@@ -435,6 +498,7 @@ function createApp(options = {}) {
           end: body.end,
           before: body.before,
           stepBars: body.stepBars,
+          layout: body.layout,
           dataDir: store.dataDir
         });
         return send(res, 200, data);
@@ -444,11 +508,11 @@ function createApp(options = {}) {
         const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
         const level = store.getLevel(id);
         if (!level) return send(res, 404, { error: '关卡不存在' });
-        const win = market.sliceWindow(level.candles, level.start, level.end, level.before, level.stepBars);
+        const win = engine.sliceLevel(level);
         return send(res, 200, {
           level,
           indicators: indicators.computeAll(level.candles),
-          snapshot: indicators.snapshot(level.candles.slice(0, win.b + 1)),
+          snapshot: indicators.snapshot(level.candles),
           play: win.play
         });
       }

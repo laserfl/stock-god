@@ -46,20 +46,35 @@ async function req(method, pathname, body, token) {
   assert.equal(start.status, 200, JSON.stringify(start.json));
   assert.equal(start.json.totalFrames, 4);
   assert.equal(start.json.group.length, 2);
-  assert.equal(start.json.hints, 3);
+  assert.equal(start.json.hints, 1);
   const runId = start.json.runId;
 
   const hint = await req('POST', '/api/run/hint', { runId, indicator: 'MACD' }, token);
   assert.equal(hint.status, 200, JSON.stringify(hint.json));
-  assert.equal(hint.json.hints, 2);
+  assert.equal(hint.json.hints, 0);
+  assert.equal(hint.json.source, 'free');
   assert.ok(hint.json.unlocked.includes('MACD'));
   const hintAgain = await req('POST', '/api/run/hint', { runId, indicator: 'MACD' }, token);
-  assert.equal(hintAgain.json.hints, 2);
+  assert.equal(hintAgain.json.hints, 0);
   assert.equal(hintAgain.json.free, true);
+  const hintItem = await req('POST', '/api/run/hint', { runId, indicator: 'KDJ' }, token);
+  assert.equal(hintItem.status, 200, JSON.stringify(hintItem.json));
+  assert.equal(hintItem.json.source, 'item');
+  assert.equal(hintItem.json.items.hint, 0);
 
   const buy = await req('POST', '/api/run/step', { runId, frame: 1, action: 'buy' }, token);
   assert.equal(buy.json.frame, 2);
   assert.equal(buy.json.group.length, 1);
+
+  const undo = await req('POST', '/api/run/undo', { runId }, token);
+  assert.equal(undo.status, 200, JSON.stringify(undo.json));
+  assert.equal(undo.json.frame, 1);
+  assert.equal(undo.json.group.length, 2);
+  assert.equal(undo.json.portfolio.shares, 0);
+  assert.equal(undo.json.items.undo, 0);
+  const buyAgain = await req('POST', '/api/run/step', { runId, frame: 1, action: 'buy' }, token);
+  assert.equal(buyAgain.json.frame, 2);
+
   const skip = await req('POST', '/api/run/step', { runId, frame: 2, action: 'skip' }, token);
   assert.equal(skip.json.frame, 3);
   assert.equal(skip.json.group.length, 1);
