@@ -32,10 +32,11 @@ tt.onShow(op => {
 });
 
 const C = {
-  bg0: '#080c18', bg1: '#111a2f', card: '#11182b', card2: '#0d1424',
-  line: '#24304a', text: '#e8eefc', muted: '#8a9ab8', dim: '#5f6f8d',
-  red: '#ff4d5e', green: '#20c997', gold: '#f7c948', blue: '#6ea8ff',
-  white: '#ffffff'
+  bg0: '#241150', bg1: '#4a2a8c', card: 'rgba(52,34,108,.94)', card2: '#2a1b5c',
+  line: 'rgba(255,255,255,.22)', text: '#fff8f0', muted: '#cfc2ef', dim: '#9b8cc7',
+  red: '#ff5c7a', green: '#37dda2', gold: '#ffd84d', blue: '#7ad7ff',
+  white: '#ffffff', pink: '#ff8ac7', purple: '#8b5cf6', orange: '#ff9a4d',
+  ink: '#20123f', mint: '#bfffe6'
 };
 
 function getStorage(key, fallback) {
@@ -91,6 +92,19 @@ class Game {
       msg: ''
     };
 
+    this.bgmOn = getStorage('nz_bgm_on', '1') !== '0';
+    this.bgm = null;
+    this.audioStarted = false;
+    this.recorder = null;
+    this.recording = false;
+    this.videoPath = '';
+    this.shareMsg = '';
+    this.initAudio();
+    this.initRecorder();
+    if (typeof tt.onShareAppMessage === 'function') {
+      tt.onShareAppMessage(() => this.sharePayload('menu'));
+    }
+
     tt.onTouchStart(e => {
       const t = (e.touches && e.touches[0]) || (e.changedTouches && e.changedTouches[0]);
       if (!t) return;
@@ -100,6 +114,197 @@ class Game {
     if (latestShow) this.onAppShow(latestShow);
     this.checkSidebar();
     this.boot();
+  }
+
+  // ---------- 音乐 / 录屏 / 分享 ----------
+
+  initAudio() {
+    if (typeof tt.createInnerAudioContext !== 'function') return;
+    try {
+      this.bgm = tt.createInnerAudioContext();
+      this.bgm.src = 'assets/bgm-loop.wav';
+      this.bgm.loop = true;
+      this.bgm.volume = 0.32;
+      if (typeof this.bgm.obeyMuteSwitch !== 'undefined') this.bgm.obeyMuteSwitch = false;
+    } catch (e) {
+      this.bgm = null;
+    }
+  }
+
+  startAudioOnce() {
+    if (this.audioStarted || !this.bgm || !this.bgmOn) return;
+    this.audioStarted = true;
+    try { this.bgm.play(); } catch (e) {}
+  }
+
+  toggleBgm() {
+    this.bgmOn = !this.bgmOn;
+    setStorage('nz_bgm_on', this.bgmOn ? '1' : '0');
+    if (!this.bgm) {
+      this.initAudio();
+    }
+    try {
+      if (this.bgmOn) { this.audioStarted = true; this.bgm.play(); }
+      else this.bgm.pause();
+    } catch (e) {}
+    this.draw();
+  }
+
+  initRecorder() {
+    if (typeof tt.getGameRecorderManager !== 'function') return;
+    try {
+      this.recorder = tt.getGameRecorderManager();
+      this.recorder.onStop(res => {
+        this.recording = false;
+        this.videoPath = (res && res.videoPath) || '';
+        this.shareMsg = this.videoPath ? '录屏已准备好，可以分享到抖音了' : '录屏没有生成，请重试';
+        this.draw();
+      });
+      this.recorder.onError(() => {
+        this.recording = false;
+        this.videoPath = '';
+        this.draw();
+      });
+    } catch (e) {
+      this.recorder = null;
+    }
+  }
+
+  startRecording() {
+    if (!this.recorder || this.recording) return;
+    this.videoPath = '';
+    try {
+      this.recorder.start({ duration: 30 });
+      this.recording = true;
+    } catch (e) {}
+  }
+
+  stopRecording() {
+    if (!this.recorder || !this.recording) return;
+    try { this.recorder.stop(); } catch (e) {}
+  }
+
+  shareTitle() {
+    const r = this.result;
+    const n = this.levelIndex + 1;
+    if (r) return '我在《牛熊闯关》第' + n + '关拿到' + r.stars + '星，收益' + (r.returnPct >= 0 ? '+' : '') + fmt(r.returnPct) + '%，你能超过我吗？';
+    return '《牛熊闯关》看K线做决策，5跳挑战你的盘感！';
+  }
+
+  sharePayload(kind) {
+    const title = this.shareTitle();
+    const base = {
+      title,
+      desc: '历史K线闯关，娱乐计分，不构成投资建议。',
+      query: 'from=share&level=' + (this.levelIndex + 1),
+      success: () => { this.shareMsg = '分享成功'; this.draw(); },
+      fail: () => { this.shareMsg = '分享已取消或失败'; this.draw(); }
+    };
+    if (kind === 'video') {
+      base.channel = 'video';
+      base.extra = { hashtag_list: ['牛熊闯关', 'K线闯关', '小游戏'] };
+      if (this.videoPath) base.extra.videoPath = this.videoPath;
+    } else if (kind === 'picture') {
+      const path = this.buildShareCard();
+      if (!path) return base;
+      base.channel = 'picture';
+      base.extra = {
+        picturePath: [path],
+        contentTitle: title,
+        contentDescription: '来《牛熊闯关》挑战历史K线决策！',
+        hashtag_list: ['牛熊闯关', 'K线闯关', '小游戏']
+      };
+    }
+    return base;
+  }
+
+  buildShareCard() {
+    if (typeof tt.createCanvas !== 'function') return '';
+    try {
+      const c = tt.createCanvas();
+      const w = 600, h = 800;
+      c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#3c1d79');
+      grad.addColorStop(0.55, '#6b42c8');
+      grad.addColorStop(1, '#241150');
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 97 + 31) % w, y = (i * 53 + 19) % h;
+        g.fillStyle = 'rgba(255,255,255,' + (0.12 + (i % 4) * 0.06) + ')';
+        g.beginPath(); g.arc(x, y, 2 + (i % 3), 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = 'rgba(255,255,255,.16)';
+      g.beginPath(); g.arc(90, 110, 58, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd84d';
+      g.beginPath(); g.arc(90, 110, 40, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff8f0';
+      g.font = 'bold 42px sans-serif';
+      g.textAlign = 'center';
+      g.fillText('牛熊闯关', w / 2, 92);
+      g.font = 'bold 26px sans-serif';
+      g.fillStyle = '#cfc2ef';
+      g.fillText('看 K 线 · 做决策 · 闯关卡', w / 2, 136);
+      const r = this.result || { stars: 0, returnPct: 0 };
+      g.fillStyle = 'rgba(32,18,63,.72)';
+      g.fillRect(70, 210, w - 140, 300);
+      g.strokeStyle = '#ffd84d'; g.lineWidth = 4;
+      g.strokeRect(70, 210, w - 140, 300);
+      g.fillStyle = '#fff8f0';
+      g.font = 'bold 34px sans-serif';
+      g.fillText('第 ' + (this.levelIndex + 1) + ' 关', w / 2, 270);
+      g.font = 'bold 72px sans-serif';
+      g.fillStyle = '#ffd84d';
+      g.fillText('★'.repeat(Math.max(0, r.stars)), w / 2, 360);
+      g.font = 'bold 54px sans-serif';
+      g.fillStyle = r.returnPct >= 0 ? '#ff8aa4' : '#5ff0bc';
+      g.fillText((r.returnPct >= 0 ? '+' : '') + fmt(r.returnPct) + '%', w / 2, 452);
+      g.font = '22px sans-serif';
+      g.fillStyle = '#cfc2ef';
+      g.fillText('这局你跑赢了几根 K 线？', w / 2, 492);
+      g.fillStyle = '#ffd84d';
+      g.beginPath();
+      const bx = 150, by = 590, bw = 300, bh = 84, br = 42;
+      g.moveTo(bx + br, by);
+      g.arcTo(bx + bw, by, bx + bw, by + bh, br);
+      g.arcTo(bx + bw, by + bh, bx, by + bh, br);
+      g.arcTo(bx, by + bh, bx, by, br);
+      g.arcTo(bx, by, bx + bw, by, br);
+      g.closePath();
+      g.fill();
+      g.fillStyle = '#20123f';
+      g.font = 'bold 30px sans-serif';
+      g.fillText('来挑战我', w / 2, 618);
+      g.fillStyle = '#cfc2ef';
+      g.font = '20px sans-serif';
+      g.fillText('抖音搜索「牛熊闯关」', w / 2, 730);
+      const opts = { x: 0, y: 0, width: w, height: h, destWidth: 600, destHeight: 800, fileType: 'png' };
+      if (typeof c.toTempFilePathSync === 'function') return c.toTempFilePathSync(opts);
+      return '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  shareResult(kind) {
+    if (this.shareBusy) return;
+    if (kind === 'picture' && !this.result) return;
+    if (typeof tt.shareAppMessage !== 'function') {
+      this.shareMsg = '当前版本不支持分享，请升级抖音';
+      this.draw();
+      return;
+    }
+    this.shareBusy = true;
+    this.shareMsg = kind === 'video' ? '正在准备录屏分享…' : '正在生成分享图…';
+    this.draw();
+    try {
+      tt.shareAppMessage(this.sharePayload(kind));
+    } catch (e) {
+      this.shareMsg = '分享失败：' + (e.message || '未知错误');
+      this.draw();
+    }
+    setTimeout(() => { this.shareBusy = false; this.draw(); }, 600);
   }
 
   // ---------- 侧边栏复访（平台必接） ----------
@@ -139,6 +344,9 @@ class Game {
       this.sidebar.show = true;
     }
     if (this.state) this.draw();
+    if (this.audioStarted && this.bgm && this.bgmOn) {
+      try { this.bgm.play(); } catch (e) {}
+    }
   }
 
   openSidebar() {
@@ -300,6 +508,8 @@ class Game {
       this.levelIndex = Math.max(0, this.levels.findIndex(l => l.id === r.level.id));
       this.log = '第 1 跳：看这 ' + (r.group || []).length + ' 根 K 线，决定买、卖，还是跳过。';
       this.busy = false;
+      this.shareMsg = '';
+      this.startRecording();
       this.draw();
     } catch (e) {
       this.error = e.message || '关卡加载失败';
@@ -323,6 +533,7 @@ class Game {
         this.state.portfolio = { equity: r.result.equity, returnPct: r.result.returnPct, shares: 0, price: 0 };
         this.state.frame = this.state.totalFrames;
         this.log = '本局结束。';
+        this.stopRecording();
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
@@ -422,6 +633,7 @@ class Game {
   useHintItem() {
     if (this.busy || !this.state || this.result) return;
     const st = this.state;
+    if (!st) return;
     const locked = (st.optional || []).filter(name => !st.unlocked.includes(name));
     if (!locked.length) {
       this.log = '可选指标都已解锁。';
@@ -483,49 +695,115 @@ class Game {
     return lines;
   }
 
+  cartoonPanel(x, y, w, h, r, fill, stroke) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(9,4,28,.45)';
+    ctx.shadowBlur = 0;
+    ctx.shadowOffsetY = 4;
+    this.fillRound(x, y + 3, w, h, r, 'rgba(16,7,42,.55)');
+    ctx.restore();
+    this.fillRound(x, y, w, h, r, fill || 'rgba(54,35,112,.94)');
+    this.strokeRound(x, y, w, h, r, stroke || 'rgba(255,255,255,.34)', 2);
+    this.strokeRound(x + 3, y + 3, w - 6, h - 6, Math.max(2, r - 3), 'rgba(255,255,255,.10)', 1);
+  }
+
+  pill(x, y, w, h, label, opts) {
+    const o = opts || {};
+    this.fillRound(x, y, w, h, h / 2, o.fill || C.gold);
+    this.strokeRound(x, y, w, h, h / 2, o.stroke || 'rgba(255,255,255,.72)', o.lw || 2);
+    this.text(label, x + w / 2, y + (h - (o.size || 12)) / 2 - 1, o.size || 12, o.color || C.ink, 'center', 'bold');
+  }
+
+  iconBubble(x, y, d, icon, opts) {
+    const o = opts || {};
+    this.fillRound(x, y + 3, d, d, d / 2, 'rgba(16,7,42,.42)');
+    this.fillRound(x, y, d, d, d / 2, o.fill || 'rgba(255,255,255,.14)');
+    this.strokeRound(x, y, d, d, d / 2, o.stroke || 'rgba(255,255,255,.34)', 2);
+    this.text(icon, x + d / 2, y + d / 2 - (o.iconSize || 18) / 2 - 1, o.iconSize || 18, o.color || C.text, 'center', 'bold');
+  }
+
+  drawBackground() {
+    const W = this.W, H = this.H;
+    const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+    g.addColorStop(0, '#4b2a8c');
+    g.addColorStop(0.45, '#38206f');
+    g.addColorStop(1, '#1c0d43');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow = ctx.createRadialGradient(W * 0.82, H * 0.12, 8, W * 0.82, H * 0.12, W * 0.65);
+    glow.addColorStop(0, 'rgba(255,138,199,.28)');
+    glow.addColorStop(0.55, 'rgba(122,215,255,.08)');
+    glow.addColorStop(1, 'rgba(28,13,67,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 71 + 13) % W;
+      const y = (i * 47 + 37) % Math.max(1, H - 40);
+      const s = 1 + (i % 4) * 0.5;
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.10 + (i % 3) * 0.06) + ')';
+      ctx.beginPath(); ctx.arc(x, y, s, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = 'rgba(255,216,77,.16)';
+    ctx.beginPath(); ctx.arc(W - 36, 92, 34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffd84d';
+    ctx.beginPath(); ctx.arc(W - 36, 92, 24, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.beginPath(); ctx.arc(W - 44, 84, 6, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = 'rgba(255,255,255,.07)';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.76);
+    ctx.bezierCurveTo(W * 0.25, H * 0.68, W * 0.55, H * 0.86, W, H * 0.72);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+    ctx.fillStyle = 'rgba(12,5,34,.28)';
+    ctx.beginPath();
+    ctx.moveTo(0, H * 0.88);
+    ctx.bezierCurveTo(W * 0.35, H * 0.80, W * 0.7, H * 0.95, W, H * 0.84);
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  }
+
   draw() {
     const W = this.W, H = this.H;
     ctx.clearRect(0, 0, W, H);
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#17213a');
-    g.addColorStop(0.45, C.bg0);
-    g.addColorStop(1, '#070a13');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    this.drawBackground();
 
     this.hit = {};
     this.drawHeader();
 
-    let y = 58;
+    let y = 61;
     if (this.cfg.announcement) {
       const lines = this.wrap(this.cfg.announcement, W - 54, 12).slice(0, 2);
       const h = lines.length * 17 + 14;
-      this.fillRound(14, y, W - 28, h, 10, '#1b2033');
-      this.strokeRound(14, y, W - 28, h, 10, '#2b3552');
-      lines.forEach((l, i) => this.text(l, 26, y + 7 + i * 17, 12, '#c7d3ea'));
+      this.cartoonPanel(14, y, W - 28, h, 12, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.25)');
+      lines.forEach((l, i) => this.text(l, 26, y + 7 + i * 17, 12, '#f2e9ff'));
       y += h + 9;
     }
 
     this.drawLevel(y);
-    y += 48;
+    y += 52;
 
-    const chartH = Math.min(330, Math.max(230, H - 96 - y - 167));
+    this.drawIndicatorBar(y);
+    y += 47;
+
+    const chartH = Math.min(330, Math.max(222, H - 96 - y - 169));
     this.drawChartPro(14, y, W - 28, chartH);
     this.drawActionPad(14, y, W - 28, chartH);
-    y += chartH + 4;
-    this.drawIndicatorBar(y);
-    y += 38;
+    y += chartH + 5;
     this.drawDots(y);
-    y += 22;
+    y += 24;
 
     this.drawStats(y);
-    y += 49;
+    y += 47;
     this.drawItemDock(y);
-    y += 54;
+    y += 62;
 
-    const logY = Math.min(y, H - 96);
+    const logY = Math.min(y, H - 62);
     this.drawLog(logY);
-    this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 22, 10, C.dim, 'center');
+    this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 18, 9, 'rgba(255,255,255,.42)', 'center');
 
     if (this.result) this.drawResult();
     if (this.error) this.drawError();
@@ -535,26 +813,41 @@ class Game {
 
   drawHeader() {
     const W = this.W;
-    this.fillRound(14, 12, 34, 34, 10, '#202b49');
-    this.strokeRound(14, 12, 34, 34, 10, '#34456b');
-    this.text('🐻', 22, 18, 18, C.white);
-    this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
-    this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 跳决策', 56, 36, 11, C.muted);
+    this.fillRound(14, 12, 40, 40, 14, 'rgba(255,255,255,.16)');
+    this.strokeRound(14, 12, 40, 40, 14, 'rgba(255,255,255,.38)', 2);
+    this.text('🐻', 22, 17, 22, C.white);
+    this.text(CONFIG.GAME_NAME, 62, 12, 20, C.text, 'left', 'bold');
+    this.text('看 K 线 · 做决策 · 闯关卡', 62, 36, 10, C.muted);
+
     const hints = this.state ? this.state.hints : 1;
-    const label = this.cfg.maintenance ? '维护中' : ('提示 ' + hints);
-    const pw = 52;
-    this.fillRound(W - 14 - pw, 18, pw, 23, 11, '#16203a');
-    this.strokeRound(W - 14 - pw, 18, pw, 23, 11, '#33456e');
-    this.text(label, W - 14 - pw / 2, 24, 10, '#9fb3ff', 'center', 'bold');
+    const bw = 38;
+    let bx = W - 14 - bw;
+    this.iconBubble(bx, 15, bw, this.bgmOn ? '🎵' : '🔇', {
+      fill: this.bgmOn ? 'rgba(255,216,77,.22)' : 'rgba(255,255,255,.12)',
+      stroke: this.bgmOn ? 'rgba(255,216,77,.72)' : 'rgba(255,255,255,.28)',
+      iconSize: 17
+    });
+    this.hit.bgm = { x: bx, y: 15, w: bw, h: bw };
+
+    bx -= bw + 6;
+    this.iconBubble(bx, 15, bw, '💡', {
+      fill: 'rgba(255,255,255,.14)',
+      stroke: 'rgba(255,255,255,.30)',
+      iconSize: 17
+    });
+    this.pill(bx + bw - 16, 10, 20, 16, String(hints), { fill: C.gold, size: 10, stroke: C.white, lw: 1 });
+    this.hit.hints = { x: bx, y: 15, w: bw, h: bw };
 
     if (this.sidebar && this.sidebar.available) {
-      const bw = 64;
-      const bx = W - 14 - pw - 8 - bw;
+      bx -= 66;
       const active = this.sidebar.fromSidebar && !this.sidebar.claimed;
-      this.fillRound(bx, 18, bw, 23, 11, active ? '#4a3608' : '#1a2438');
-      this.strokeRound(bx, 18, bw, 23, 11, active ? '#f7c948' : '#33456e');
-      this.text(this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), bx + bw / 2, 24, 10, active ? C.gold : '#9fb3ff', 'center', 'bold');
-      this.hit.sidebar = { x: bx, y: 18, w: bw, h: 23 };
+      this.pill(bx, 17, 60, 24, this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), {
+        fill: active ? C.gold : 'rgba(255,255,255,.14)',
+        color: active ? C.ink : C.text,
+        size: 10,
+        stroke: 'rgba(255,255,255,.35)'
+      });
+      this.hit.sidebar = { x: bx, y: 17, w: 60, h: 24 };
     }
   }
 
@@ -562,18 +855,20 @@ class Game {
     const W = this.W;
     const lv = this.state && this.state.level ? this.state.level : (this.levels[this.levelIndex] || null);
     const name = lv ? (lv.name || '') : '加载中';
-    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + name, 15, y, 17, C.text, 'left', 'bold');
-    const meta = this.state
-      ? ('默认展示 ' + this.state.historyN + ' 根 · 决策 ' + this.state.totalFrames + ' 跳')
-      : '正在准备历史行情';
-    this.text(meta, 15, y + 27, 10, C.muted);
+    this.cartoonPanel(14, y, W - 28, 44, 16, 'rgba(48,28,100,.92)', 'rgba(255,255,255,.28)');
+    this.pill(24, y + 9, 76, 26, '第 ' + (this.levelIndex + 1) + ' 关', { fill: C.gold, size: 12 });
+    this.text(name, 112, y + 11, 17, C.text, 'left', 'bold');
+    const total = this.state ? this.state.totalFrames : 5;
+    const frame = this.state ? this.state.frame : 1;
+    this.pill(W - 88, y + 10, 64, 24, frame + ' / ' + total + ' 跳', {
+      fill: 'rgba(255,255,255,.14)', color: C.text, size: 10, stroke: 'rgba(255,255,255,.28)'
+    });
   }
 
   // ---------- 新版图表：3D K 线 + 指标副图 + 成交量 ----------
 
   drawChartPro(x, y, w, h) {
-    this.fillRound(x, y, w, h, 13, '#0b1220');
-    this.strokeRound(x, y, w, h, 13, '#22304c');
+    this.cartoonPanel(x, y, w, h, 20, 'rgba(37,22,82,.96)', 'rgba(255,255,255,.34)');
     const cs = this.state ? this.state.visible : [];
     if (!cs.length) {
       this.text('行情加载中…', x + w / 2, y + h / 2 - 8, 12, C.muted, 'center');
@@ -583,7 +878,7 @@ class Game {
     const histN = this.state.historyN || 0;
     const active = this.state.activeIndicator || '';
     const hasPane = ['MACD', 'KDJ', 'RSI'].includes(active);
-    const topH = 20, volH = 46, paneH = 54, gap = 4, paneFoot = 6;
+    const topH = 30, volH = 46, paneH = 54, gap = 4, paneFoot = 6;
     const volTop = y + h - 12 - volH;
     const mainTop = y + topH;
     const mainH = volTop - (hasPane ? paneH + gap + paneFoot : gap) - mainTop;
@@ -593,6 +888,25 @@ class Game {
     const padL = 40, padR = 8;
     const pw = w - padL - padR;
     const all = IND.computeAll(cs);
+
+    this.fillRound(x + 10, y + 7, w - 20, 20, 8, 'rgba(255,255,255,.10)');
+    this.text('🎮 K 线训练场', x + 18, y + 9, 10, C.text, 'left', 'bold');
+    this.text('日线 · 历史', x + 108, y + 9, 9, 'rgba(255,255,255,.56)');
+    let lx = x + 178;
+    [['MA5', '#ffd84d'], ['MA10', '#7ad7ff'], ['MA20', '#ff8ac7']].forEach(([label, color]) => {
+      ctx.fillStyle = color;
+      ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+      ctx.fillText(label, lx, y + 9);
+      lx += 34;
+    });
+    if (active) {
+      const names = { MACD: 'MACD', KDJ: 'KDJ', RSI: 'RSI', BOLL: 'BOLL', EXPMA: 'EXPMA' };
+      this.pill(x + w - 64, y + 7, 54, 18, names[active] || active, {
+        fill: 'rgba(255,216,77,.22)', color: C.gold, size: 9, stroke: 'rgba(255,216,77,.52)', lw: 1
+      });
+    }
+    this.fillRound(x + 12, mainTop - 4, w - 24, mainH + 8, 12, 'rgba(20,10,48,.58)');
+    this.strokeRound(x + 12, mainTop - 4, w - 24, mainH + 8, 12, 'rgba(255,255,255,.10)');
 
     let hi = -Infinity, lo = Infinity, vmax = 0;
     for (const c of cs) {
@@ -610,22 +924,6 @@ class Game {
     const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
     const px = i => x + padL + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
     const cw = Math.max(4, Math.min(13, pw / Math.max(1, n) * 0.7));
-
-    // 图表顶部：日线与均线图例
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    this.text('日线 · 历史', x + 12, y + 4, 9, 'rgba(160,178,210,.75)');
-    let lx = x + 82;
-    [['MA5', 'rgba(247,201,72,.95)'], ['MA10', 'rgba(110,168,255,.9)'], ['MA20', 'rgba(190,120,255,.85)']].forEach(([label, color]) => {
-      ctx.fillStyle = color;
-      ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
-      ctx.fillText(label, lx, y + 4);
-      lx += 31;
-    });
-    if (active) {
-      const names = { MACD: 'MACD(12,26,9)', KDJ: 'KDJ(9,3,3)', RSI: 'RSI14', BOLL: 'BOLL(20,2)', EXPMA: 'EXPMA(12,26)' };
-      this.text(names[active] || active, x + w - 10, y + 4, 9, 'rgba(247,201,72,.8)', 'right');
-    }
 
     // 主图横向网格与价格
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
@@ -858,24 +1156,27 @@ class Game {
     const st = this.state;
     if (!st) return;
     const chips = [
-      { name: 'K', label: 'K线', free: true },
-      { name: 'VOL', label: 'VOL', free: true },
-      { name: 'MA', label: 'MA', free: true }
+      { name: 'K', label: 'K线', icon: '🕯️', free: true },
+      { name: 'VOL', label: '量能', icon: '📊', free: true },
+      { name: 'MA', label: '均线', icon: '〰️', free: true }
     ];
-    (st.optional || []).forEach(name => chips.push({ name, label: name, free: false }));
+    const icons = { MACD: '🧮', KDJ: '🎯', RSI: '🔥', BOLL: '🎈', EXPMA: '⚡' };
+    (st.optional || []).forEach(name => chips.push({ name, label: name, icon: icons[name] || '✨', free: false }));
+    const gap = 4;
+    const cw = Math.min(48, (W - 28 - gap * (chips.length - 1)) / Math.max(1, chips.length));
     let x = 14;
-    const chipH = 28;
     chips.forEach(chip => {
-      const label = chip.free ? chip.label : (st.unlocked.includes(chip.name) ? chip.label + ' ✓' : chip.label + ' ·1');
-      const cw = Math.max(36, Math.min(82, label.length * 6 + 12));
-      if (x + cw > W - 12) return;
-      const active = (chip.name === 'K') || (chip.name === 'VOL') || (chip.name === 'MA') || st.activeIndicator === chip.name;
+      const active = (chip.name === 'K' && !st.activeIndicator) || st.activeIndicator === chip.name;
       const unlocked = chip.free || st.unlocked.includes(chip.name);
-      this.fillRound(x, y, cw, chipH, 8, active ? '#1d3158' : '#101a2d');
-      this.strokeRound(x, y, cw, chipH, 8, active ? 'rgba(247,201,72,.7)' : (unlocked ? '#2d3f63' : '#26324c'));
-      this.text(label, x + cw / 2, y + 8, 9, active ? C.gold : (unlocked ? '#b9c8e6' : '#7e8daa'), 'center', active ? 'bold' : 'normal');
-      if (!chip.free) this.hit['ind:' + chip.name] = { x, y, w: cw, h: chipH };
-      x += cw + 6;
+      this.fillRound(x, y + 2, cw, 40, 12, active ? 'rgba(255,216,77,.92)' : (unlocked ? 'rgba(255,255,255,.14)' : 'rgba(17,8,44,.55)'));
+      this.strokeRound(x, y + 2, cw, 40, 12, active ? C.white : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.14)'), 2);
+      this.text(chip.icon, x + cw / 2, y + 6, 14, active ? C.ink : C.text, 'center');
+      this.text(chip.label, x + cw / 2, y + 27, 8, active ? C.ink : (unlocked ? C.text : C.dim), 'center', 'bold');
+      if (!chip.free && !unlocked) {
+        this.text('🔒', x + cw - 8, y + 4, 9, C.white, 'center');
+      }
+      if (!chip.free) this.hit['ind:' + chip.name] = { x, y: y + 2, w: cw, h: 40 };
+      x += cw + gap;
     });
   }
 
@@ -884,17 +1185,17 @@ class Game {
     const frame = this.state ? this.state.frame : 1;
     const W = this.W;
     const startX = 14 + 30;
-    this.text('决策', 15, y + 5, 10, C.muted);
+    this.text('闯关进度', 15, y + 5, 9, C.muted);
     for (let i = 1; i <= total; i++) {
       const x = startX + (i - 1) * 27;
-      const cls = i < frame ? { bg: '#1a2440', line: '#3c4e74', fg: '#dfe9ff' }
-        : i === frame ? { bg: C.gold, line: C.gold, fg: '#0b1020' }
-        : { bg: '#11182a', line: '#2a3752', fg: '#7586a6' };
-      this.fillRound(x, y, 22, 20, 6, cls.bg);
-      this.strokeRound(x, y, 22, 20, 6, cls.line);
-      this.text(i, x + 11, y + 4, 10, cls.fg, 'center', i === frame ? 'bold' : 'normal');
+      const cls = i < frame ? { bg: 'rgba(255,255,255,.18)', line: 'rgba(255,255,255,.35)', fg: C.text }
+        : i === frame ? { bg: C.gold, line: C.white, fg: C.ink }
+        : { bg: 'rgba(17,8,44,.55)', line: 'rgba(255,255,255,.14)', fg: C.dim };
+      this.fillRound(x, y, 23, 21, 9, cls.bg);
+      this.strokeRound(x, y, 23, 21, 9, cls.line, 2);
+      this.text(i, x + 11.5, y + 4, 10, cls.fg, 'center', i === frame ? 'bold' : 'normal');
     }
-    this.text(frame + ' / ' + total, W - 15, y + 5, 10, C.muted, 'right');
+    this.text(frame + ' / ' + total, W - 15, y + 5, 9, C.muted, 'right');
   }
 
   drawStats(y) {
@@ -909,36 +1210,36 @@ class Game {
     ];
     items.forEach((it, i) => {
       const x = 14 + i * (sw + gap);
-      this.fillRound(x, y, sw, 44, 10, C.card);
-      this.strokeRound(x, y, sw, 44, 10, C.line);
-      this.text(it.k, x + 9, y + 7, 9, C.muted);
-      this.text(it.v, x + 9, y + 20, 15, it.c, 'left', 'bold');
+      this.fillRound(x, y, sw, 42, 14, 'rgba(255,255,255,.12)');
+      this.strokeRound(x, y, sw, 42, 14, 'rgba(255,255,255,.24)', 1.5);
+      this.text(it.k, x + 10, y + 7, 9, C.muted);
+      this.text(it.v, x + 10, y + 20, 15, it.c, 'left', 'bold');
     });
   }
 
   drawActionPad(x, y, w, h) {
     const p = this.state ? this.state.portfolio : { shares: 0 };
     const holding = p.shares > 0;
-    const bw = 64, bh = 38, gap = 6;
-    const total = bw * 2 + 44 + gap * 2;
-    const bx = x + 46;
-    const bottom = Math.min(y + h - bh - 10, (this.chartMainBottom || (y + h)) - bh - 8);
+    const bw = 88, skipW = 54, bh = 40, gap = 7;
+    const total = bw * 2 + skipW + gap * 2;
+    const bx = x + (w - total) / 2;
+    const bottom = y + h - bh - 8;
     const by = bottom;
-    this.fillRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(7,12,24,.62)');
-    this.strokeRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(90,115,160,.22)');
+    this.fillRound(bx - 8, by - 4, total + 16, bh + 8, 19, 'rgba(20,10,48,.55)');
+    this.strokeRound(bx - 8, by - 4, total + 16, bh + 8, 19, 'rgba(255,255,255,.12)', 1);
     const disBuy = this.busy || holding || !!this.result;
     const disSell = this.busy || !holding || !!this.result;
-    this.fillRound(bx, by, bw, bh, 10, disBuy ? '#35202b' : '#e33b52');
-    if (!disBuy) this.hit.buy = { x: bx, y: by, w: bw, h: bh };
-    this.text('买入', bx + bw / 2, by + 10, 13, disBuy ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
-    const sx = bx + bw + gap;
-    this.fillRound(sx, by, 44, bh, 10, this.busy || !!this.result ? '#1f3031' : '#1cc39a');
-    if (!this.busy && !this.result) this.hit.skip = { x: sx, y: by, w: 44, h: bh };
-    this.text('跳过', sx + 22, by + 12, 10, this.busy || this.result ? 'rgba(255,255,255,.35)' : '#06251d', 'center', 'bold');
-    const tx = sx + 44 + gap;
-    this.fillRound(tx, by, bw, bh, 10, disSell ? '#1f3031' : '#1cc39a');
-    if (!disSell) this.hit.sell = { x: tx, y: by, w: bw, h: bh };
-    this.text('卖出', tx + bw / 2, by + 10, 13, disSell ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
+    const btn = (bx0, bw0, label, icon, color, disabled, id) => {
+      this.fillRound(bx0, by + 3, bw0, bh, 15, 'rgba(12,5,34,.42)');
+      this.fillRound(bx0, by, bw0, bh, 15, disabled ? 'rgba(255,255,255,.12)' : color);
+      this.strokeRound(bx0, by, bw0, bh, 15, disabled ? 'rgba(255,255,255,.12)' : 'rgba(255,255,255,.62)', 2);
+      this.text(icon, bx0 + 15, by + 10, 16, disabled ? 'rgba(255,255,255,.35)' : C.white, 'left');
+      this.text(label, bx0 + bw0 / 2 + 8, by + 10, 14, disabled ? 'rgba(255,255,255,.35)' : C.white, 'center', 'bold');
+      if (!disabled) this.hit[id] = { x: bx0, y: by, w: bw0, h: bh };
+    };
+    btn(bx, bw, holding ? '持股' : '买入', '🐂', C.red, disBuy, 'buy');
+    btn(bx + bw + gap, skipW, '跳过', '⏭', 'rgba(122,215,255,.82)', this.busy || !!this.result, 'skip');
+    btn(bx + bw + gap + skipW + gap, bw, '卖出', '🐻', C.green, disSell, 'sell');
   }
 
   drawItemDock(y) {
@@ -946,21 +1247,29 @@ class Game {
     const st = this.state;
     if (!st) return;
     const items = [
-      { key: 'hint', icon: '💡', label: '提示' },
-      { key: 'undo', icon: '↩', label: '反悔' },
-      { key: 'replay', icon: '⏳', label: '重演' }
+      { key: 'hint', icon: '💡', label: '提示', color: 'rgba(255,216,77,.88)' },
+      { key: 'undo', icon: '↩️', label: '反悔', color: 'rgba(122,215,255,.82)' },
+      { key: 'replay', icon: '🔄', label: '重演', color: 'rgba(255,138,199,.86)' }
     ];
-    const gap = 7;
-    const iw = (W - 28 - gap * 2) / 3;
+    const slot = (W - 28) / 3;
+    const d = 54;
     items.forEach((it, i) => {
-      const x = 14 + i * (iw + gap);
+      const x = 14 + i * slot + (slot - d) / 2;
       const n = st.items ? (st.items[it.key] || 0) : 0;
-      this.fillRound(x, y, iw, 48, 10, '#101a2d');
-      this.strokeRound(x, y, iw, 48, 10, n > 0 ? '#2d3f63' : '#242d43');
-      this.text(it.icon, x + 16, y + 12, 18, n > 0 ? C.gold : '#52617d');
-      this.text(it.label, x + 34, y + 8, 10, n > 0 ? '#b9c8e6' : '#67748c');
-      this.text('×' + n, x + iw - 10, y + 22, 11, n > 0 ? C.text : '#67748c', 'right', 'bold');
-      if (!this.busy && !this.result) this.hit['item:' + it.key] = { x, y, w: iw, h: 48 };
+      this.iconBubble(x, y, d, it.icon, {
+        fill: n > 0 ? it.color : 'rgba(255,255,255,.10)',
+        stroke: n > 0 ? 'rgba(255,255,255,.70)' : 'rgba(255,255,255,.22)',
+        iconSize: 22
+      });
+      this.text(it.label, x + d / 2, y + d - 15, 8, n > 0 ? C.text : C.dim, 'center', 'bold');
+      this.pill(x + d - 19, y - 4, 20, 17, String(n), {
+        fill: n > 0 ? C.gold : 'rgba(255,255,255,.18)',
+        color: n > 0 ? C.ink : C.muted,
+        size: 9,
+        stroke: C.white,
+        lw: 1
+      });
+      if (!this.busy && !this.result) this.hit['item:' + it.key] = { x, y, w: d, h: d };
     });
   }
 
@@ -983,10 +1292,12 @@ class Game {
 
   drawLog(y) {
     const W = this.W;
-    this.fillRound(14, y, W - 28, 44, 10, C.card2);
-    this.strokeRound(14, y, W - 28, 44, 10, '#1e2942');
-    const lines = this.wrap(this.log, W - 55, 11).slice(0, 2);
-    lines.forEach((l, i) => this.text(l, 25, y + 8 + i * 16, 11, '#a9b9d4'));
+    this.fillRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.12)');
+    this.strokeRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.26)', 1.5);
+    this.fillRound(24, y + 9, 26, 26, 13, 'rgba(255,216,77,.22)');
+    this.text('🐻', 28, y + 12, 15, C.white);
+    const lines = this.wrap(this.log, W - 84, 10).slice(0, 2);
+    lines.forEach((l, i) => this.text(l, 58, y + 7 + i * 15, 10, '#f2e9ff'));
   }
 
   drawLoading() {
@@ -1059,52 +1370,67 @@ class Game {
   drawResult() {
     const W = this.W, H = this.H;
     const r = this.result;
-    ctx.fillStyle = 'rgba(5,8,16,.82)';
+    ctx.fillStyle = 'rgba(12,5,34,.80)';
     ctx.fillRect(0, 0, W, H);
-    const cw = Math.min(W - 36, 350);
-    const ch = 388;
-    const x = (W - cw) / 2, y = Math.max(30, (H - ch) / 2);
-    const g = ctx.createLinearGradient(0, y, 0, y + ch);
-    g.addColorStop(0, '#141e35'); g.addColorStop(1, '#0d1424');
-    ctx.fillStyle = g;
-    this.roundRect(x, y, cw, ch, 18); ctx.fill();
-    this.strokeRound(x, y, cw, ch, 18, '#2d3d60', 1);
+    const cw = Math.min(W - 32, 352);
+    const ch = 412;
+    const x = (W - cw) / 2, y = Math.max(26, (H - ch) / 2);
+    this.cartoonPanel(x, y, cw, ch, 26, 'rgba(55,32,116,.97)', 'rgba(255,255,255,.48)');
 
-    this.text('本局结算', W / 2, y + 20, 20, C.text, 'center', 'bold');
-    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + (r.levelName || '') + ' · ' + (r.pattern || ''), W / 2, y + 47, 11, C.muted, 'center');
+    this.text('🎉 闯关完成！', W / 2, y + 18, 23, C.text, 'center', 'bold');
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + (r.levelName || '') + ' · ' + (r.pattern || ''), W / 2, y + 50, 10, C.muted, 'center');
 
-    const stars = '★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 5 - r.stars));
-    this.text(stars, W / 2, y + 72, 28, C.gold, 'center');
-    this.text('本关理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 118, 11, C.muted, 'center');
+    const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
+    this.text(stars, W / 2, y + 72, 30, C.gold, 'center');
+    this.text('本关理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 113, 10, C.muted, 'center');
 
     const boxW = (cw - 54) / 2;
     const bx1 = x + 18, bx2 = x + 18 + boxW + 18;
-    this.fillRound(bx1, y + 142, boxW, 58, 10, '#101a2d');
-    this.strokeRound(bx1, y + 142, boxW, 58, 10, '#263451');
-    this.fillRound(bx2, y + 142, boxW, 58, 10, '#101a2d');
-    this.strokeRound(bx2, y + 142, boxW, 58, 10, '#263451');
-    this.text('你的收益', bx1 + boxW / 2, y + 151, 10, C.muted, 'center');
-    this.text((r.returnPct >= 0 ? '+' : '') + fmt(r.returnPct) + '%', bx1 + boxW / 2, y + 168, 20, r.returnPct >= 0 ? C.red : C.green, 'center', 'bold');
-    this.text('本关理论最大', bx2 + boxW / 2, y + 151, 10, C.muted, 'center');
-    this.text('+' + fmt(r.maxReturnPct) + '%', bx2 + boxW / 2, y + 168, 20, C.gold, 'center', 'bold');
+    this.fillRound(bx1, y + 134, boxW, 62, 16, 'rgba(255,255,255,.12)');
+    this.strokeRound(bx1, y + 134, boxW, 62, 16, 'rgba(255,255,255,.28)', 1.5);
+    this.fillRound(bx2, y + 134, boxW, 62, 16, 'rgba(255,255,255,.12)');
+    this.strokeRound(bx2, y + 134, boxW, 62, 16, 'rgba(255,255,255,.28)', 1.5);
+    this.text('你的收益', bx1 + boxW / 2, y + 142, 9, C.muted, 'center');
+    this.text((r.returnPct >= 0 ? '+' : '') + fmt(r.returnPct) + '%', bx1 + boxW / 2, y + 158, 21, r.returnPct >= 0 ? C.red : C.green, 'center', 'bold');
+    this.text('理论最大', bx2 + boxW / 2, y + 142, 9, C.muted, 'center');
+    this.text('+' + fmt(r.maxReturnPct) + '%', bx2 + boxW / 2, y + 158, 21, C.gold, 'center', 'bold');
 
     const note = r.forcedClose
       ? '结束时仍持股，按最后一根 K 线收盘价强制结算。理论最大是“最低点买、最高点卖”的上限，不是收益承诺。'
       : '已按你的最后一次卖出结算。理论最大是“最低点买、最高点卖”的上限，不是收益承诺。';
-    this.wrap(note, cw - 36, 11).slice(0, 3).forEach((l, i) =>
-      this.text(l, x + 18, y + 212 + i * 16, 11, '#91a2c0'));
+    this.wrap(note, cw - 40, 10).slice(0, 3).forEach((l, i) =>
+      this.text(l, x + 20, y + 204 + i * 15, 10, '#d9cef3'));
 
-    this.fillRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#1b2438');
-    this.strokeRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#35486f');
-    this.hit.again = { x: x + 18, y: y + 285, w: (cw - 50) / 2, h: 43 };
-    this.text('再玩本关', x + 18 + (cw - 50) / 4, y + 298, 14, '#dbe4f5', 'center', 'bold');
+    const halfW = (cw - 50) / 2;
+    this.fillRound(x + 18, y + 253, halfW, 44, 16, 'rgba(255,255,255,.16)');
+    this.strokeRound(x + 18, y + 253, halfW, 44, 16, 'rgba(255,255,255,.38)', 2);
+    this.hit.again = { x: x + 18, y: y + 253, w: halfW, h: 44 };
+    this.text('🔄 再玩本关', x + 18 + halfW / 2, y + 264, 13, C.text, 'center', 'bold');
 
-    this.fillRound(x + 32 + (cw - 50) / 2, y + 285, (cw - 50) / 2, 43, 11, C.gold);
-    this.hit.next = { x: x + 32 + (cw - 50) / 2, y: y + 285, w: (cw - 50) / 2, h: 43 };
-    const nextLabel = this.levelIndex + 1 < this.levels.length ? '下一关' : '回到第 1 关';
-    this.text(nextLabel, x + 32 + (cw - 50) / 2 + (cw - 50) / 4, y + 298, 14, '#1a1400', 'center', 'bold');
+    const nx = x + 32 + halfW;
+    this.fillRound(nx, y + 253, halfW, 44, 16, C.gold);
+    this.strokeRound(nx, y + 253, halfW, 44, 16, C.white, 2);
+    this.hit.next = { x: nx, y: y + 253, w: halfW, h: 44 };
+    const nextLabel = this.levelIndex + 1 < this.levels.length ? '下一关 ➡' : '回到第 1 关';
+    this.text(nextLabel, nx + halfW / 2, y + 264, 13, C.ink, 'center', 'bold');
 
-    this.text('本局收益只用于娱乐计分', W / 2, y + 352, 10, C.dim, 'center');
+    const shareW = (cw - 50) / 2;
+    const sx1 = x + 18, sx2 = x + 32 + shareW;
+    this.fillRound(sx1, y + 303, shareW, 42, 16, 'rgba(255,138,199,.86)');
+    this.strokeRound(sx1, y + 303, shareW, 42, 16, 'rgba(255,255,255,.62)', 2);
+    this.hit.sharePic = { x: sx1, y: y + 303, w: shareW, h: 42 };
+    this.text('🖼️ 分享战绩图', sx1 + shareW / 2, y + 313, 12, C.white, 'center', 'bold');
+
+    this.fillRound(sx2, y + 303, shareW, 42, 16, 'rgba(122,215,255,.88)');
+    this.strokeRound(sx2, y + 303, shareW, 42, 16, 'rgba(255,255,255,.62)', 2);
+    this.hit.shareVideo = { x: sx2, y: y + 303, w: shareW, h: 42 };
+    const videoLabel = this.videoPath ? '🎬 分享录屏' : (this.recording ? '🎬 录制中…' : '🎬 拍视频分享');
+    this.text(videoLabel, sx2 + shareW / 2, y + 313, 12, C.white, 'center', 'bold');
+
+    if (this.shareMsg) {
+      this.text(this.shareMsg, W / 2, y + 352, 9, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
+    }
+    this.text('本局收益只用于娱乐计分', W / 2, y + 378, 9, 'rgba(255,255,255,.45)', 'center');
   }
 
   drawError() {
@@ -1132,6 +1458,9 @@ class Game {
   // ---------- input ----------
 
   onTap(x, y) {
+    this.startAudioOnce();
+    if (this.inside(this.hit.bgm, x, y)) return this.toggleBgm();
+    if (this.inside(this.hit.hints, x, y)) return this.useHintItem();
     if (this.sidebar && this.sidebar.show) {
       if (this.inside(this.hit.sidebarClose, x, y)) {
         this.sidebar.show = false;
@@ -1156,6 +1485,16 @@ class Game {
       } else if (this.inside(this.hit.next, x, y)) {
         const nextIndex = (this.levelIndex + 1) % this.levels.length;
         this.startLevel(this.levels[nextIndex].id);
+      } else if (this.inside(this.hit.sharePic, x, y)) {
+        this.shareResult('picture');
+      } else if (this.inside(this.hit.shareVideo, x, y)) {
+        if (this.recording) {
+          this.stopRecording();
+          this.shareMsg = '正在完成录屏，请稍后再点一次';
+          this.draw();
+          return;
+        }
+        this.shareResult('video');
       }
       return;
     }

@@ -12,21 +12,29 @@ function makeCtx() {
     shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
     setTransform: noop, clearRect: noop, fillRect: noop, strokeRect: noop, save: noop, restore: noop,
     beginPath: noop, moveTo: noop, lineTo: noop, arcTo: noop, closePath: noop, fill: noop, stroke: noop,
+    arc: noop, bezierCurveTo: noop,
     setLineDash: noop,
     fillText: (text, x, y) => { ctx.lastText = { text: String(text), x, y }; },
     measureText: text => ({ width: String(text).length * 7 }),
-    createLinearGradient: () => ({ addColorStop: noop })
+    createLinearGradient: () => ({ addColorStop: noop }),
+    createRadialGradient: () => ({ addColorStop: noop })
   };
   return ctx;
 }
 
 global.GameGlobal = global;
 global.tt = {
-  createCanvas: () => ({ width: 0, height: 0, getContext: () => makeCtx() }),
+  createCanvas: () => ({ width: 0, height: 0, getContext: () => makeCtx(), toTempFilePathSync: () => '/tmp/share.png' }),
   getSystemInfoSync: () => ({ windowWidth: 375, windowHeight: 667, pixelRatio: 2 }),
   getStorageSync: () => '',
   setStorageSync: () => {},
+  onShow: fn => { global.__show = fn; },
   onTouchStart: fn => { global.__touch = fn; },
+  onShareAppMessage: fn => { global.__shareMenu = fn; },
+  createInnerAudioContext: () => ({ src: '', loop: false, volume: 1, play: () => {}, pause: () => {} }),
+  getGameRecorderManager: () => ({
+    start: () => {}, stop: () => {}, onStop: () => {}, onError: () => {}
+  }),
   login: ({ success }) => setTimeout(() => success({ code: 'smoke-code' }), 0),
   request: ({ url, method, data, header, success, fail }) => {
     fetch(url, {
