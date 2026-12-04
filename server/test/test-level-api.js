@@ -72,6 +72,9 @@ async function req(method, pathname, body, token) {
   assert.equal(undo.json.group.length, 2);
   assert.equal(undo.json.portfolio.shares, 0);
   assert.equal(undo.json.items.undo, 0);
+  const replay = await req('POST', '/api/run/item', { runId, item: 'replay' }, token);
+  assert.equal(replay.status, 200, JSON.stringify(replay.json));
+  assert.equal(replay.json.items.replay, 0);
   const buyAgain = await req('POST', '/api/run/step', { runId, frame: 1, action: 'buy' }, token);
   assert.equal(buyAgain.json.frame, 2);
 
