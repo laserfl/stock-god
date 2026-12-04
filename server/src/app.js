@@ -134,9 +134,19 @@ function createApp(options = {}) {
     }
     const user = store.user(openid) || {};
     const cash = store.cashOf(openid);
+    // 个人战绩两个口径：最高得分（单局最高收益率）+ 首次投资得分（第一局）
+    let bestRunPct = null, bestRunStars = 0, firstRunPct = null, firstRunStars = 0, firstAt = '';
+    for (const r of results) {
+      if (bestRunPct == null || r.returnPct > bestRunPct) { bestRunPct = r.returnPct; bestRunStars = r.stars; }
+      if (!firstAt || String(r.createdAt) < firstAt) { firstAt = String(r.createdAt); firstRunPct = r.returnPct; firstRunStars = r.stars; }
+    }
     return {
       totalStars,
       bestReturn: round(bestReturn, 2),
+      bestRunPct: bestRunPct == null ? null : round(bestRunPct, 2),
+      bestRunStars,
+      firstRunPct: firstRunPct == null ? null : round(firstRunPct, 2),
+      firstRunStars,
       byLevel,
       runs: results.length,
       cash: round(cash, 2),
@@ -153,6 +163,10 @@ function createApp(options = {}) {
       totalReturnPct: s.totalReturnPct,
       runs: s.runs,
       totalStars: s.totalStars,
+      bestRunPct: s.bestRunPct,
+      bestRunStars: s.bestRunStars,
+      firstRunPct: s.firstRunPct,
+      firstRunStars: s.firstRunStars,
       items: store.itemsOf(openid)
     };
   }

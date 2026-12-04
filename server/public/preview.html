@@ -28,7 +28,7 @@
   const cv0 = document.getElementById('c');
   const sys0 = {
     windowWidth: 390, windowHeight: 844, screenWidth: 390, screenHeight: 844,
-    pixelRatio: 1, statusBarHeight: 44, platform: 'preview',
+    pixelRatio: (Number(new URLSearchParams(location.search).get('dpr')) || 1), statusBarHeight: 44, platform: 'preview',
     safeArea: { top: 44, bottom: 810, left: 0, right: 390, width: 390, height: 766 }
   };
 

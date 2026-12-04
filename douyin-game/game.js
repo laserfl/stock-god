@@ -1257,7 +1257,7 @@ class Game {
     const listTop = y;
     const listBottom = navY - 8;
     const rows = Math.ceil(pageLevels.length / cols);
-    const cardH = rows <= 3 ? 100 : 88;
+    const cardH = rows <= 3 ? 96 : 88;
     const contentH = rows * (cardH + gap);
 
     pageLevels.forEach((l, k) => {
@@ -1269,20 +1269,24 @@ class Game {
       this.drawLevelCard(x, cy2, cardW, cardH, l, i);
     });
 
-    // 关卡少时用排行榜 + 玩法说明把下半屏填满，避免大块留白
-    const rankH = 100;
+    // 关卡少时用「我的战绩」+ 排行榜 + 玩法说明把下半屏填满，避免大块留白
     let restY = listTop + contentH + 8;
+    if (Number(sum.runs || 0) > 0 && restY + 88 <= listBottom) {
+      this.drawRecordPanel(14, restY, W - 28, 88, sum);
+      restY += 96;
+    }
+    const rankH = 106;
     if (this.rank && restY + rankH <= listBottom) {
       this.drawRankPanel(14, restY, W - 28, rankH);
-      restY += rankH + 10;
+      restY += rankH + 8;
     }
-    const tipH = Math.min(96, listBottom - restY);
-    if (tipH >= 64) {
-      const ty = restY + Math.max(10, (tipH - 48) / 2);
+    const tipH = Math.min(100, listBottom - restY);
+    if (tipH >= 62) {
+      const blockTop = restY + (tipH - 46) / 2;
       this.cartoonPanel(14, restY, W - 28, tipH, 14, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.16)');
-      this.text('🎯 怎么玩', 28, ty, 10, C.text, 'left', 'bold');
-      this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, ty + 17, 9, 'rgba(255,255,255,.62)');
-      this.text('赚到的钱带进下一关；已通关的关卡再玩要耗 1 个重演道具。', 28, ty + 31, 9, 'rgba(255,255,255,.62)');
+      this.text('🎯 怎么玩', 28, blockTop, 10, C.text, 'left', 'bold');
+      this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, blockTop + 19, 9, 'rgba(255,255,255,.62)');
+      this.text('赚到的钱带进下一关；已通关的关卡再玩要耗 1 个重演道具。', 28, blockTop + 34, 9, 'rgba(255,255,255,.62)');
     }
 
     // 翻页
@@ -1304,6 +1308,31 @@ class Game {
 
     this.text('历史形态训练，仅供娱乐，不构成投资建议。', 16, H - 14, 8, 'rgba(255,255,255,.35)');
   }
+
+  drawRecordPanel(x, y, w, h, sum) {
+    this.cartoonPanel(x, y, w, h, 14, 'rgba(48,28,100,.94)', 'rgba(255,255,255,.22)');
+    this.text('📊 我的战绩', x + 14, y + 8, 9, C.gold, 'left', 'bold');
+    this.text('共 ' + (sum.runs || 0) + ' 次投资', x + w - 14, y + 9, 8, 'rgba(255,255,255,.5)', 'right');
+    const cellW = (w - 28) / 2;
+    const cells = [
+      ['最高得分', sum.bestRunPct, sum.bestRunStars],
+      ['首次投资得分', sum.firstRunPct, sum.firstRunStars]
+    ];
+    cells.forEach(([label, pct, stars], i) => {
+      const cx = x + 14 + i * cellW;
+      if (i) {
+        ctx.strokeStyle = 'rgba(255,255,255,.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx - 6, y + 26); ctx.lineTo(cx - 6, y + h - 12); ctx.stroke();
+      }
+      this.text(label, cx, y + 28, 8, 'rgba(255,255,255,.55)');
+      const has = pct != null;
+      const col = !has ? 'rgba(255,255,255,.35)' : (pct >= 0 ? C.red : C.green);
+      this.text(has ? (pct >= 0 ? '+' : '') + fmt(pct) + '%' : '—', cx, y + 40, 19, col, 'left', 'bold');
+      this.text('★'.repeat(stars) + '☆'.repeat(5 - stars), cx, y + 66, 9, has ? C.gold : 'rgba(255,255,255,.2)', 'left');
+    });
+  }
+
 
   drawRankPanel(x, y, w, h) {
     this.cartoonPanel(x, y, w, h, 14, 'rgba(48,28,100,.94)', 'rgba(255,255,255,.22)');
@@ -1336,20 +1365,21 @@ class Game {
       color: locked ? C.dim : (done ? C.ink : C.text), size: 8
     });
     this.text(this.ellipsis(l.name || '', w - 46, 13), x + 9, y + 28, 13, locked ? C.dim : C.text, 'left', 'bold');
+    const rx = h >= 112 ? 6 : 0; // 卡片被撑高时把星级和明细整体下移，别全挤在上半截
     if (locked) {
-      this.text('🔒', x + w - 20, y + 26, 13, 'rgba(255,255,255,.55)');
-      this.text('通关上一关后解锁', x + 9, y + 54, 8, 'rgba(255,255,255,.42)');
+      this.text('🔒', x + w - 20, y + 26 + rx, 13, 'rgba(255,255,255,.55)');
+      this.text('通关上一关后解锁', x + 9, y + 54 + rx, 8, 'rgba(255,255,255,.42)');
       this.hit['lv:' + l.id] = { x, y, w, h };
       return;
     }
     let sx = x + 9;
     for (let k = 0; k < 5; k++) {
-      this.text(k < stars ? '★' : '☆', sx, y + 45, 14, k < stars ? C.gold : 'rgba(255,255,255,.22)', 'left', 'bold');
+      this.text(k < stars ? '★' : '☆', sx, y + 45 + rx, 14, k < stars ? C.gold : 'rgba(255,255,255,.22)', 'left', 'bold');
       sx += 15;
     }
-    this.text('首次 ' + (first == null ? '—' : (first >= 0 ? '+' : '') + fmt(first) + '%'), x + 9, y + 65, 8, 'rgba(255,255,255,.55)');
-    this.text('最高 ' + (best == null ? '—' : (best >= 0 ? '+' : '') + fmt(best) + '%'), x + w - 9, y + 65, 8, 'rgba(255,255,255,.55)', 'right');
-    if (done) this.text('已通关 · 重玩耗 1 重演', x + 9, y + 74, 7, 'rgba(255,216,77,.62)');
+    this.text('首次 ' + (first == null ? '—' : (first >= 0 ? '+' : '') + fmt(first) + '%'), x + 9, y + 65 + rx, 8, 'rgba(255,255,255,.55)');
+    this.text('最高 ' + (best == null ? '—' : (best >= 0 ? '+' : '') + fmt(best) + '%'), x + w - 9, y + 65 + rx, 8, 'rgba(255,255,255,.55)', 'right');
+    if (done) this.text('已通关 · 重玩耗 1 重演', x + 9, y + 74 + rx, 7, 'rgba(255,216,77,.62)');
     this.hit['lv:' + l.id] = { x, y, w, h };
   }
 
@@ -1687,15 +1717,15 @@ class Game {
 
     // 成交量
     ctx.fillStyle = 'rgba(9,15,27,.65)';
-    ctx.fillRect(chartX + padL - 2, volTop, pw + 4, volH);
+    ctx.fillRect(chartX + padL - 2, volTop, pw + 4, volH - 6);
     this.text('VOL', chartX + padL + 1, volTop + 1, 8, 'rgba(160,178,210,.8)');
-    const volBase = volBot - 3;
+    const volBase = volBot - 12;
     const volMax = Math.max(vmax, ...all.volMa10.filter(v => v != null), 1);
-    const volY = v => volBase - (v / volMax) * (volH - 10);
+    const volY = v => volBase - (v / volMax) * (volH - 20);
     for (let i = 0; i < n; i++) {
       const c = cs[i];
       const cx = px(i);
-      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 10));
+      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 20));
       ctx.globalAlpha = i < histN ? 0.45 : 0.9;
       ctx.fillStyle = c.close >= c.open ? 'rgba(255,77,94,.55)' : 'rgba(32,201,151,.55)';
       ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
