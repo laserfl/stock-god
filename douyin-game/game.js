@@ -2423,12 +2423,12 @@ class Game {
     this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.97)', 'rgba(255,255,255,.48)');
 
     const up = r.returnPct >= 0;
-    this.text(up ? '🎉 闯关完成' : '📉 这关亏了', W / 2, y + 14, 20, C.text, 'center', 'bold');
+    this.text(up ? '🎉 闯关完成' : '这关亏了', W / 2, y + 14, 20, C.text, 'center', 'bold');
     this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 42, 10, C.muted, 'center');
 
     const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
     this.text(stars, W / 2, y + 64, 26, C.gold, 'center');
-    this.text('理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 92, 9, 'rgba(255,255,255,.5)', 'center');
+    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 92, 9, 'rgba(255,255,255,.5)', 'center');
 
     // 大数字与下面标签拉开行距，避免叠字
     this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 114, 26, up ? C.red : C.green, 'center', 'bold');
@@ -2473,7 +2473,7 @@ class Game {
       this.text((icon || '') + label, bx + bw / 2, by + bh / 2 - 8, 13, textCol, 'center', 'bold');
     };
 
-    drawGameBtn(x + 16, by1, halfW, 46, '再玩本关', '#5b6d8f', '#3d4d69', C.white, '🔄 ');
+    drawGameBtn(x + 16, by1, halfW, 46, '再玩本关', '#5b6d8f', '#3d4d69', C.white, '');
     this.hit.again = { x: x + 16, y: by1, w: halfW, h: 46 };
 
     const nx = x + 28 + halfW;
@@ -2482,10 +2482,10 @@ class Game {
 
     const by2 = y + 304;
     const sx1 = x + 16, sx2 = x + 28 + halfW;
-    drawGameBtn(sx1, by2, halfW, 40, '战绩图', '#ff9dc6', '#ff6fa8', C.white, '🖼 ');
+    drawGameBtn(sx1, by2, halfW, 40, '分享战绩图', '#ff9dc6', '#ff6fa8', C.white, '');
     this.hit.sharePic = { x: sx1, y: by2, w: halfW, h: 40 };
 
-    drawGameBtn(sx2, by2, halfW, 40, this.videoPath ? '分享录屏' : (this.recording ? '录制中…' : '拍视频'), '#8fdcff', '#4fb8e8', C.ink, '🎬 ');
+    drawGameBtn(sx2, by2, halfW, 40, this.videoPath ? '分享录屏' : (this.recording ? '录制中…' : '分享录屏'), '#8fdcff', '#4fb8e8', C.ink, '');
     this.hit.shareVideo = { x: sx2, y: by2, w: halfW, h: 40 };
 
     this.fillRound(x + cw / 2 - 50, y + 354, 100, 28, 10, 'rgba(255,255,255,.10)');
