@@ -1284,7 +1284,7 @@ class Game {
     if (tipH >= 62) {
       const blockTop = restY + (tipH - 46) / 2;
       this.cartoonPanel(14, restY, W - 28, tipH, 14, 'rgba(255,255,255,.07)', 'rgba(255,255,255,.16)');
-      this.text('🎯 怎么玩', 28, blockTop, 10, C.text, 'left', 'bold');
+      this.text('怎么玩', 28, blockTop, 10, C.text, 'left', 'bold');
       this.text('用 10,000 元本金，在每一关的历史行情里判断「买 / 卖 / 跳过」。', 28, blockTop + 19, 9, 'rgba(255,255,255,.62)');
       this.text('赚到的钱带进下一关；已通关的关卡再玩要耗 1 个重演道具。', 28, blockTop + 34, 9, 'rgba(255,255,255,.62)');
     }
@@ -1311,7 +1311,7 @@ class Game {
 
   drawRecordPanel(x, y, w, h, sum) {
     this.cartoonPanel(x, y, w, h, 14, 'rgba(48,28,100,.94)', 'rgba(255,255,255,.22)');
-    this.text('📊 我的战绩', x + 14, y + 8, 9, C.gold, 'left', 'bold');
+    this.text('我的战绩', x + 14, y + 8, 9, C.gold, 'left', 'bold');
     this.text('共 ' + (sum.runs || 0) + ' 次投资', x + w - 14, y + 9, 8, 'rgba(255,255,255,.5)', 'right');
     const cellW = (w - 28) / 2;
     const cells = [
@@ -1427,7 +1427,7 @@ class Game {
     const noteLines = note ? this.wrap('盘面提示：' + note, maxW, 9).slice(0, 2) : [];
     const h = 24 + storyLines.length * 15 + (noteLines.length ? 8 + noteLines.length * 13 : 0);
     this.cartoonPanel(14, y, W - 28, h, 12, 'rgba(38,22,84,.86)', 'rgba(255,255,255,.18)');
-    this.text('📖 关卡说明', 24, y + 4, 9, C.gold, 'left', 'bold');
+    this.text('关卡说明', 24, y + 4, 9, C.gold, 'left', 'bold');
     let ty = y + 21;
     storyLines.forEach(l => { this.text(l, 24, ty, 10, '#e9e1fb'); ty += 15; });
     if (noteLines.length) {

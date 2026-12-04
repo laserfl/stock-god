@@ -37,7 +37,8 @@
   const relay = (fn, x, y) => { window.__dbg('TAP ' + x + ',' + y + ' handler=' + !!fn); if (fn) fn({ touches: [{ clientX: x, clientY: y }] }); };
   const pos = e => {
     const rect = cv0.getBoundingClientRect();
-    return [Math.round(e.clientX - rect.left), Math.round(e.clientY - rect.top)];
+    // 画布在页面里被缩放显示，换算回 390×844 的逻辑坐标再交给游戏
+    return [Math.round((e.clientX - rect.left) * 390 / (rect.width || 390)), Math.round((e.clientY - rect.top) * 844 / (rect.height || 844))];
   };
   cv0.addEventListener('mousedown', e => relay(window.__touch.start, ...pos(e)));
   cv0.addEventListener('mousemove', e => { if (e.buttons) relay(window.__touch.move, ...pos(e)); });
