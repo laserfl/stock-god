@@ -45,10 +45,14 @@ function normalizeStepBars(level) {
   }
   level.stepBars = level.stepBars.map(n => Math.max(1, Math.floor(Number(n) || 1)));
   level.frames = level.stepBars.length;
-  if (!Array.isArray(level.indicators) || !level.indicators.length) {
-    level.indicators = ['MA', 'VOL'];
+  if (!Array.isArray(level.indicators)) {
+    level.indicators = ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'];
   }
-  level.indicators = level.indicators.map(s => String(s).toUpperCase()).slice(0, 8);
+  level.indicators = level.indicators
+    .map(s => String(s).toUpperCase())
+    .filter(s => !['MA', 'VOL', 'K'].includes(s))
+    .slice(0, 8);
+  level.hints = Math.max(0, Math.floor(Number(level.hints === undefined ? 3 : level.hints) || 0));
   return level;
 }
 
@@ -95,7 +99,8 @@ class Store {
       before: l.before,
       stepBars: l.stepBars,
       totalBars: l.stepBars.reduce((a, b) => a + b, 0),
-      indicators: l.indicators
+      indicators: l.indicators,
+      hints: l.hints
     };
   }
 

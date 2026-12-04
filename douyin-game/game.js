@@ -4,6 +4,7 @@
  * 依赖：抖音小游戏基础库 tt.createCanvas / tt.login / tt.request / tt.onTouchStart
  */
 const CONFIG = require('./config');
+const IND = require('./indicators');
 
 const canvas = tt.createCanvas();
 const ctx = canvas.getContext('2d');
@@ -159,6 +160,10 @@ class Game {
         totalFrames: r.totalFrames || 5,
         stepBars: r.stepBars || [1, 1, 1, 1, 1],
         totalBars: r.totalBars || (r.group || []).length,
+        hints: r.hints === undefined ? 3 : r.hints,
+        unlocked: r.unlocked || [],
+        activeIndicator: '',
+        optional: (r.level && r.level.indicators) || [],
         portfolio: r.portfolio,
         result: null
       };
@@ -200,6 +205,40 @@ class Game {
       }
     }).catch(e => {
       this.log = '操作失败：' + (e.message || '未知错误');
+    }).then(() => {
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  unlockIndicator(name) {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    if (!(st.optional || []).includes(name)) return;
+    if (st.unlocked.includes(name)) {
+      st.activeIndicator = name;
+      this.log = '已切换指标：' + name;
+      this.draw();
+      return;
+    }
+    if (st.hints <= 0) {
+      this.log = '提示次数不足，先在关卡里省着用。';
+      this.draw();
+      return;
+    }
+    this.busy = true;
+    this.log = '正在解锁 ' + name + '…';
+    this.draw();
+    this.request('/api/run/hint', {
+      method: 'POST',
+      data: { runId: st.runId, indicator: name }
+    }).then(r => {
+      st.hints = r.hints;
+      st.unlocked = r.unlocked || st.unlocked.concat(name);
+      st.activeIndicator = name;
+      this.log = '花 1 次提示，解锁 ' + name + '，剩余 ' + st.hints + ' 次。';
+    }).catch(e => {
+      this.log = e.status === 409 ? '提示次数不足。' : ('解锁失败：' + (e.message || '未知错误'));
     }).then(() => {
       this.busy = false;
       this.draw();
@@ -284,16 +323,18 @@ class Game {
     this.drawLevel(y);
     y += 48;
 
-    const chartH = Math.min(290, Math.max(220, H * 0.35));
-    this.drawChart(14, y, W - 28, chartH);
-    y += chartH + 8;
+    const chartH = Math.min(330, Math.max(230, H - 96 - y - 164));
+    this.drawChartPro(14, y, W - 28, chartH);
+    y += chartH + 4;
+    this.drawIndicatorBar(y);
+    y += 38;
     this.drawDots(y);
-    y += 25;
+    y += 22;
 
     this.drawStats(y);
-    y += 51;
+    y += 49;
     this.drawControls(y);
-    y += 55;
+    y += 51;
 
     const logY = Math.min(y, H - 96);
     this.drawLog(logY);
@@ -311,11 +352,12 @@ class Game {
     this.text('🐻', 22, 18, 18, C.white);
     this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
     this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 跳决策', 56, 36, 11, C.muted);
-    const label = this.cfg.maintenance ? '维护中' : '抖音版';
-    const pw = 46;
-    this.fillRound(W - 14 - pw, 19, pw, 22, 11, '#16203a');
-    this.strokeRound(W - 14 - pw, 19, pw, 22, 11, '#33456e');
-    this.text(label, W - 14 - pw / 2, 24, 10, '#9fb3ff', 'center');
+    const hints = this.state ? this.state.hints : 3;
+    const label = this.cfg.maintenance ? '维护中' : ('提示 ' + hints);
+    const pw = 52;
+    this.fillRound(W - 14 - pw, 18, pw, 23, 11, '#16203a');
+    this.strokeRound(W - 14 - pw, 18, pw, 23, 11, '#33456e');
+    this.text(label, W - 14 - pw / 2, 24, 10, '#9fb3ff', 'center', 'bold');
   }
 
   drawLevel(y) {
@@ -335,108 +377,135 @@ class Game {
     this.text(meta, 15, y + 27, 10, C.muted);
   }
 
-  drawChart(x, y, w, h) {
-    this.fillRound(x, y, w, h, 13, '#0c1322');
-    this.strokeRound(x, y, w, h, 13, C.line);
+  // ---------- 新版图表：3D K 线 + 指标副图 + 成交量 ----------
+
+  drawChartPro(x, y, w, h) {
+    this.fillRound(x, y, w, h, 13, '#0b1220');
+    this.strokeRound(x, y, w, h, 13, '#22304c');
     const cs = this.state ? this.state.visible : [];
     if (!cs.length) {
       this.text('行情加载中…', x + w / 2, y + h / 2 - 8, 12, C.muted, 'center');
       return;
     }
     const n = cs.length;
-    const padL = 42, padR = 9, padT = 9, padB = 43;
+    const histN = this.state.historyN || 0;
+    const active = this.state.activeIndicator || '';
+    const hasPane = ['MACD', 'KDJ', 'RSI'].includes(active);
+    const topH = 20, volH = 46, paneH = 54, gap = 4, paneFoot = 6;
+    const volTop = y + h - 12 - volH;
+    const mainTop = y + topH;
+    const mainH = volTop - (hasPane ? paneH + gap + paneFoot : gap) - mainTop;
+    const mainBot = mainTop + mainH;
+    const paneTop = mainBot + gap;
+    const padL = 40, padR = 8;
     const pw = w - padL - padR;
-    const ph = h - padT - padB;
+    const all = IND.computeAll(cs);
+
     let hi = -Infinity, lo = Infinity, vmax = 0;
     for (const c of cs) {
-      hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); vmax = Math.max(vmax, c.volume || 0);
+      hi = Math.max(hi, c.high); lo = Math.min(lo, c.low);
+      vmax = Math.max(vmax, c.volume || 0);
+    }
+    if (active === 'BOLL') {
+      for (const v of all.boll.up.concat(all.boll.low)) {
+        if (v == null) continue;
+        hi = Math.max(hi, v); lo = Math.min(lo, v);
+      }
     }
     const span = Math.max(0.01, hi - lo);
-    hi += span * 0.06; lo -= span * 0.06;
-    const py = v => y + padT + (hi - v) / (hi - lo) * ph;
+    hi += span * 0.07; lo -= span * 0.07;
+    const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
     const px = i => x + padL + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
+    const cw = Math.max(3, Math.min(10, pw / Math.max(1, n) * 0.62));
 
-    ctx.font = '10px -apple-system,BlinkMacSystemFont,sans-serif';
+    // 图表顶部：日线与均线图例
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    this.text('日线 · 历史', x + 12, y + 4, 9, 'rgba(160,178,210,.75)');
+    let lx = x + 82;
+    [['MA5', 'rgba(247,201,72,.95)'], ['MA10', 'rgba(110,168,255,.9)'], ['MA20', 'rgba(190,120,255,.85)']].forEach(([label, color]) => {
+      ctx.fillStyle = color;
+      ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+      ctx.fillText(label, lx, y + 4);
+      lx += 31;
+    });
+    if (active) {
+      const names = { MACD: 'MACD(12,26,9)', KDJ: 'KDJ(9,3,3)', RSI: 'RSI14', BOLL: 'BOLL(20,2)', EXPMA: 'EXPMA(12,26)' };
+      this.text(names[active] || active, x + w - 10, y + 4, 9, 'rgba(247,201,72,.8)', 'right');
+    }
+
+    // 主图横向网格与价格
+    ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
     for (let k = 0; k <= 4; k++) {
       const v = lo + (hi - lo) * k / 4;
       const yy = py(v);
-      ctx.strokeStyle = 'rgba(255,255,255,.06)';
+      ctx.strokeStyle = 'rgba(255,255,255,.055)';
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x + padL, yy); ctx.lineTo(x + w - padR, yy); ctx.stroke();
-      ctx.fillStyle = 'rgba(160,178,210,.55)';
+      ctx.fillStyle = 'rgba(150,168,198,.55)';
       ctx.fillText(v.toFixed(1), x + padL - 6, yy);
     }
     ctx.textAlign = 'left';
 
-    const volTop = y + h - padB + 8;
-    ctx.strokeStyle = 'rgba(255,255,255,.08)';
-    ctx.beginPath(); ctx.moveTo(x + padL, volTop); ctx.lineTo(x + w - padR, volTop); ctx.stroke();
-
-    const cw = Math.max(2, Math.min(8, pw / Math.max(1, n) * 0.58));
-    const histN = this.state.historyN || 0;
-    for (let i = 0; i < n; i++) {
-      const c = cs[i];
-      const up = c.close >= c.open;
-      const isHist = i < histN;
-      const isLast = i === n - 1;
-      const col = up ? C.red : C.green;
-      ctx.globalAlpha = isHist ? 0.36 : 1;
-      const cx = px(i);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, py(c.high)); ctx.lineTo(cx, py(c.low)); ctx.stroke();
-      const top = py(Math.max(c.open, c.close));
-      const bot = py(Math.min(c.open, c.close));
-      ctx.fillStyle = col;
-      ctx.fillRect(cx - cw / 2, top, cw, Math.max(1.5, bot - top));
-      if (isLast && !isHist) {
-        ctx.strokeStyle = 'rgba(247,201,72,.9)';
-        ctx.lineWidth = 1.4;
-        ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, Math.max(4, bot - top + 4));
-      }
-      const vh = vmax ? (c.volume / vmax) * 22 : 0;
-      ctx.fillStyle = up ? 'rgba(255,77,94,.45)' : 'rgba(32,201,151,.45)';
-      ctx.fillRect(cx - cw / 2, volTop - vh, cw, vh);
-    }
-    ctx.globalAlpha = 1;
-
-    // 用虚线标出每一跳的边界，方便看出“这一跳包含几根 K 线”。
+    // 每一跳的边界
     const bars = (this.state && this.state.stepBars) || [];
     let stop = histN;
     for (let i = 0; i < bars.length; i++) {
       stop += bars[i];
       if (stop >= n) break;
       const bx = px(stop - 1) + 4;
-      ctx.strokeStyle = 'rgba(247,201,72,.22)';
+      ctx.strokeStyle = 'rgba(247,201,72,.18)';
       ctx.setLineDash && ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(bx, y + padT); ctx.lineTo(bx, y + h - padB); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx, mainTop); ctx.lineTo(bx, volTop + 8); ctx.stroke();
       ctx.setLineDash && ctx.setLineDash([]);
     }
 
-    const closes = cs.map(c => c.close);
-    function ma(period) {
-      const out = [];
-      let sum = 0;
-      for (let i = 0; i < closes.length; i++) {
-        sum += closes[i];
-        if (i >= period) sum -= closes[i - period];
-        out.push(i >= period - 1 ? sum / period : null);
+    // 3D 蜡烛：高光、暗面、投影
+    for (let i = 0; i < n; i++) {
+      const c = cs[i];
+      const up = c.close >= c.open;
+      const isHist = i < histN;
+      const isLast = i === n - 1;
+      const cx = px(i);
+      const top = py(Math.max(c.open, c.close));
+      const bot = py(Math.min(c.open, c.close));
+      const bodyH = Math.max(2, bot - top);
+      const light = up ? '#ff7d89' : '#4fe7bd';
+      const mid = up ? C.red : C.green;
+      const dark = up ? '#a92438' : '#0c7f62';
+      ctx.save();
+      ctx.globalAlpha = isHist ? 0.5 : 1;
+      ctx.strokeStyle = up ? 'rgba(255,96,112,.9)' : 'rgba(34,220,170,.9)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, py(c.high)); ctx.lineTo(cx, py(c.low)); ctx.stroke();
+      ctx.shadowColor = up ? 'rgba(255,77,94,.45)' : 'rgba(32,201,151,.4)';
+      ctx.shadowBlur = isLast ? 6 : 3;
+      ctx.shadowOffsetY = 2;
+      const grad = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+      grad.addColorStop(0, light);
+      grad.addColorStop(0.35, mid);
+      grad.addColorStop(1, dark);
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - cw / 2, top, cw, bodyH);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,.25)';
+      ctx.fillRect(cx - cw / 2, top, cw, Math.min(2, bodyH));
+      ctx.fillStyle = 'rgba(0,0,0,.22)';
+      ctx.fillRect(cx + cw / 2 - 1, top, 1, bodyH);
+      if (isLast) {
+        ctx.strokeStyle = 'rgba(247,201,72,.95)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, bodyH + 4);
       }
-      return out;
+      ctx.restore();
     }
-    function ema(period) {
-      const k = 2 / (period + 1);
-      let prev = closes[0];
-      return closes.map((v, i) => {
-        prev = i === 0 ? v : v * k + prev * (1 - k);
-        return prev;
-      });
-    }
-    function line(vals, color) {
+
+    // MA 默认免费；EXPMA / BOLL 解锁后叠加
+    const series = (vals, color, width) => {
       ctx.strokeStyle = color;
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = width || 1.1;
       ctx.beginPath();
       let started = false;
       for (let i = 0; i < vals.length; i++) {
@@ -445,36 +514,178 @@ class Game {
         if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
       }
       ctx.stroke();
+    };
+    series(all.ma5, 'rgba(247,201,72,.9)');
+    series(all.ma10, 'rgba(110,168,255,.82)');
+    series(all.ma20, 'rgba(190,120,255,.75)');
+    if (active === 'EXPMA') {
+      series(all.ema12, 'rgba(255,160,80,.9)');
+      series(all.ema26, 'rgba(120,220,220,.85)');
     }
-    const inds = (this.state && this.state.level && this.state.level.indicators) || ['MA', 'VOL'];
-    const legend = [];
-    if (inds.includes('MA')) {
-      line(ma(5), 'rgba(247,201,72,.85)');
-      line(ma(10), 'rgba(110,168,255,.7)');
-      line(ma(20), 'rgba(190,120,255,.62)');
-      legend.push(['MA5', 'rgba(247,201,72,.9)'], ['MA10', 'rgba(110,168,255,.85)'], ['MA20', 'rgba(190,120,255,.8)']);
-    }
-    if (inds.includes('EXPMA')) {
-      line(ema(12), 'rgba(255,160,80,.8)');
-      line(ema(26), 'rgba(120,220,220,.75)');
-      legend.push(['EMA12', 'rgba(255,160,80,.9)'], ['EMA26', 'rgba(120,220,220,.85)']);
+    if (active === 'BOLL') {
+      series(all.boll.up, 'rgba(247,201,72,.55)');
+      series(all.boll.mid, 'rgba(110,168,255,.7)');
+      series(all.boll.low, 'rgba(247,201,72,.55)');
     }
 
-    ctx.fillStyle = 'rgba(150,168,198,.66)';
+    // 指标副图
+    if (hasPane) {
+      ctx.fillStyle = 'rgba(9,15,27,.72)';
+      ctx.fillRect(x + 8, paneTop, w - 16, paneH);
+      ctx.strokeStyle = 'rgba(255,255,255,.06)';
+      ctx.beginPath(); ctx.moveTo(x + padL, paneTop); ctx.lineTo(x + w - padR, paneTop); ctx.stroke();
+    }
+    if (active === 'MACD') this.drawMacdPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px, cw);
+    if (active === 'KDJ') this.drawKdjPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px);
+    if (active === 'RSI') this.drawRsiPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px);
+
+    // 成交量
+    ctx.fillStyle = 'rgba(9,15,27,.65)';
+    ctx.fillRect(x + 8, volTop, w - 16, y + h - 12 - volTop);
+    this.text('VOL', x + 12, volTop + 2, 9, 'rgba(160,178,210,.8)');
+    const volBase = y + h - 20;
+    const volMax = Math.max(vmax, ...all.volMa10.filter(v => v != null), 1);
+    const volY = v => volBase - (v / volMax) * (volH - 14);
+    for (let i = 0; i < n; i++) {
+      const c = cs[i];
+      const cx = px(i);
+      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 14));
+      ctx.globalAlpha = i < histN ? 0.45 : 0.9;
+      ctx.fillStyle = c.close >= c.open ? 'rgba(255,77,94,.55)' : 'rgba(32,201,151,.55)';
+      ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
+    }
+    ctx.globalAlpha = 1;
+    const volSeries = (vals, color) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = volY(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    volSeries(all.volMa5, 'rgba(247,201,72,.8)');
+    volSeries(all.volMa10, 'rgba(110,168,255,.7)');
+
+    ctx.fillStyle = 'rgba(150,168,198,.65)';
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
-    ctx.fillText(cs[0].date, x + padL, y + h - 14);
+    ctx.fillText(cs[0].date, x + padL, y + h - 12);
     ctx.textAlign = 'right';
-    ctx.fillText(cs[n - 1].date, x + w - padR, y + h - 14);
+    ctx.fillText(cs[n - 1].date, x + w - padR, y + h - 12);
+  }
 
-    ctx.textAlign = 'left';
-    ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
-    let lx = x + padL + 2;
-    legend.forEach(([label, color]) => {
-      ctx.fillStyle = color;
-      ctx.fillText(label, lx, y + 5);
-      lx += label.length * 6 + 8;
+  drawMacdPane(x, y, w, h, all, px, cw) {
+    const dif = all.macd.dif, dea = all.macd.dea, hist = all.macd.hist;
+    let maxAbs = 0.01;
+    for (const v of dif.concat(dea, hist)) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v));
+    const zero = y + h / 2;
+    const py = v => zero - v / maxAbs * (h / 2 - 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, zero); ctx.lineTo(x + w, zero); ctx.stroke();
+    for (let i = 0; i < hist.length; i++) {
+      if (hist[i] == null) continue;
+      const cx = px(i);
+      const yy = py(hist[i]);
+      ctx.fillStyle = hist[i] >= 0 ? 'rgba(255,77,94,.72)' : 'rgba(32,201,151,.72)';
+      ctx.fillRect(cx - cw / 2, Math.min(yy, zero), cw, Math.max(1, Math.abs(zero - yy)));
+    }
+    const line = (vals, color) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.1; ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = py(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    line(dif, 'rgba(247,201,72,.95)');
+    line(dea, 'rgba(220,230,245,.85)');
+    this.text('MACD', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    const lastDif = dif[dif.length - 1], lastDea = dea[dea.length - 1];
+    if (lastDif != null) this.text('DIF ' + lastDif.toFixed(2) + '  DEA ' + (lastDea || 0).toFixed(2), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawKdjPane(x, y, w, h, all, px) {
+    const { k, d, j } = all.kdj;
+    const py = v => y + h - Math.max(0, Math.min(100, v)) / 100 * h;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.setLineDash && ctx.setLineDash([3, 3]);
+    [20, 80].forEach(v => {
+      ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
+    });
+    ctx.setLineDash && ctx.setLineDash([]);
+    const line = (vals, color) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.1; ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = py(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    line(k, 'rgba(247,201,72,.95)');
+    line(d, 'rgba(110,168,255,.9)');
+    line(j, 'rgba(200,130,255,.85)');
+    this.text('KDJ', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    const last = k[k.length - 1];
+    if (last != null) this.text('K ' + last.toFixed(1) + '  D ' + (d[d.length - 1] || 0).toFixed(1) + '  J ' + (j[j.length - 1] || 0).toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawRsiPane(x, y, w, h, all, px) {
+    const vals = all.rsi14;
+    const py = v => y + h - Math.max(0, Math.min(100, v)) / 100 * h;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.setLineDash && ctx.setLineDash([3, 3]);
+    [30, 70].forEach(v => {
+      ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
+    });
+    ctx.setLineDash && ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,160,80,.95)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] == null) continue;
+      const xx = px(i), yy = py(vals[i]);
+      if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+    }
+    ctx.stroke();
+    this.text('RSI', x + 2, y + 1, 9, 'rgba(255,160,80,.9)');
+    const last = vals[vals.length - 1];
+    if (last != null) this.text('RSI14 ' + last.toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawIndicatorBar(y) {
+    const W = this.W;
+    const st = this.state;
+    if (!st) return;
+    const chips = [
+      { name: 'K', label: 'K线', free: true },
+      { name: 'VOL', label: 'VOL', free: true },
+      { name: 'MA', label: 'MA', free: true }
+    ];
+    (st.optional || []).forEach(name => chips.push({ name, label: name, free: false }));
+    let x = 14;
+    const chipH = 28;
+    chips.forEach(chip => {
+      const label = chip.free ? chip.label : (st.unlocked.includes(chip.name) ? chip.label + ' ✓' : chip.label + ' ·1');
+      const cw = Math.max(36, Math.min(82, label.length * 6 + 12));
+      if (x + cw > W - 12) return;
+      const active = (chip.name === 'K') || (chip.name === 'VOL') || (chip.name === 'MA') || st.activeIndicator === chip.name;
+      const unlocked = chip.free || st.unlocked.includes(chip.name);
+      this.fillRound(x, y, cw, chipH, 8, active ? '#1d3158' : '#101a2d');
+      this.strokeRound(x, y, cw, chipH, 8, active ? 'rgba(247,201,72,.7)' : (unlocked ? '#2d3f63' : '#26324c'));
+      this.text(label, x + cw / 2, y + 8, 9, active ? C.gold : (unlocked ? '#b9c8e6' : '#7e8daa'), 'center', active ? 'bold' : 'normal');
+      if (!chip.free) this.hit['ind:' + chip.name] = { x, y, w: cw, h: chipH };
+      x += cw + 6;
     });
   }
 
@@ -639,6 +850,11 @@ class Game {
       return;
     }
     if (this.busy || !this.state) return;
+    for (const key of Object.keys(this.hit || {})) {
+      if (key.indexOf('ind:') === 0 && this.inside(this.hit[key], x, y)) {
+        return this.unlockIndicator(key.slice(4));
+      }
+    }
     if (this.inside(this.hit.buy, x, y)) return this.act('buy');
     if (this.inside(this.hit.sell, x, y)) return this.act('sell');
     if (this.inside(this.hit.skip, x, y)) return this.act('skip');

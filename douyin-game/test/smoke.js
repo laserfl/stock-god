@@ -9,8 +9,10 @@ function makeCtx() {
   const noop = () => {};
   const ctx = {
     fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textAlign: 'left', textBaseline: 'top', globalAlpha: 1,
-    setTransform: noop, clearRect: noop, fillRect: noop, strokeRect: noop,
+    shadowColor: '', shadowBlur: 0, shadowOffsetY: 0,
+    setTransform: noop, clearRect: noop, fillRect: noop, strokeRect: noop, save: noop, restore: noop,
     beginPath: noop, moveTo: noop, lineTo: noop, arcTo: noop, closePath: noop, fill: noop, stroke: noop,
+    setLineDash: noop,
     fillText: (text, x, y) => { ctx.lastText = { text: String(text), x, y }; },
     measureText: text => ({ width: String(text).length * 7 }),
     createLinearGradient: () => ({ addColorStop: noop })
@@ -50,6 +52,19 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   assert(game.state && game.state.runId, 'run not started');
   assert(game.state.visible.length === game.state.historyN + game.state.group.length, 'initial visible count wrong');
   assert(game.hit.buy && game.hit.skip, 'buy/skip buttons not drawn');
+  assert.equal(game.state.hints, 3, 'initial hints should be 3');
+
+  game.unlockIndicator('MACD');
+  await wait(450);
+  assert(!game.error, 'hint error: ' + game.error);
+  assert.equal(game.state.hints, 2, 'hint not deducted');
+  assert(game.state.activeIndicator === 'MACD', 'indicator not active');
+  assert(game.state.visible.length === game.state.historyN + game.state.group.length, 'visible count changed after unlock');
+
+  for (const name of ['KDJ', 'RSI', 'BOLL', 'EXPMA']) {
+    game.state.activeIndicator = name;
+    game.draw();
+  }
 
   for (let i = 0; i < game.state.totalFrames; i++) {
     const action = i === 0 ? 'buy' : (i === 1 ? 'sell' : 'skip');

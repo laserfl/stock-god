@@ -108,9 +108,10 @@
         <div><label>开始日期（第 1 根）</label><input id="fStart" placeholder="2020-01-06"></div>
         <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2020-01-10"></div>
         <div><label>背景 K 线根数</label><input id="fBefore" type="number" min="10" max="60" value="20"></div>
+        <div><label>提示次数</label><input id="fHints" type="number" min="0" max="10" value="3"><div class="hint">解锁 MACD/KDJ 等指标消耗 1 次；K/VOL/MA 默认免费。</div></div>
 
         <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="例如：2,1,3,2,5"><div class="hint">数组长度就是跳数；根数之和必须等于时间窗口内的 K 线总数。</div></div>
-        <div class="span2"><label>展示指标</label><div class="indchecks" id="indChecks"></div></div>
+        <div class="span2"><label>可选指标（默认 K/VOL/MA 免费）</label><div class="indchecks" id="indChecks"></div><div class="hint">勾选的是玩家可花提示解锁的指标。</div></div>
 
         <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
       </div>
@@ -166,10 +167,10 @@ let levels = [];
 let current = null;      // {level, indicators, snapshot, play}
 let preview = null;      // market preview result
 let busy = false;
-const INDICATORS = ['MA', 'EXPMA', 'VOL', 'MACD', 'KDJ', 'BOLL', 'RSI'];
+const INDICATORS = ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'];
 
 function renderIndicatorChecks(selected) {
-  const set = new Set((selected || ['MA', 'VOL']).map(s => String(s).toUpperCase()));
+  const set = new Set((selected || []).map(s => String(s).toUpperCase()).filter(s => INDICATORS.includes(s)));
   $('indChecks').innerHTML = INDICATORS.map(name =>
     '<label><input type="checkbox" value="' + name + '"' + (set.has(name) ? ' checked' : '') + '>' + name + '</label>'
   ).join('');
@@ -303,6 +304,7 @@ function fillForm(l) {
   $('fStart').value = l.start || '';
   $('fEnd').value = l.end || '';
   $('fBefore').value = l.before || 20;
+  $('fHints').value = l.hints === undefined ? 3 : l.hints;
   $('fStepBars').value = (l.stepBars || []).join(',') || '1,1,1,1,1';
   renderIndicatorChecks(l.indicators);
 }
@@ -312,9 +314,9 @@ function newLevel() {
   preview = null;
   currentLevelId = null;
   const next = 'L' + String(levels.length + 1).padStart(3, '0');
-  fillForm({ id: next, name: '', pattern: '', note: '', start: '', end: '', before: 20, stepBars: [], indicators: ['MA', 'VOL'], source: {} });
+  fillForm({ id: next, name: '', pattern: '', note: '', start: '', end: '', before: 20, hints: 3, stepBars: [], indicators: ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'], source: {} });
   $('fStepBars').value = '';
-  renderIndicatorChecks(['MA', 'VOL']);
+  renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
   $('fCode').value = '600519';
   $('stockBadge').textContent = '未选择数据';
   $('dataMeta').textContent = '尚未抓取数据。';
@@ -365,7 +367,6 @@ async function saveLevel() {
   const stepBars = parseStepBars($('fStepBars').value);
   if (stepBars === false || !stepBars) return status('每跳根数必须填写，逗号分隔', 'err');
   const selected = selectedIndicators();
-  if (!selected.length) return status('至少选择一个展示指标', 'err');
   setBusy(true);
   status('保存中…');
   try {
@@ -376,6 +377,7 @@ async function saveLevel() {
       start: current.level.start,
       end: current.level.end,
       before: current.level.before,
+      hints: current.level.hints,
       frames: current.level.frames,
       stepBars: current.level.stepBars,
       indicators: current.level.indicators,
@@ -392,6 +394,7 @@ async function saveLevel() {
       start: base.start,
       end: base.end,
       before: Number($('fBefore').value || base.before || 20),
+      hints: Math.max(0, Math.min(10, Number($('fHints').value || 0))),
       frames: stepBars.length,
       stepBars,
       indicators: selected,
@@ -561,7 +564,7 @@ function drawChart(candles, play) {
 
 $('btnLogin').onclick = login;
 $('pwd').onkeydown = e => { if (e.key === 'Enter') login(); };
-renderIndicatorChecks();
+renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
 ['fCode', 'fStart', 'fEnd', 'fBefore', 'fStepBars'].forEach(id => {
   $(id).addEventListener('input', () => {
     if (preview) {

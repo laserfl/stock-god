@@ -188,7 +188,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
   };
 }
 
-function buildLevel({ id, name, pattern, note, preview, before, indicators: selectedIndicators }) {
+function buildLevel({ id, name, pattern, note, preview, before, hints = 3, indicators: selectedIndicators }) {
   const bars = preview.stepBars || defaultStepBars((preview.play || []).length || preview.frames || 5, preview.frames || 5);
   return {
     id,
@@ -198,9 +198,10 @@ function buildLevel({ id, name, pattern, note, preview, before, indicators: sele
     start: preview.start,
     end: preview.end,
     before: Number(before || preview.before),
+    hints: Math.max(0, Math.floor(Number(hints) || 0)),
     frames: bars.length,
     stepBars: bars,
-    indicators: selectedIndicators || ['MA', 'VOL'],
+    indicators: selectedIndicators || ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'],
     source: { code: preview.code, name: preview.stockName, market: preview.symbol.slice(0, 2) === 'sh' ? '沪市' : '深市' },
     candles: preview.candles
   };

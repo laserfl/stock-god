@@ -183,8 +183,11 @@ function createApp(options = {}) {
         throw Object.assign(new Error(`K 线高低价矛盾: ${c.date}`), { status: 400 });
       }
     }
-    if (!Array.isArray(level.indicators) || !level.indicators.length) {
-      throw Object.assign(new Error('至少选择一个展示指标'), { status: 400 });
+    if (!Array.isArray(level.indicators)) {
+      throw Object.assign(new Error('indicators 必须是数组'), { status: 400 });
+    }
+    if (Number(level.hints) < 0 || Number(level.hints) > 10) {
+      throw Object.assign(new Error('提示次数必须在 0~10'), { status: 400 });
     }
     try {
       engine.sliceLevel(level); // 校验 start/end/背景/每跳根数/总根数
@@ -286,6 +289,28 @@ function createApp(options = {}) {
       const run = engine.createRun(level, user.openid);
       store.saveRun(run);
       return send(res, 200, engine.startPayload(run, level));
+    }
+
+    if (req.method === 'POST' && path === '/api/run/hint') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const run = store.getRun(body.runId);
+      if (!run || run.openid !== user.openid) return send(res, 404, { error: '对局不存在' });
+      const level = store.getLevel(run.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在' });
+      const name = String(body.indicator || '').toUpperCase();
+      const optional = (level.indicators || []).filter(x => !['MA', 'VOL', 'K'].includes(x));
+      if (!optional.includes(name)) return send(res, 400, { error: '该关卡没有这个可选指标' });
+      run.unlocked = run.unlocked || [];
+      if (run.unlocked.includes(name)) {
+        return send(res, 200, { hints: run.hints, unlocked: run.unlocked, free: true });
+      }
+      if (Number(run.hints || 0) <= 0) return send(res, 409, { error: '提示次数不足', code: 'HINT_EMPTY' });
+      run.hints = Number(run.hints) - 1;
+      run.unlocked.push(name);
+      store.saveRun(run);
+      return send(res, 200, { hints: run.hints, unlocked: run.unlocked, free: false });
     }
 
     if (req.method === 'POST' && path === '/api/run/step') {

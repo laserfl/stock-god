@@ -14,7 +14,7 @@ const levels = [{
   name: '多根步组',
   stepBars: [2, 1, 1, 1],
   frames: 4,
-  indicators: ['MA']
+  indicators: ['MACD', 'KDJ']
 }];
 fs.writeFileSync(path.join(TMP, 'levels.json'), JSON.stringify(levels, null, 2));
 
@@ -46,7 +46,16 @@ async function req(method, pathname, body, token) {
   assert.equal(start.status, 200, JSON.stringify(start.json));
   assert.equal(start.json.totalFrames, 4);
   assert.equal(start.json.group.length, 2);
+  assert.equal(start.json.hints, 3);
   const runId = start.json.runId;
+
+  const hint = await req('POST', '/api/run/hint', { runId, indicator: 'MACD' }, token);
+  assert.equal(hint.status, 200, JSON.stringify(hint.json));
+  assert.equal(hint.json.hints, 2);
+  assert.ok(hint.json.unlocked.includes('MACD'));
+  const hintAgain = await req('POST', '/api/run/hint', { runId, indicator: 'MACD' }, token);
+  assert.equal(hintAgain.json.hints, 2);
+  assert.equal(hintAgain.json.free, true);
 
   const buy = await req('POST', '/api/run/step', { runId, frame: 1, action: 'buy' }, token);
   assert.equal(buy.json.frame, 2);
