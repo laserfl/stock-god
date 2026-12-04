@@ -306,7 +306,7 @@ class Game {
     this.strokeRound(14, 12, 34, 34, 10, '#34456b');
     this.text('🐻', 22, 18, 18, C.white);
     this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
-    this.text('看历史 K 线 · 做 5 次选择', 56, 36, 11, C.muted);
+    this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 次选择', 56, 36, 11, C.muted);
     const label = this.cfg.maintenance ? '维护中' : '抖音版';
     const pw = 46;
     this.fillRound(W - 14 - pw, 19, pw, 22, 11, '#16203a');
@@ -515,7 +515,7 @@ class Game {
     ctx.fillStyle = 'rgba(5,8,16,.82)';
     ctx.fillRect(0, 0, W, H);
     const cw = Math.min(W - 36, 350);
-    const ch = 354;
+    const ch = 388;
     const x = (W - cw) / 2, y = Math.max(30, (H - ch) / 2);
     const g = ctx.createLinearGradient(0, y, 0, y + ch);
     g.addColorStop(0, '#141e35'); g.addColorStop(1, '#0d1424');
@@ -547,10 +547,17 @@ class Game {
     this.wrap(note, cw - 36, 11).slice(0, 3).forEach((l, i) =>
       this.text(l, x + 18, y + 212 + i * 16, 11, '#91a2c0'));
 
-    this.fillRound(x + 18, y + 275, cw - 36, 43, 11, C.gold);
-    this.hit.again = { x: x + 18, y: y + 275, w: cw - 36, h: 43 };
-    this.text('再来一局', W / 2, y + 288, 15, '#1a1400', 'center', 'bold');
-    this.text('本局收益只用于娱乐计分', W / 2, y + 326, 10, C.dim, 'center');
+    this.fillRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#1b2438');
+    this.strokeRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#35486f');
+    this.hit.again = { x: x + 18, y: y + 285, w: (cw - 50) / 2, h: 43 };
+    this.text('再玩本关', x + 18 + (cw - 50) / 4, y + 298, 14, '#dbe4f5', 'center', 'bold');
+
+    this.fillRound(x + 32 + (cw - 50) / 2, y + 285, (cw - 50) / 2, 43, 11, C.gold);
+    this.hit.next = { x: x + 32 + (cw - 50) / 2, y: y + 285, w: (cw - 50) / 2, h: 43 };
+    const nextLabel = this.levelIndex + 1 < this.levels.length ? '下一关' : '回到第 1 关';
+    this.text(nextLabel, x + 32 + (cw - 50) / 2 + (cw - 50) / 4, y + 298, 14, '#1a1400', 'center', 'bold');
+
+    this.text('本局收益只用于娱乐计分', W / 2, y + 352, 10, C.dim, 'center');
   }
 
   drawError() {
@@ -585,6 +592,9 @@ class Game {
     if (this.result) {
       if (this.inside(this.hit.again, x, y)) {
         this.startLevel(this.state.level.id);
+      } else if (this.inside(this.hit.next, x, y)) {
+        const nextIndex = (this.levelIndex + 1) % this.levels.length;
+        this.startLevel(this.levels[nextIndex].id);
       }
       return;
     }
