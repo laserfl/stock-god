@@ -2,7 +2,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
-const { Store } = require('./store');
+const { Store, normalizeStepBars } = require('./store');
 const engine = require('./engine');
 const market = require('./market');
 const indicators = require('./indicators');
@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.2.0';
+const VERSION = '0.4.0';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 
@@ -172,6 +172,7 @@ function createApp(options = {}) {
   function validateLevel(level) {
     if (!level || typeof level !== 'object') throw Object.assign(new Error('level 必须是对象'), { status: 400 });
     if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
+    normalizeStepBars(level);
     if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
     if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
     for (const c of level.candles) {
@@ -182,7 +183,15 @@ function createApp(options = {}) {
         throw Object.assign(new Error(`K 线高低价矛盾: ${c.date}`), { status: 400 });
       }
     }
-    engine.sliceLevel(level); // 校验 start/end/背景/帧数
+    if (!Array.isArray(level.indicators) || !level.indicators.length) {
+      throw Object.assign(new Error('至少选择一个展示指标'), { status: 400 });
+    }
+    try {
+      engine.sliceLevel(level); // 校验 start/end/背景/每跳根数/总根数
+    } catch (e) {
+      e.status = 400;
+      throw e;
+    }
   }
 
   async function route(req, res) {
@@ -294,8 +303,8 @@ function createApp(options = {}) {
         return send(res, 409, { error: '对局已结束' });
       }
 
-      if (Number(body.frame) !== run.frameIndex + 1) {
-        return send(res, 409, { error: '帧号不匹配', expected: run.frameIndex + 1 });
+      if (Number(body.frame) !== run.stepIndex + 1) {
+        return send(res, 409, { error: '帧号不匹配', expected: run.stepIndex + 1 });
       }
 
       try {
@@ -306,11 +315,15 @@ function createApp(options = {}) {
           return send(res, 200, { done: true, result: engine.resultPayload(result, level, run) });
         }
         store.saveRun(run);
+        const group = engine.groupOf(run) || [];
         return send(res, 200, {
           done: false,
-          frame: run.frameIndex + 1,
-          totalFrames: run.play.length,
-          candle: engine.publicCandle(run.play[run.frameIndex]),
+          frame: run.stepIndex + 1,
+          totalFrames: run.stepBars.length,
+          totalBars: run.totalBars,
+          stepBars: run.stepBars,
+          group: group.map(engine.publicCandle),
+          candle: group.length ? engine.publicCandle(group[0]) : null,
           portfolio: engine.portfolio(run)
         });
       } catch (e) {
@@ -396,7 +409,7 @@ function createApp(options = {}) {
           start: body.start,
           end: body.end,
           before: body.before,
-          frames: 5,
+          stepBars: body.stepBars,
           dataDir: store.dataDir
         });
         return send(res, 200, data);
@@ -406,7 +419,7 @@ function createApp(options = {}) {
         const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
         const level = store.getLevel(id);
         if (!level) return send(res, 404, { error: '关卡不存在' });
-        const win = market.sliceWindow(level.candles, level.start, level.end, level.before, level.frames || 5);
+        const win = market.sliceWindow(level.candles, level.start, level.end, level.before, level.stepBars);
         return send(res, 200, {
           level,
           indicators: indicators.computeAll(level.candles),
@@ -416,7 +429,9 @@ function createApp(options = {}) {
       }
 
       if (req.method === 'GET' && path === '/api/admin/levels') {
-        return send(res, 200, { levels: store.levels });
+        return send(res, 200, {
+          levels: store.levels.map(({ candles, ...rest }) => ({ ...rest, totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) => a + b, 0) : rest.frames }))
+        });
       }
 
       if (req.method === 'POST' && path === '/api/admin/levels') {

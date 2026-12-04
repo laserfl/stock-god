@@ -50,14 +50,46 @@ function validate(candles) {
   }
 }
 
-function sliceWindow(candles, start, end, before, frames = 5) {
+function defaultStepBars(totalBars, steps = 5) {
+  const total = Math.max(1, Number(totalBars) || 1);
+  const n = Math.min(Math.max(1, Number(steps) || 5), total);
+  const base = Math.floor(total / n);
+  const rem = total % n;
+  return Array.from({ length: n }, (_, i) => base + (i < rem ? 1 : 0));
+}
+
+function normalizeStepBars(stepBars, totalBars) {
+  if (typeof stepBars === 'string') {
+    stepBars = stepBars.split(/[,，\s]+/).filter(Boolean).map(Number);
+  }
+  if (Array.isArray(stepBars) && stepBars.length) {
+    return stepBars.map(n => Math.max(1, Math.floor(Number(n) || 1)));
+  }
+  // 兼容旧调用：传一个数字时，视为“几个决策帧”，每帧 1 根。
+  if (Number.isInteger(stepBars) && stepBars > 0) {
+    return Array.from({ length: stepBars }, () => 1);
+  }
+  return defaultStepBars(totalBars, 5);
+}
+
+function sliceWindow(candles, start, end, before, stepBars) {
   const a = candles.findIndex(c => c.date >= start);
-  const b = candles.findIndex(c => c.date >= end);
-  if (a < 0 || b < a) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  if (a < 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  let b = -1;
+  for (let i = a; i < candles.length; i++) {
+    if (candles[i].date <= end) b = i;
+    else break;
+  }
+  if (b < a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
   const play = candles.slice(a, b + 1);
-  if (play.length !== frames) throw Object.assign(new Error(`决策窗口应为 ${frames} 根，实际 ${play.length} 根；请调整 start/end`), { status: 400 });
+  const bars = normalizeStepBars(stepBars, play.length);
+  if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
+  const total = bars.reduce((x, y) => x + y, 0);
+  if (total !== play.length) {
+    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}，当前 ${total}`), { status: 400 });
+  }
   if (a < before) throw Object.assign(new Error(`历史背景不足 ${before} 根，请把 start 往后挪或减少 before`), { status: 400 });
-  return { a, b, beforeN: before, play, history: candles.slice(a - before, a) };
+  return { a, b, beforeN: before, play, history: candles.slice(a - before, a), stepBars: bars, totalBars: play.length };
 }
 
 function guessPattern(seg) {
@@ -99,7 +131,7 @@ async function fetchRaw(code, start, end, before) {
   return { symbol, name, rows };
 }
 
-async function preview({ code, start, end, before = 20, frames = 5, dataDir }) {
+async function preview({ code, start, end, before = 20, frames = 5, stepBars, dataDir }) {
   if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('股票代码必须是 6 位数字'), { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Object.assign(new Error('日期格式必须是 YYYY-MM-DD'), { status: 400 });
   if (start > end) throw Object.assign(new Error('start 不能晚于 end'), { status: 400 });
@@ -114,7 +146,7 @@ async function preview({ code, start, end, before = 20, frames = 5, dataDir }) {
   }
   const parsed = parseRows(raw.rows, code, raw.name);
   validate(parsed.candles);
-  const win = sliceWindow(parsed.candles, start, end, beforeN, frames);
+  const win = sliceWindow(parsed.candles, start, end, beforeN, stepBars);
   const allIndicators = indicators.computeAll(parsed.candles);
   const snap = indicators.snapshot(parsed.candles.slice(0, win.b + 1));
   const pattern = guessPattern(win.play);
@@ -129,6 +161,7 @@ async function preview({ code, start, end, before = 20, frames = 5, dataDir }) {
       start,
       end,
       before: beforeN,
+      stepBars: win.stepBars,
       fetchedAt: new Date().toISOString(),
       source: 'web.ifzq.gtimg.cn 不复权日K',
       candles: parsed.candles
@@ -142,7 +175,9 @@ async function preview({ code, start, end, before = 20, frames = 5, dataDir }) {
     start,
     end,
     before: beforeN,
-    frames,
+    frames: win.stepBars.length,
+    stepBars: win.stepBars,
+    totalBars: win.totalBars,
     candles: parsed.candles,
     history: win.history,
     play: win.play,
@@ -153,7 +188,8 @@ async function preview({ code, start, end, before = 20, frames = 5, dataDir }) {
   };
 }
 
-function buildLevel({ id, name, pattern, note, preview, before }) {
+function buildLevel({ id, name, pattern, note, preview, before, indicators: selectedIndicators }) {
+  const bars = preview.stepBars || defaultStepBars((preview.play || []).length || preview.frames || 5, preview.frames || 5);
   return {
     id,
     name: String(name || preview.suggestedName).slice(0, 20),
@@ -162,10 +198,12 @@ function buildLevel({ id, name, pattern, note, preview, before }) {
     start: preview.start,
     end: preview.end,
     before: Number(before || preview.before),
-    frames: preview.frames,
+    frames: bars.length,
+    stepBars: bars,
+    indicators: selectedIndicators || ['MA', 'VOL'],
     source: { code: preview.code, name: preview.stockName, market: preview.symbol.slice(0, 2) === 'sh' ? '沪市' : '深市' },
     candles: preview.candles
   };
 }
 
-module.exports = { preview, buildLevel, sliceWindow, parseRows, validate, guessPattern, symbolOf };
+module.exports = { preview, buildLevel, sliceWindow, parseRows, validate, guessPattern, symbolOf, defaultStepBars };

@@ -48,10 +48,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(1200);
   assert(!game.error, 'boot error: ' + game.error);
   assert(game.state && game.state.runId, 'run not started');
-  assert(game.state.visible.length === game.state.historyN + 1, 'initial visible count wrong');
+  assert(game.state.visible.length === game.state.historyN + game.state.group.length, 'initial visible count wrong');
   assert(game.hit.buy && game.hit.skip, 'buy/skip buttons not drawn');
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < game.state.totalFrames; i++) {
     const action = i === 0 ? 'buy' : (i === 1 ? 'sell' : 'skip');
     game.act(action);
     await wait(350);

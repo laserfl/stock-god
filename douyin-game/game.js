@@ -153,14 +153,17 @@ class Game {
         level: r.level,
         history: r.history || [],
         historyN: (r.history || []).length,
-        visible: (r.history || []).concat([r.candle]),
+        visible: (r.history || []).concat(r.group || [r.candle]),
+        group: r.group || [r.candle],
         frame: r.frame || 1,
         totalFrames: r.totalFrames || 5,
+        stepBars: r.stepBars || [1, 1, 1, 1, 1],
+        totalBars: r.totalBars || (r.group || []).length,
         portfolio: r.portfolio,
         result: null
       };
       this.levelIndex = Math.max(0, this.levels.findIndex(l => l.id === r.level.id));
-      this.log = '第 1 帧：看这根 K 线，决定买、卖，还是跳过。';
+      this.log = '第 1 跳：看这 ' + (r.group || []).length + ' 根 K 线，决定买、卖，还是跳过。';
       this.busy = false;
       this.draw();
     } catch (e) {
@@ -188,10 +191,11 @@ class Game {
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
-        if (r.candle) this.state.visible.push(r.candle);
+        const group = r.group || (r.candle ? [r.candle] : []);
+        if (group.length) this.state.visible = this.state.visible.concat(group);
         const name = { buy: '买入', sell: '卖出', skip: '跳过' }[action] || action;
         const last = this.state.visible[this.state.visible.length - 1];
-        this.log = '第 ' + (r.frame - 1) + ' 帧：' + name + ' @ ' + fmt(last.close) +
+        this.log = '第 ' + (r.frame - 1) + ' 跳：' + name + ' @ ' + fmt(last.close) +
           '，总资产 ' + fmt(r.portfolio.equity);
       }
     }).catch(e => {
@@ -306,7 +310,7 @@ class Game {
     this.strokeRound(14, 12, 34, 34, 10, '#34456b');
     this.text('🐻', 22, 18, 18, C.white);
     this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
-    this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 次选择', 56, 36, 11, C.muted);
+    this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 跳决策', 56, 36, 11, C.muted);
     const label = this.cfg.maintenance ? '维护中' : '抖音版';
     const pw = 46;
     this.fillRound(W - 14 - pw, 19, pw, 22, 11, '#16203a');
@@ -326,7 +330,7 @@ class Game {
     this.strokeRound(W - 15 - tw, y + 1, tw, 20, 6, '#2a3754');
     this.text(tag, W - 15 - tw / 2, y + 5, 10, '#9fb0cf', 'center');
     const meta = this.state
-      ? (pattern + ' ｜ 背景 ' + this.state.historyN + ' 根 + 决策 ' + this.state.totalFrames + ' 帧')
+      ? (pattern + ' ｜ 背景 ' + this.state.historyN + ' 根 + 决策 ' + this.state.totalFrames + ' 跳')
       : '正在准备历史行情';
     this.text(meta, 15, y + 27, 10, C.muted);
   }
@@ -398,6 +402,19 @@ class Game {
     }
     ctx.globalAlpha = 1;
 
+    // 用虚线标出每一跳的边界，方便看出“这一跳包含几根 K 线”。
+    const bars = (this.state && this.state.stepBars) || [];
+    let stop = histN;
+    for (let i = 0; i < bars.length; i++) {
+      stop += bars[i];
+      if (stop >= n) break;
+      const bx = px(stop - 1) + 4;
+      ctx.strokeStyle = 'rgba(247,201,72,.22)';
+      ctx.setLineDash && ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(bx, y + padT); ctx.lineTo(bx, y + h - padB); ctx.stroke();
+      ctx.setLineDash && ctx.setLineDash([]);
+    }
+
     const closes = cs.map(c => c.close);
     function ma(period) {
       const out = [];
@@ -408,6 +425,14 @@ class Game {
         out.push(i >= period - 1 ? sum / period : null);
       }
       return out;
+    }
+    function ema(period) {
+      const k = 2 / (period + 1);
+      let prev = closes[0];
+      return closes.map((v, i) => {
+        prev = i === 0 ? v : v * k + prev * (1 - k);
+        return prev;
+      });
     }
     function line(vals, color) {
       ctx.strokeStyle = color;
@@ -421,8 +446,19 @@ class Game {
       }
       ctx.stroke();
     }
-    line(ma(5), 'rgba(247,201,72,.85)');
-    line(ma(10), 'rgba(110,168,255,.7)');
+    const inds = (this.state && this.state.level && this.state.level.indicators) || ['MA', 'VOL'];
+    const legend = [];
+    if (inds.includes('MA')) {
+      line(ma(5), 'rgba(247,201,72,.85)');
+      line(ma(10), 'rgba(110,168,255,.7)');
+      line(ma(20), 'rgba(190,120,255,.62)');
+      legend.push(['MA5', 'rgba(247,201,72,.9)'], ['MA10', 'rgba(110,168,255,.85)'], ['MA20', 'rgba(190,120,255,.8)']);
+    }
+    if (inds.includes('EXPMA')) {
+      line(ema(12), 'rgba(255,160,80,.8)');
+      line(ema(26), 'rgba(120,220,220,.75)');
+      legend.push(['EMA12', 'rgba(255,160,80,.9)'], ['EMA26', 'rgba(120,220,220,.85)']);
+    }
 
     ctx.fillStyle = 'rgba(150,168,198,.66)';
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
@@ -434,8 +470,12 @@ class Game {
 
     ctx.textAlign = 'left';
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
-    ctx.fillStyle = 'rgba(247,201,72,.9)'; ctx.fillText('MA5', x + padL + 2, y + 5);
-    ctx.fillStyle = 'rgba(110,168,255,.85)'; ctx.fillText('MA10', x + padL + 34, y + 5);
+    let lx = x + padL + 2;
+    legend.forEach(([label, color]) => {
+      ctx.fillStyle = color;
+      ctx.fillText(label, lx, y + 5);
+      lx += label.length * 6 + 8;
+    });
   }
 
   drawDots(y) {

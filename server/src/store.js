@@ -35,6 +35,23 @@ function defaultDb() {
   };
 }
 
+function normalizeStepBars(level) {
+  const legacyFrames = Math.max(1, Number(level.frames || 5));
+  if (typeof level.stepBars === 'string') {
+    level.stepBars = level.stepBars.split(/[,，\s]+/).filter(Boolean).map(Number);
+  }
+  if (!Array.isArray(level.stepBars) || !level.stepBars.length) {
+    level.stepBars = new Array(legacyFrames).fill(1);
+  }
+  level.stepBars = level.stepBars.map(n => Math.max(1, Math.floor(Number(n) || 1)));
+  level.frames = level.stepBars.length;
+  if (!Array.isArray(level.indicators) || !level.indicators.length) {
+    level.indicators = ['MA', 'VOL'];
+  }
+  level.indicators = level.indicators.map(s => String(s).toUpperCase()).slice(0, 8);
+  return level;
+}
+
 class Store {
   constructor({ dataDir, levelsFile }) {
     this.dataDir = path.resolve(dataDir);
@@ -55,6 +72,7 @@ class Store {
     if (!Array.isArray(this.levels) || !this.levels.length) {
       throw new Error(`关卡库为空或不存在: ${this.levelsFile}`);
     }
+    this.levels.forEach(normalizeStepBars);
     this.saveDb();
     return this;
   }
@@ -74,11 +92,15 @@ class Store {
       pattern: l.pattern,
       note: l.note,
       frames: l.frames,
-      before: l.before
+      before: l.before,
+      stepBars: l.stepBars,
+      totalBars: l.stepBars.reduce((a, b) => a + b, 0),
+      indicators: l.indicators
     };
   }
 
   upsertLevel(level) {
+    normalizeStepBars(level);
     const idx = this.levels.findIndex(l => l.id === level.id);
     if (idx >= 0) this.levels[idx] = level;
     else this.levels.push(level);
@@ -155,4 +177,4 @@ class Store {
   }
 }
 
-module.exports = { Store, defaultDb, writeJsonAtomic, readJson };
+module.exports = { Store, defaultDb, writeJsonAtomic, readJson, normalizeStepBars };

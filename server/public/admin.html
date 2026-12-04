@@ -53,6 +53,9 @@
   .ind .k{font-size:9px;color:var(--muted)} .ind .v{font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
   .config card{margin-top:0}
   .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .indchecks{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
+  .indchecks label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 7px;border:1px solid #2a3754;border-radius:7px;background:#0b1220;color:#c7d3ea;font-size:11px;cursor:pointer}
+  .indchecks input{width:auto;margin:0}
   .check{display:flex;gap:6px;align-items:center;font-size:12px;color:#c7d3ea}
   .check input{width:auto}
   .login{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:grid;place-items:center;z-index:30}
@@ -73,7 +76,7 @@
   <aside>
     <div class="brand">
       <div class="logo">🐻</div>
-      <div><h1>牛熊闯关</h1><p>管理后台 · v0.2</p></div>
+      <div><h1>牛熊闯关</h1><p>管理后台 · v0.3</p></div>
     </div>
     <div class="stats">
       <div class="stat"><div class="k">玩家</div><div class="v" id="statUsers">-</div></div>
@@ -102,9 +105,12 @@
         <div class="span2"><label>形态标签</label><input id="fPattern" placeholder="五连阳 · 上升通道"></div>
 
         <div><label>股票代码</label><input id="fCode" placeholder="600519" maxlength="6"></div>
-        <div><label>开始日期（第 1 帧）</label><input id="fStart" placeholder="2020-01-06"></div>
-        <div><label>结束日期（第 5 帧）</label><input id="fEnd" placeholder="2020-01-10"></div>
+        <div><label>开始日期（第 1 根）</label><input id="fStart" placeholder="2020-01-06"></div>
+        <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2020-01-10"></div>
         <div><label>背景 K 线根数</label><input id="fBefore" type="number" min="10" max="60" value="20"></div>
+
+        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="例如：2,1,3,2,5"><div class="hint">数组长度就是跳数；根数之和必须等于时间窗口内的 K 线总数。</div></div>
+        <div class="span2"><label>展示指标</label><div class="indchecks" id="indChecks"></div></div>
 
         <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
       </div>
@@ -160,6 +166,26 @@ let levels = [];
 let current = null;      // {level, indicators, snapshot, play}
 let preview = null;      // market preview result
 let busy = false;
+const INDICATORS = ['MA', 'EXPMA', 'VOL', 'MACD', 'KDJ', 'BOLL', 'RSI'];
+
+function renderIndicatorChecks(selected) {
+  const set = new Set((selected || ['MA', 'VOL']).map(s => String(s).toUpperCase()));
+  $('indChecks').innerHTML = INDICATORS.map(name =>
+    '<label><input type="checkbox" value="' + name + '"' + (set.has(name) ? ' checked' : '') + '>' + name + '</label>'
+  ).join('');
+}
+
+function selectedIndicators() {
+  return Array.from(document.querySelectorAll('#indChecks input:checked')).map(el => el.value);
+}
+
+function parseStepBars(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const arr = raw.split(/[,，\s]+/).filter(Boolean).map(n => Number(n));
+  if (!arr.length || arr.some(n => !Number.isInteger(n) || n < 1)) return false;
+  return arr;
+}
 
 function toast(msg, ok) {
   const t = $('toast');
@@ -253,7 +279,7 @@ async function selectLevel(id) {
     drawChart(r.level.candles, r.play);
     renderIndicators(r.snapshot);
     $('stockBadge').textContent = (r.level.source?.name || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;
-    $('dataMeta').textContent = `K 线 ${r.level.candles.length} 根 · 背景 ${r.level.before} 根 · 决策 ${r.level.frames} 帧 · 标的 ${r.level.source?.code || '—'}`;
+    $('dataMeta').textContent = `K 线 ${r.level.stepBars ? r.level.stepBars.reduce((a, b) => a + b, 0) : r.level.candles.length} 根 · 背景 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'}`;
     status('已载入 ' + r.level.id);
   } catch (e) {
     status(e.message, 'err');
@@ -277,6 +303,8 @@ function fillForm(l) {
   $('fStart').value = l.start || '';
   $('fEnd').value = l.end || '';
   $('fBefore').value = l.before || 20;
+  $('fStepBars').value = (l.stepBars || []).join(',') || '1,1,1,1,1';
+  renderIndicatorChecks(l.indicators);
 }
 
 function newLevel() {
@@ -284,7 +312,9 @@ function newLevel() {
   preview = null;
   currentLevelId = null;
   const next = 'L' + String(levels.length + 1).padStart(3, '0');
-  fillForm({ id: next, name: '', pattern: '', note: '', start: '', end: '', before: 20, source: {} });
+  fillForm({ id: next, name: '', pattern: '', note: '', start: '', end: '', before: 20, stepBars: [], indicators: ['MA', 'VOL'], source: {} });
+  $('fStepBars').value = '';
+  renderIndicatorChecks(['MA', 'VOL']);
   $('fCode').value = '600519';
   $('stockBadge').textContent = '未选择数据';
   $('dataMeta').textContent = '尚未抓取数据。';
@@ -299,6 +329,8 @@ async function doPreview() {
   const start = $('fStart').value.trim();
   const end = $('fEnd').value.trim();
   const before = Number($('fBefore').value || 20);
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false) return status('每跳根数必须是正整数，逗号分隔', 'err');
   if (!/^\d{6}$/.test(code)) return status('股票代码必须是 6 位数字', 'err');
   if (!start || !end) return status('开始/结束日期必填', 'err');
   setBusy(true);
@@ -306,13 +338,14 @@ async function doPreview() {
   try {
     const r = await api('/api/admin/market/preview', {
       method: 'POST',
-      body: JSON.stringify({ code, start, end, before })
+      body: JSON.stringify({ code, start, end, before, stepBars: stepBars || undefined })
     });
     preview = r;
+    $('fStepBars').value = r.stepBars.join(',');
     if (!$('fName').value.trim()) $('fName').value = r.suggestedName;
     if (!$('fPattern').value.trim()) $('fPattern').value = r.suggestedPattern;
     $('stockBadge').textContent = r.stockName + ' · ' + r.start + ' ~ ' + r.end;
-    $('dataMeta').textContent = `K 线 ${r.candles.length} 根 · 背景 ${r.before} 根 · 决策 ${r.play.length} 帧 · 标的 ${r.symbol}`;
+    $('dataMeta').textContent = `K 线 ${r.totalBars} 根 · 背景 ${r.before} 根 · 决策 ${r.stepBars.length} 跳（${r.stepBars.join('+')}） · 标的 ${r.symbol}`;
     drawChart(r.candles, r.play);
     renderIndicators(r.snapshot);
     status('抓取成功，可保存', 'ok');
@@ -329,6 +362,10 @@ async function saveLevel() {
   if (!/^L\d{3,6}$/.test(id)) return status('关卡 ID 必须形如 L001', 'err');
   if (!name) return status('关卡名称必填', 'err');
   if (!preview && !current) return status('先抓取数据，或先选择一个已有关卡', 'err');
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false || !stepBars) return status('每跳根数必须填写，逗号分隔', 'err');
+  const selected = selectedIndicators();
+  if (!selected.length) return status('至少选择一个展示指标', 'err');
   setBusy(true);
   status('保存中…');
   try {
@@ -340,6 +377,9 @@ async function saveLevel() {
       end: current.level.end,
       before: current.level.before,
       frames: current.level.frames,
+      stepBars: current.level.stepBars,
+      indicators: current.level.indicators,
+      totalBars: current.level.stepBars ? current.level.stepBars.reduce((a, b) => a + b, 0) : current.level.frames,
       candles: current.level.candles,
       suggestedName: current.level.name,
       suggestedPattern: current.level.pattern
@@ -352,7 +392,10 @@ async function saveLevel() {
       start: base.start,
       end: base.end,
       before: Number($('fBefore').value || base.before || 20),
-      frames: 5,
+      frames: stepBars.length,
+      stepBars,
+      indicators: selected,
+      totalBars: stepBars.reduce((a, b) => a + b, 0),
       source: {
         code: base.code,
         name: base.stockName,
@@ -518,7 +561,8 @@ function drawChart(candles, play) {
 
 $('btnLogin').onclick = login;
 $('pwd').onkeydown = e => { if (e.key === 'Enter') login(); };
-['fCode', 'fStart', 'fEnd', 'fBefore'].forEach(id => {
+renderIndicatorChecks();
+['fCode', 'fStart', 'fEnd', 'fBefore', 'fStepBars'].forEach(id => {
   $(id).addEventListener('input', () => {
     if (preview) {
       preview = null;

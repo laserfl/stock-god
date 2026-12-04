@@ -3,12 +3,22 @@ set -eu
 
 DATA_DIR="${DATA_DIR:-/data}"
 LEVELS_FILE="${LEVELS_FILE:-$DATA_DIR/levels.json}"
+SEED_VERSION="${LEVELS_SEED_VERSION:-1}"
+VERSION_FILE="$DATA_DIR/.levels_seed_version"
 
 mkdir -p "$DATA_DIR" "$DATA_DIR/market"
 
-# 首次启动时只播种关卡库，不播种测试用户/对局数据。
-if [ ! -f "$LEVELS_FILE" ] && [ -f /opt/application/seed/levels.json ]; then
+# 首次启动或种子版本变化时播种关卡库；日常重启不覆盖后台改过的关卡。
+NEED_SEED=0
+if [ ! -f "$LEVELS_FILE" ]; then
+  NEED_SEED=1
+elif [ "$(cat "$VERSION_FILE" 2>/dev/null || true)" != "$SEED_VERSION" ]; then
+  NEED_SEED=1
+fi
+
+if [ "$NEED_SEED" = "1" ] && [ -f /opt/application/seed/levels.json ]; then
   cp /opt/application/seed/levels.json "$LEVELS_FILE"
+  printf '%s' "$SEED_VERSION" > "$VERSION_FILE"
 fi
 
 exec node /opt/application/server/server.js

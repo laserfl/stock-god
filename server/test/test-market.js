@@ -46,6 +46,7 @@ const built = market.buildLevel({
   id: 'L999', name: '测试关卡', pattern: '测试形态',
   preview: {
     start: level.start, end: level.end, before: level.before, frames: 5,
+    stepBars: [1, 1, 1, 1, 1], totalBars: 5,
     candles: level.candles, code: '600519', stockName: '贵州茅台', symbol: 'sh600519'
   }
 });
