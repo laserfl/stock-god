@@ -3104,7 +3104,7 @@ class Game {
     }
     const st = this.state;
     const cs = st ? st.visible : [];
-    const stripW = 54; // 右侧只留一条放决策键的窄槽，按键贴在 K 线区右下角
+    const stripW = Math.round(w * 0.25); // 右侧 1/4 留白：放决策键，K 线只占左边 3/4
     const cw2 = w - stripW;
     if (!cs.length) {
       this.text('行情加载中…', x + cw2 / 2, y + h / 2 - 8, 12, this.ui().muted, 'center');
@@ -3398,7 +3398,7 @@ class Game {
     ctx.textAlign = 'left';
   }
 
-  // 决策键：贴在 K 线区右下角，只有「买/卖」和右箭头，不再用文字「跳过」
+  // 决策键：占用右侧 1/4 留白，两个小键横排在价格区右下方，不压 K 线
   drawDecisionStrip(boxX, boxW, cw2) {
     const st = this.state;
     if (!st) return;
@@ -3410,37 +3410,38 @@ class Game {
     const U = this.ui();
     const LT = U.light;
 
-    const bw = 44, bh = 34, gap = 9;
-    const bx = boxX + cw2 + 4;
-    const yArrow = g.mainTop + g.mainH - 8 - bh;
-    const yBuy = yArrow - gap - bh;
+    const bw = 38, bh = 28, gap = 8;
+    const stripLeft = boxX + cw2;
+    const stripW = boxX + boxW - stripLeft;
+    const totalW = bw * 2 + gap;
+    const bx = stripLeft + Math.max(3, (stripW - totalW) / 2);
+    const by = g.mainTop + g.mainH - 10 - bh;
 
-    // 主键：买 / 卖
     const cTop = holding ? '#4FA6D2' : '#F4725E';
     const cBot = holding ? '#2E93CC' : '#E0574F';
-    const fill = (yy, paint) => {
-      this.fillRound(bx + 1, yy + 3, bw, bh, 13, LT ? 'rgba(120,30,20,.16)' : 'rgba(10,4,28,.4)');
-      if (disabled) this.fillRound(bx, yy, bw, bh, 13, LT ? 'rgba(255,255,255,.80)' : 'rgba(255,255,255,.12)');
-      else if (typeof paint === 'string') this.fillRound(bx, yy, bw, bh, 13, paint);
+    const face = (x0, paint, light) => {
+      this.fillRound(x0 + 1, by + 3, bw, bh, 10, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
+      if (disabled) this.fillRound(x0, by, bw, bh, 10, LT ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.12)');
+      else if (light) this.fillRound(x0, by, bw, bh, 10, paint);
       else {
-        const grd = ctx.createLinearGradient(bx, yy, bx, yy + bh);
+        const grd = ctx.createLinearGradient(x0, by, x0, by + bh);
         grd.addColorStop(0, paint[0]); grd.addColorStop(1, paint[1]);
-        this.fillRound(bx, yy, bw, bh, 13, grd);
+        this.fillRound(x0, by, bw, bh, 10, grd);
       }
-      this.strokeRound(bx, yy, bw, bh, 13,
-        disabled ? 'rgba(150,146,142,.40)' : (typeof paint === 'string' ? 'rgba(232,64,44,.30)' : 'rgba(255,255,255,.92)'), 1.6);
+      this.strokeRound(x0, by, bw, bh, 10,
+        disabled ? 'rgba(150,146,142,.40)' : (light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)'), 1.5);
     };
 
-    fill(yBuy, [cTop, cBot]);
-    this.textM(holding ? '卖' : '买', bx + bw / 2, yBuy + bh / 2, 17,
+    face(bx, [cTop, cBot], false);
+    this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 15,
       disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
-    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 6, y: yBuy - 6, w: bw + 12, h: bh + 12 };
+    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
 
-    // 次键：右箭头 = 跳过着一段
-    fill(yArrow, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)');
-    this.textM('→', bx + bw / 2, yArrow + bh / 2, 24,
+    const ax = bx + bw + gap;
+    face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
+    this.textM('→', ax + bw / 2, by + bh / 2, 18,
       disabled ? (LT ? 'rgba(120,116,112,.50)' : 'rgba(255,255,255,.30)') : (LT ? '#E0574F' : C.text), 'center', 'bold');
-    if (!disabled) this.hit.skip = { x: bx - 6, y: yArrow - 6, w: bw + 12, h: bh + 12 };
+    if (!disabled) this.hit.skip = { x: ax - 5, y: by - 6, w: bw + 10, h: bh + 12 };
   }
 
   // 十字星：点/拖 K 线区，显示这一根的价格与日期
