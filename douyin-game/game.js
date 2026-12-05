@@ -1221,14 +1221,23 @@ class Game {
     ctx.fillText(String(str), x, y);
   }
 
-  // 真正的垂直居中：y 传中心线，不再靠 size/2 猜偏移
-  textM(str, cx, cy, size, color, align, weight) {
+  // 真正的视觉居中：用 alphabetic 基线 + 0.36em 补偿（CJK 字形中心约在基线上方 0.36em）
+  textM(str, cx, cy, size, color, align, weight, vOff) {
+    const off = vOff == null ? 0.36 : vOff;
     ctx.fillStyle = color || C.text;
     ctx.font = (weight || 'normal') + ' ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
     ctx.textAlign = align || 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(String(str), cx, cy);
-    ctx.textBaseline = 'top';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(String(str), cx, cy + size * off);
+  }
+
+  // 两个字的按钮，用全角空格把字撑开，别在按钮里挤成一小坨
+  fitLabel(label, w, size) {
+    const s = String(label == null ? '' : label);
+    if (s.length === 2 && w >= size * 3.6 && /^[\u4e00-\u9fa5]{2}$/.test(s)) {
+      return s[0] + '\u3000' + s[1];
+    }
+    return s;
   }
 
   // 闯关小游戏风格立体按钮：底部厚边 + 渐变面 + 顶部高光，文字严格上下左右居中
@@ -1250,7 +1259,8 @@ class Game {
       this.fillRound(x + 5, y + 4, w - 10, gh, Math.max(6, r - 4), gg);
     }
     if (opt.stroke !== false) this.strokeRound(x, y, w, face, r, opt.strokeColor || 'rgba(255,255,255,.86)', opt.lw || 2);
-    this.textM(label, x + w / 2, y + face / 2 + (opt.textDY || 0), opt.size || 14, opt.color || C.ink, 'center', 'bold');
+    const lblSize = opt.size || 14;
+    this.textM(this.fitLabel(label, w, lblSize), x + w / 2, y + face / 2 + (opt.textDY || 0), lblSize, opt.color || C.ink, 'center', 'bold');
   }
 
   // 小圆钮/圆角钮上的单字：严格居中
@@ -1323,7 +1333,7 @@ class Game {
     this.fillRound(x, y + 3, d, d, d / 2, 'rgba(16,7,42,.42)');
     this.fillRound(x, y, d, d, d / 2, o.fill || 'rgba(255,255,255,.14)');
     this.strokeRound(x, y, d, d, d / 2, o.stroke || 'rgba(255,255,255,.34)', 2);
-    this.textM(icon, x + d / 2, y + d / 2, o.iconSize || 18, o.color || C.text, 'center', 'bold');
+    this.textM(icon, x + d / 2, y + d / 2, o.iconSize || 18, o.color || C.text, 'center', 'bold', 0.5);
   }
 
   // 背景：深色行情屏，虚化的 K 线剪影 + 均线光带，不再是紫色底
@@ -2001,12 +2011,12 @@ class Game {
     const bw = 36;
     let bx = W - 10 - bw;
     // 齿轮不要外框，只留图标，垂直居中于标题行
-    this.textM('⚙️', bx + bw / 2, t + bw / 2, 21, C.text, 'center', 'normal');
+    this.textM('⚙️', bx + bw / 2, t + bw / 2, 21, C.text, 'center', 'normal', 0.5);
     this.hit.settings = { x: bx - 2, y: t, w: bw + 4, h: bw };
 
     if (!inSelect) {
       bx -= bw + 2;
-      this.textM('💡', bx + bw / 2, t + bw / 2, 19, C.text, 'center', 'normal');
+      this.textM('💡', bx + bw / 2, t + bw / 2, 19, C.text, 'center', 'normal', 0.5);
       this.pill(bx + bw - 17, t, 18, 15, String(hints), { fill: C.gold, size: 9, stroke: C.white, lw: 1 });
       this.hit.hints = { x: bx, y: t, w: bw, h: bw };
     }
@@ -2585,7 +2595,8 @@ class Game {
     this.fillRound(x, y, w, h - edge, 13, g);
     this.strokeRound(x, y, w, h - edge, 13, disabled ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.7)', 1.6);
     if (!disabled) this.hit[id] = { x, y, w, h };
-    this.textM(label, x + w / 2, y + (h - edge) / 2, 15, disabled ? 'rgba(255,255,255,.42)' : C.white, 'center', 'bold');
+    const size = 15;
+    this.textM(this.fitLabel(label, w, size), x + w / 2, y + (h - edge) / 2, size, disabled ? 'rgba(255,255,255,.42)' : C.white, 'center', 'bold');
   }
 
   drawControls(y) {
