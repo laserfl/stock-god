@@ -76,7 +76,7 @@
     }),
     getFileSystemManager: () => ({ writeFileSync() {}, readFileSync() { return ''; } }),
     getGameRecorderManager: () => ({ onStart() {}, onStop() {}, onError() {}, start() {}, stop() {}, clipVideo() {} }),
-    login: o => o && o.success && o.success({ code: 'preview-code' }),
+    login: o => o && o.success && o.success({ code: 'preview-code' + (new URLSearchParams(location.search).get('u') || '') }),
     request: o => {
       const opt = { method: o.method || 'GET', headers: o.header || {} };
       if (o.data && opt.method !== 'GET' && opt.method !== 'HEAD') { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(o.data); }
