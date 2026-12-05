@@ -153,6 +153,7 @@
           }
           g.levels = list;
           g.selectPage = Number(q.get('page') || 0);
+          g.scene = 'select';
           g.draw();
         }
         return;
@@ -184,6 +185,36 @@
         }
       }
     }, 2200);
+  })();
+</script>
+<script>
+  // 预览用（无头截图）：?scale=2 放大显示；?scene=select 直接进选关；?seq=195,416;195,300 依次点击
+  (function () {
+    const q = new URLSearchParams(location.search);
+    const sc = Number(q.get('scale') || 0);
+    if (sc > 0) {
+      const st = document.getElementById('stage');
+      st.style.transform = 'scale(' + sc + ')';
+      st.style.transformOrigin = 'top center';
+    }
+    const scene = q.get('scene');
+    const seq = q.get('seq');
+    if (!scene && !seq) return;
+    const wait = ms => new Promise(r => setTimeout(r, ms));
+    setTimeout(async () => {
+      const g = window.__game;
+      if (!g) return;
+      if (scene === 'select') { g.openSelect(); await wait(900); }
+      if (seq) {
+        const pts = String(seq).split(';');
+        for (const p of pts) {
+          const [x, y] = p.split(',').map(Number);
+          if (window.__tap) window.__tap(x, y);
+          await wait(Number(q.get('gap') || 700));
+        }
+      }
+      g.draw();
+    }, Number(q.get('delay') || 2400));
   })();
 </script>
 </body>
