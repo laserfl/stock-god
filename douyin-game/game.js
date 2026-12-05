@@ -46,6 +46,110 @@ const C = {
   ink: '#20123f', mint: '#bfffe6'
 };
 
+// ===== 视觉方案（0.9.9 提供 5 版供选择，选定后统一铺开） =====
+const STYLES = [
+  {
+    id: 1, key: 'neon', name: '霓虹终端',
+    text: '#dbe9f7', muted: 'rgba(219,233,247,.55)', accent: '#40e0ff',
+    title: { fillTop: '#f2feff', fillBottom: '#35d6f5', stroke: 3.0, strokeColor: 'rgba(2,14,24,.92)' },
+    bar: { top: 'rgba(16,40,60,.92)', bottom: 'rgba(6,18,30,.94)', stroke: 'rgba(64,224,255,.30)' },
+    card: {
+      r: 12, edge: 0, gloss: false, lw: 1.4,
+      fill: { done: ['#0c1a2a', '#07121e'], cur: ['#0e2833', '#081820'], locked: ['rgba(255,255,255,.035)', 'rgba(255,255,255,.015)'] },
+      stroke: { done: 'rgba(64,224,255,.30)', cur: 'rgba(64,224,255,.95)', locked: 'rgba(255,255,255,.10)' },
+      nameCol: { done: '#dbe9f7', cur: '#eafeff', locked: 'rgba(219,233,247,.32)' },
+      chip: { mode: 'bracket', col: { done: '#5fe6ff', cur: '#7ff4ff', locked: 'rgba(255,255,255,.32)' } },
+      glow: { done: 0, cur: 14 }
+    },
+    num: {
+      family: '"Arial Narrow",Impact,"PingFang SC",sans-serif', weight: 300, skew: -0.06,
+      fill: { done: ['#c8f8ff', '#25a8c8'], cur: ['#ffffff', '#6fecff'], locked: ['#4d636f', '#33434d'] },
+      stroke: 0, glow: 'rgba(64,224,255,.9)', glowBlur: 12
+    },
+    btn: { style: 'ghost', r: 9, edge: 0, top: 'rgba(64,224,255,.14)', bottom: 'rgba(64,224,255,.03)', strokeColor: 'rgba(64,224,255,.72)', color: '#cdf8ff', lw: 1.4, gloss: false }
+  },
+  {
+    id: 2, key: 'candy', name: '糖果街机',
+    text: '#fffdf6', muted: 'rgba(255,253,246,.62)', accent: '#ffd166',
+    title: { fillTop: '#ffffff', fillBottom: '#ffd166', stroke: 7, strokeColor: 'rgba(28,10,4,.85)' },
+    bar: { top: 'rgba(38,22,52,.92)', bottom: 'rgba(22,12,32,.96)', stroke: 'rgba(255,209,102,.55)' },
+    card: {
+      r: 20, edge: 6, gloss: true, lw: 2.4,
+      fill: { done: ['#3b6ea8', '#1d3d63'], cur: ['#ffd76e', '#f08f1e'], locked: ['#3a4356', '#222a38'] },
+      stroke: { done: 'rgba(255,255,255,.75)', cur: '#ffffff', locked: 'rgba(255,255,255,.22)' },
+      nameCol: { done: '#ffffff', cur: '#3a1d00', locked: 'rgba(255,255,255,.45)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(255,255,255,.22)', cur: 'rgba(70,32,0,.85)', locked: 'rgba(255,255,255,.12)' }, col: { done: '#ffffff', cur: '#ffe9a8', locked: 'rgba(255,255,255,.5)' } },
+      glow: { done: 0, cur: 16 }
+    },
+    num: {
+      family: '"Arial Black","Arial Bold",Impact,sans-serif', weight: 900, skew: -0.14,
+      fill: { done: ['#fffdf0', '#ffd95f'], cur: ['#7a4700', '#5f3600'], locked: ['#6d7686', '#4a525f'] },
+      stroke: 5.5, strokeCol: { done: 'rgba(9,18,32,.85)', cur: 'rgba(255,250,232,.8)', locked: 'rgba(20,26,36,.5)' }, glowBlur: 6
+    },
+    btn: { style: 'solid', r: 16, edge: 6, top: '#ffd76e', bottom: '#ef9a1c', color: '#3a1d00', strokeColor: 'rgba(255,255,255,.9)', lw: 2, gloss: true }
+  },
+  {
+    id: 3, key: 'metal', name: '军用 HUD',
+    text: '#e8e3d6', muted: 'rgba(232,227,214,.5)', accent: '#ffb02e',
+    title: { fillTop: '#f6f1e4', fillBottom: '#ffb02e', stroke: 2.6, strokeColor: 'rgba(10,10,12,.9)' },
+    bar: { top: 'rgba(38,40,46,.96)', bottom: 'rgba(24,26,30,.98)', stroke: 'rgba(255,176,46,.35)' },
+    card: {
+      r: 3, edge: 0, gloss: false, lw: 1.2,
+      fill: { done: ['#2c3138', '#1d2126'], cur: ['#3a3529', '#221f18'], locked: ['#1a1d21', '#141619'] },
+      stroke: { done: 'rgba(150,160,172,.42)', cur: '#ffb02e', locked: 'rgba(120,130,142,.20)' },
+      nameCol: { done: '#e8e3d6', cur: '#ffe6b8', locked: 'rgba(232,227,214,.30)' },
+      chip: { mode: 'tag', col: { done: '#c9a86a', cur: '#ffb02e', locked: 'rgba(232,227,214,.3)' } },
+      glow: { done: 0, cur: 10 }
+    },
+    num: {
+      family: '"Arial Black",Impact,"PingFang SC",sans-serif', weight: 900, skew: 0,
+      fill: { done: ['#d9d2c1', '#8e8676'], cur: ['#ffd98a', '#e08c14'], locked: ['#55595f', '#3a3e44'] },
+      stroke: 0, glowBlur: 0
+    },
+    btn: { style: 'metal', r: 3, edge: 3, top: '#3a4047', bottom: '#22262b', color: '#ffd98a', strokeColor: 'rgba(255,176,46,.55)', lw: 1.3, gloss: false }
+  },
+  {
+    id: 4, key: 'ink', name: '水墨朱砂',
+    text: '#2b2620', muted: 'rgba(43,38,32,.55)', accent: '#c1402c',
+    title: { fillTop: '#241d17', fillBottom: '#8c3a28', stroke: 1.6, strokeColor: 'rgba(248,242,229,.85)' },
+    bar: { top: 'rgba(250,245,234,.96)', bottom: 'rgba(240,232,216,.98)', stroke: 'rgba(43,38,32,.25)' },
+    card: {
+      r: 6, edge: 0, gloss: false, lw: 1.4,
+      fill: { done: ['#f6efe0', '#e8dfcb'], cur: ['#fdf7ea', '#f4e8cf'], locked: ['rgba(43,38,32,.05)', 'rgba(43,38,32,.03)'] },
+      stroke: { done: 'rgba(43,38,32,.32)', cur: '#c1402c', locked: 'rgba(43,38,32,.16)' },
+      nameCol: { done: '#2b2620', cur: '#8f2c1c', locked: 'rgba(43,38,32,.32)' },
+      chip: { mode: 'seal', bg: { done: 'rgba(43,38,32,.08)', cur: '#c1402c', locked: 'rgba(43,38,32,.06)' }, col: { done: '#5a4a33', cur: '#fdf7ea', locked: 'rgba(43,38,32,.35)' } },
+      glow: { done: 0, cur: 8 }
+    },
+    num: {
+      family: '"Songti SC",STSong,"KaiTi","PingFang SC",serif', weight: 700, skew: 0,
+      fill: { done: ['#3b332a', '#6b5c46'], cur: ['#a3301c', '#c1402c'], locked: ['#a99c86', '#8f8571'] },
+      stroke: 0, glowBlur: 0
+    },
+    btn: { style: 'paper', r: 6, edge: 0, top: '#fdf7ea', bottom: '#ece2cd', color: '#7a2a1c', strokeColor: 'rgba(43,38,32,.35)', lw: 1.4, gloss: false }
+  },
+  {
+    id: 5, key: 'glass', name: '玻璃极简',
+    text: 'rgba(255,255,255,.95)', muted: 'rgba(255,255,255,.48)', accent: '#8ff0d0',
+    title: { fillTop: '#ffffff', fillBottom: 'rgba(255,255,255,.72)', stroke: 2.2, strokeColor: 'rgba(6,20,26,.55)' },
+    bar: { top: 'rgba(255,255,255,.10)', bottom: 'rgba(255,255,255,.05)', stroke: 'rgba(255,255,255,.20)' },
+    card: {
+      r: 24, edge: 0, gloss: false, lw: 1.1,
+      fill: { done: ['rgba(255,255,255,.10)', 'rgba(255,255,255,.05)'], cur: ['rgba(143,240,208,.20)', 'rgba(143,240,208,.08)'], locked: ['rgba(255,255,255,.04)', 'rgba(255,255,255,.02)'] },
+      stroke: { done: 'rgba(255,255,255,.22)', cur: 'rgba(143,240,208,.85)', locked: 'rgba(255,255,255,.10)' },
+      nameCol: { done: 'rgba(255,255,255,.92)', cur: '#ffffff', locked: 'rgba(255,255,255,.35)' },
+      chip: { mode: 'text', col: { done: 'rgba(255,255,255,.6)', cur: '#8ff0d0', locked: 'rgba(255,255,255,.3)' } },
+      glow: { done: 0, cur: 18 }
+    },
+    num: {
+      family: '"Helvetica Neue",Arial,"PingFang SC",sans-serif', weight: 200, skew: 0,
+      fill: { done: ['#ffffff', 'rgba(255,255,255,.55)'], cur: ['#ffffff', '#8ff0d0'], locked: ['rgba(255,255,255,.22)', 'rgba(255,255,255,.12)'] },
+      stroke: 0, glowBlur: 0
+    },
+    btn: { style: 'glass', r: 18, edge: 0, top: 'rgba(255,255,255,.14)', bottom: 'rgba(255,255,255,.06)', color: 'rgba(255,255,255,.92)', strokeColor: 'rgba(255,255,255,.26)', lw: 1.2, gloss: false }
+  }
+];
+
 function getStorage(key, fallback) {
   try {
     const v = tt.getStorageSync(key);
@@ -116,6 +220,11 @@ class Game {
     this.idleTimer = null;
     this.idleHideTimer = null;
     this.scene = 'select';
+    // 视觉方案：1 霓虹终端 / 2 糖果街机 / 3 军用 HUD / 4 水墨朱砂 / 5 玻璃极简
+    this.styleId = 1;
+    try {
+      if (typeof window !== 'undefined' && window.__STYLE) this.styleId = clamp(Number(window.__STYLE) || 1, 1, STYLES.length);
+    } catch (e) {}
     this.summary = { cash: 10000, totalPnl: 0, totalReturnPct: 0, runs: 0, totalStars: 0 };
     this.selectPage = 0;
     this.overlayBusy = 0;   // 拉起广告/关注面板/分享等外部界面时，onHide 不触发自动结算
@@ -1344,7 +1453,7 @@ class Game {
   // 小圆钮/圆角钮上的单字：严格居中
   glyphBtn(x, y, d, glyph, o) {
     const opt = o || {};
-    const r = opt.round === false ? d * 0.3 : d / 2;
+    const r = opt.radius ? Math.min(d / 2, opt.radius) : (opt.round === false ? d * 0.3 : d / 2);
     const g = ctx.createLinearGradient(x, y, x, y + d);
     g.addColorStop(0, opt.f1 || 'rgba(255,255,255,.22)');
     g.addColorStop(1, opt.f2 || 'rgba(255,255,255,.10)');
@@ -1361,7 +1470,7 @@ class Game {
       gg.addColorStop(1, 'rgba(255,255,255,0)');
       this.fillRound(x + 3, y + 3, d - 6, d * 0.44, Math.max(4, r - 3), gg);
     }
-    this.strokeRound(x, y, d, d, r, opt.stroke || 'rgba(255,255,255,.8)', opt.lw || 2);
+    this.strokeRound(x, y, d, d, r, opt.stroke || opt.strokeColor || 'rgba(255,255,255,.8)', opt.lw || 2);
     if (typeof opt.icon === 'function') {
       opt.icon(x + d / 2, y + d / 2, d * 0.50, opt.color || C.ink);
     } else {
@@ -1493,79 +1602,133 @@ class Game {
   }
 
   // 背景：深色行情屏，虚化的 K 线剪影 + 均线光带，不再是紫色底
+  theme() { return STYLES[clamp((this.styleId || 1) - 1, 0, STYLES.length - 1)]; }
+
   drawBackground() {
     const W = this.W, H = this.H;
-    const g = ctx.createLinearGradient(0, 0, W * 0.3, H);
-    g.addColorStop(0, '#0b1a2e');
-    g.addColorStop(0.45, '#08131f');
-    g.addColorStop(1, '#050a12');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    const T = this.theme();
+    const seedRnd = (s) => { let x = s; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; };
 
-    // 上方冷光 + 下方暖光，模拟交易终端的屏幕反光
-    const glow = ctx.createRadialGradient(W * 0.78, H * 0.10, 10, W * 0.78, H * 0.10, W * 0.8);
-    glow.addColorStop(0, 'rgba(90,150,255,.16)');
-    glow.addColorStop(0.5, 'rgba(40,90,150,.06)');
-    glow.addColorStop(1, 'rgba(5,10,18,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-
-    // 网格：横向行情刻度
-    ctx.strokeStyle = 'rgba(120,170,230,.055)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i < 9; i++) {
-      const yy = H * i / 9;
-      ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(W, yy); ctx.stroke();
+    if (T.key === 'neon') {
+      const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
+      g.addColorStop(0, '#050a12'); g.addColorStop(0.5, '#061019'); g.addColorStop(1, '#03060b');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const glow = ctx.createRadialGradient(W * 0.8, H * 0.12, 8, W * 0.8, H * 0.12, W * 0.9);
+      glow.addColorStop(0, 'rgba(64,224,255,.20)'); glow.addColorStop(0.55, 'rgba(20,90,140,.07)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+      // 细网格
+      ctx.strokeStyle = 'rgba(64,224,255,.06)'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 12; i++) { const x = W * i / 12; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let i = 0; i <= 18; i++) { const y = H * i / 18; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      // 屏幕扫描线
+      for (let y = 0; y < H; y += 3) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(0, y, W, 1); }
+      // K 线剪影
+      const rnd = seedRnd(70211);
+      const bars = 40, bw = W / bars;
+      let price = H * 0.55;
+      ctx.save(); ctx.shadowColor = 'rgba(64,224,255,.5)'; ctx.shadowBlur = 14;
+      for (let i = 0; i < bars; i++) {
+        price = clamp(price + (rnd() - 0.48) * H * 0.026, H * 0.3, H * 0.78);
+        const hh = H * (0.02 + rnd() * 0.05);
+        const x = i * bw + bw * 0.25, body = bw * 0.45;
+        const up = rnd() > 0.45;
+        ctx.fillStyle = up ? 'rgba(64,224,255,.10)' : 'rgba(255,90,150,.085)';
+        ctx.fillRect(x, price, body, hh);
+        ctx.strokeStyle = up ? 'rgba(64,224,255,.06)' : 'rgba(255,90,150,.05)';
+        ctx.beginPath(); ctx.moveTo(x + body / 2, price - hh * 0.4); ctx.lineTo(x + body / 2, price + hh * 1.3); ctx.stroke();
+      }
+      ctx.restore();
+      const fade = ctx.createLinearGradient(0, H * 0.5, 0, H);
+      fade.addColorStop(0, 'rgba(3,6,11,0)'); fade.addColorStop(1, 'rgba(3,6,11,.86)');
+      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.5, W, H * 0.5);
+    } else if (T.key === 'candy') {
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, '#10303c'); g.addColorStop(0.55, '#16303f'); g.addColorStop(1, '#0c1f2b');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const blob = (cx, cy, r, col) => {
+        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      };
+      blob(W * 0.15, H * 0.10, W * 0.55, 'rgba(255,196,86,.28)');
+      blob(W * 0.88, H * 0.28, W * 0.5, 'rgba(255,120,180,.22)');
+      blob(W * 0.4, H * 0.92, W * 0.7, 'rgba(60,220,190,.16)');
+      // 糖果斜纹
+      ctx.save(); ctx.globalAlpha = 0.028; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
+      for (let i = -H; i < W + H; i += 54) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H, H); ctx.stroke(); }
+      ctx.restore();
+    } else if (T.key === 'metal') {
+      const g = ctx.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#191c20'); g.addColorStop(0.5, '#131518'); g.addColorStop(1, '#0e1012');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      // 拉丝
+      for (let x = 0; x < W; x += 2) {
+        ctx.fillStyle = 'rgba(255,255,255,' + (0.012 + Math.abs(Math.sin(x * 0.7)) * 0.012) + ')';
+        ctx.fillRect(x, 0, 1, H);
+      }
+      // 危险警示斜纹（很淡）
+      ctx.save(); ctx.globalAlpha = 0.04; ctx.fillStyle = '#ffb02e';
+      for (let i = -H; i < W + H; i += 34) { ctx.save(); ctx.translate(i, 0); ctx.rotate(0.42); ctx.fillRect(0, 0, 12, H * 1.6); ctx.restore(); }
+      ctx.restore();
+      // 四角准星
+      ctx.strokeStyle = 'rgba(255,176,46,.45)'; ctx.lineWidth = 2;
+      const c = 16, m = 10;
+      [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
+        ctx.beginPath(); ctx.moveTo(x, y + sy * c); ctx.lineTo(x, y); ctx.lineTo(x + sx * c, y); ctx.stroke();
+      });
+      const fade = ctx.createLinearGradient(0, H * 0.62, 0, H);
+      fade.addColorStop(0, 'rgba(8,10,12,0)'); fade.addColorStop(1, 'rgba(8,10,12,.9)');
+      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.62, W, H * 0.38);
+    } else if (T.key === 'ink') {
+      ctx.fillStyle = '#efe7d7'; ctx.fillRect(0, 0, W, H);
+      // 宣纸纹理
+      const rnd = seedRnd(9901);
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = 'rgba(120,100,74,' + (0.02 + rnd() * 0.05) + ')';
+        ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1);
+      }
+      // 墨晕
+      const wash = (cx, cy, r, a) => {
+        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+        gg.addColorStop(0, 'rgba(48,42,34,' + a + ')'); gg.addColorStop(0.6, 'rgba(48,42,34,' + a * 0.35 + ')'); gg.addColorStop(1, 'rgba(48,42,34,0)');
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      };
+      wash(W * 0.08, H * 0.14, W * 0.5, 0.10);
+      wash(W * 0.95, H * 0.72, W * 0.55, 0.08);
+      // 淡墨远山
+      ctx.fillStyle = 'rgba(48,42,34,.07)';
+      ctx.beginPath(); ctx.moveTo(0, H * 0.82);
+      for (let i = 0; i <= 10; i++) ctx.lineTo(W * i / 10, H * (0.78 - Math.sin(i * 0.9) * 0.03));
+      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+      // 朱砂印章
+      const sx = W - 54, sy = 26, ss = 30;
+      ctx.fillStyle = 'rgba(193,64,44,.85)';
+      this.roundRect(sx, sy, ss, ss, 4); ctx.fill();
+      ctx.fillStyle = 'rgba(253,247,234,.92)';
+      ctx.font = 'bold 15px "KaiTi","Songti SC",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('牛', sx + ss / 2, sy + ss / 2 + 1);
+      ctx.textBaseline = 'top';
+    } else {
+      const g = ctx.createLinearGradient(0, 0, W * 0.6, H);
+      g.addColorStop(0, '#0b2027'); g.addColorStop(0.5, '#0d2730'); g.addColorStop(1, '#08181f');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+      const blob = (cx, cy, r, col) => {
+        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
+        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      };
+      blob(W * 0.2, H * 0.12, W * 0.75, 'rgba(120,240,210,.20)');
+      blob(W * 0.9, H * 0.55, W * 0.6, 'rgba(90,160,255,.14)');
+      blob(W * 0.35, H * 0.95, W * 0.7, 'rgba(255,190,120,.10)');
+      // 细细的光弧
+      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
+      for (let i = 1; i <= 3; i++) {
+        ctx.beginPath(); ctx.arc(W * 0.15, H * 0.15, W * (0.5 + i * 0.18), 0, Math.PI * 0.9); ctx.stroke();
+      }
+      const fade = ctx.createLinearGradient(0, H * 0.6, 0, H);
+      fade.addColorStop(0, 'rgba(6,16,20,0)'); fade.addColorStop(1, 'rgba(6,16,20,.75)');
+      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.6, W, H * 0.4);
     }
-
-    // 虚化的 K 线剪影：用低透明度 + 阴影营造背景虚焦感
-    const bars = 46;
-    const bw = W / bars;
-    let seed = 20261204;
-    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    let price = H * 0.52;
-    ctx.save();
-    ctx.shadowColor = 'rgba(120,200,255,.35)';
-    ctx.shadowBlur = 18;
-    for (let i = 0; i < bars; i++) {
-      const drift = (rnd() - 0.48) * H * 0.028;
-      price = clamp(price + drift, H * 0.24, H * 0.78);
-      const hh = H * (0.02 + rnd() * 0.05);
-      const x = i * bw + bw * 0.22;
-      const up = rnd() > 0.45;
-      const body = Math.max(3, bw * 0.5);
-      ctx.fillStyle = up ? 'rgba(255,86,110,.085)' : 'rgba(32,201,151,.075)';
-      ctx.fillRect(x, price, body, hh);
-      ctx.strokeStyle = up ? 'rgba(255,86,110,.05)' : 'rgba(32,201,151,.05)';
-      ctx.beginPath(); ctx.moveTo(x + body / 2, price - hh * 0.35); ctx.lineTo(x + body / 2, price + hh * 1.25); ctx.stroke();
-    }
-    ctx.restore();
-
-    // 虚化的均线：一条缓慢起伏的折线
-    ctx.strokeStyle = 'rgba(255,216,77,.09)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const xx = W * i / 60;
-      const yy = H * 0.44 + Math.sin(i / 6.2) * H * 0.045 + Math.sin(i / 2.1) * H * 0.012;
-      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(122,215,255,.07)';
-    ctx.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const xx = W * i / 60;
-      const yy = H * 0.50 + Math.cos(i / 7.4) * H * 0.05;
-      if (i === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
-    }
-    ctx.stroke();
-
-    // 底部压暗，保证前景文字对比
-    const fade = ctx.createLinearGradient(0, H * 0.55, 0, H);
-    fade.addColorStop(0, 'rgba(3,7,12,0)');
-    fade.addColorStop(1, 'rgba(3,7,12,.82)');
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, H * 0.55, W, H * 0.45);
   }
 
   draw() {
@@ -1610,128 +1773,179 @@ class Game {
   }
 
   // 单关阶梯行：立体关卡按钮（左关号 + 关名星级 + 右状态），文字全部居中
+  // 关卡名 4–20 字：先试单行，放不下改两行，超长末行省略
+  wrapName(str, availW, size, weight, family, maxLines) {
+    const mx = maxLines || 2;
+    ctx.font = weight + ' ' + size + 'px ' + family;
+    const s = String(str);
+    if (ctx.measureText(s).width <= availW) return [s];
+    const lines = [];
+    let cur = '';
+    for (const ch of s) {
+      if (cur && ctx.measureText(cur + ch).width > availW) { lines.push(cur); cur = ch; }
+      else cur += ch;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length <= mx) return lines;
+    const out = lines.slice(0, mx);
+    let last = out[mx - 1];
+    while (last.length > 1 && ctx.measureText(last + '…').width > availW) last = last.slice(0, -1);
+    out[mx - 1] = last + '…';
+    return out;
+  }
+
+  drawChip(cx, cy, w, h, state, label, T) {
+    const c = T.card.chip;
+    const mode = c.mode;
+    const col = c.col[state] || c.col.done;
+    if (mode === 'bracket') {
+      ctx.strokeStyle = col; ctx.lineWidth = 1.6;
+      const x0 = cx - w / 2, y0 = cy - h / 2;
+      ctx.beginPath(); ctx.moveTo(x0 + 5, y0); ctx.lineTo(x0, y0); ctx.lineTo(x0, y0 + h); ctx.lineTo(x0 + 5, y0 + h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x0 + w - 5, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h); ctx.lineTo(x0 + w - 5, y0 + h); ctx.stroke();
+      this.textM(label, cx, cy, 8.5, col, 'center', 'bold', 0.6);
+    } else if (mode === 'candy') {
+      this.fillRound(cx - w / 2, cy - h / 2, w, h, h / 2, c.bg[state]);
+      this.strokeRound(cx - w / 2, cy - h / 2, w, h, h / 2, 'rgba(255,255,255,.35)', 1);
+      this.textM(label, cx, cy, 9, col, 'center', 'bold', 0.4);
+    } else if (mode === 'tag') {
+      this.fillRound(cx - w / 2, cy - h / 2, w, h, 2, 'rgba(0,0,0,.28)');
+      this.strokeRound(cx - w / 2, cy - h / 2, w, h, 2, col, 1);
+      this.textM(label, cx, cy, 8.5, col, 'center', 'bold', 0.5);
+    } else if (mode === 'seal') {
+      this.fillRound(cx - w / 2, cy - h / 2, w, h, 2, c.bg[state]);
+      this.textM(label, cx, cy, 9, col, 'center', 'bold', 0.5);
+    } else {
+      this.textM(label, cx, cy, 9, col, 'center', 'bold', 0.7);
+    }
+  }
+
   drawLevelRow(x, y, w, h, l, i, cur) {
+    const T = this.theme();
     const locked = !this.levelUnlocked(i);
     const done = Number(l.plays || 0) > 0;
-    const isCur = i === cur && !done;
+    const state = done ? 'done' : (locked ? 'locked' : 'cur');
+    const isCur = state === 'cur' && !done;
     const stars = Number(l.bestStars || 0);
-    const edge = 5;
+    const edge = T.card.edge;
     const face = h - edge;
-    const cy = y + face / 2;
-    const r = 15;
+    const r = Math.min(T.card.r, face / 2 - 2);
 
-    // 立体底座 + 面色 + 高光 + 描边（蓝金两色系，不用绿色）
-    this.fillRound(x, y + edge, w, face, r, 'rgba(3,8,16,.55)');
+    // 底座（厚底/投影）
+    if (edge > 0) this.fillRound(x, y + edge, w, face, r, 'rgba(0,0,0,.55)');
+    else this.fillRound(x, y + 3, w, face, r, 'rgba(0,0,0,.30)');
+
+    const fs = T.card.fill[state];
     const g = ctx.createLinearGradient(x, y, x, y + face);
-    if (isCur) {
-      g.addColorStop(0, '#ffdf8e');
-      g.addColorStop(.55, '#ffc74f');
-      g.addColorStop(1, '#ee9a1c');
-    } else if (done) {
-      g.addColorStop(0, '#3e5683');
-      g.addColorStop(1, '#1d2b46');
-    } else if (locked) {
-      g.addColorStop(0, '#2b3443');
-      g.addColorStop(1, '#171d27');
-    } else {
-      g.addColorStop(0, '#2f4a6d');
-      g.addColorStop(1, '#182d45');
-    }
+    g.addColorStop(0, fs[0]); g.addColorStop(1, fs[1]);
+    ctx.save();
+    if (state === 'cur' && T.card.glow.cur) { ctx.shadowColor = T.accent; ctx.shadowBlur = T.card.glow.cur; }
     this.fillRound(x, y, w, face, r, g);
-    const gh = Math.max(8, face * 0.44);
-    const gg = ctx.createLinearGradient(x, y, x, y + gh);
-    gg.addColorStop(0, isCur ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.14)');
-    gg.addColorStop(1, 'rgba(255,255,255,0)');
-    this.fillRound(x + 3, y + 3, w - 6, gh, Math.max(6, r - 4), gg);
-    this.strokeRound(x, y, w, face, r,
-      isCur ? 'rgba(255,255,255,.92)' : (done ? 'rgba(140,185,255,.34)' : 'rgba(255,255,255,.10)'),
-      isCur ? 2 : 1.3);
+    ctx.restore();
+    if (T.card.gloss) {
+      const gh = Math.max(8, face * 0.42);
+      const gg = ctx.createLinearGradient(x, y, x, y + gh);
+      gg.addColorStop(0, 'rgba(255,255,255,.45)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
+      this.fillRound(x + 3, y + 3, w - 6, gh, Math.max(6, r - 3), gg);
+    }
+    this.strokeRound(x, y, w, face, r, T.card.stroke[state], T.card.lw);
 
-    // 文字块：关名 + 星级，行距收紧；关号的字面高度与这一整块等高，上下沿对齐
-    const nameSize = 13, starSize = 9.5;
-    const nameCy = y + face * 0.36;
-    const starCy = y + face * 0.57;
-    const blockTop = nameCy - nameSize * 0.36;
-    const blockBottom = starCy + starSize * 0.36;
-    const numCy = (blockTop + blockBottom) / 2;
+    // ---- 文字块：关名（1–2 行）+ 星级，整体居中；关号字面高度 = 整块高度 ----
+    const padL = x + 12, slotR = x + 60;
+    const tx = x + 68;
+    const availW = w - (tx - x) - 8;
+    const nameStr = String(l.name || ('第 ' + (i + 1) + ' 关'));
+    const family = '"PingFang SC","Microsoft YaHei",sans-serif';
+    // 字号自适应：4 字用大字，20 字自动收到小字塞进两行
+    let ns2 = 14, lines = null, fbSize = 9.5, fbLines = null;
+    for (const sz of [14, 13, 12, 11, 10.5, 10, 9.5]) {
+      const r = this.wrapName(nameStr, availW, sz, 900, family);
+      const cut = r.join('').indexOf('…') >= 0;
+      fbSize = sz; fbLines = r;
+      if (!cut) { ns2 = sz; lines = r; break; }
+    }
+    if (!lines) { ns2 = fbSize; lines = fbLines; }
+    const lineH = ns2 * 1.14;
+    const starSize = 9.5;
+    const starH = starSize + 4;
+    const blockH = lines.length * lineH + starH;
+    const bottomReserve = 22;
+    const textTop = y + Math.max(4, (face - bottomReserve - blockH) / 2 + 1);
+    const blockBottom = textTop + blockH;
 
-    // 关号：超粗无衬线斜体数字，右侧对齐预留 3 位数的槽位（399 也放得下）
-    const slotL = x + 12, slotR = x + 58;
-    let ns = Math.round((blockBottom - blockTop) / 0.86); // 0.72 字面高 + 描边外扩
+    // 关号：按墨迹实测对齐（名字上限 = 第一行字面顶，下限 = 星级字面底）
+    const nameInkTop = textTop + lineH * 0.5 - 0.42 * ns2;
+    const starCy = textTop + lines.length * lineH + starH / 2 - 1;
+    const inkTop = nameInkTop, inkBottom = starCy + 0.36 * starSize;
+    const numCy = (inkTop + inkBottom) / 2;
+    const slotW = slotR - padL;
     if (locked) {
-      this.textM('🔒', (slotL + slotR) / 2, numCy, 15, 'rgba(255,255,255,.40)', 'center', 'normal', 0.5);
+      this.textM('🔒', (padL + slotR) / 2, numCy, 15, 'rgba(255,255,255,.38)', 'center', 'normal', 0.5);
     } else {
       const numStr = String(i + 1);
-      ctx.font = '900 ' + ns + 'px "Arial Black","Arial Bold",Impact,sans-serif';
-      let nw = ctx.measureText(numStr).width * 1.02;
-      const slotW = slotR - slotL;
-      if (nw > slotW) { ns = Math.max(18, Math.floor(ns * slotW / nw)); nw = ctx.measureText(numStr).width; }
+      let ns = Math.min(Math.round((inkBottom - inkTop) / 0.72), Math.round(face * 0.66));
+      ctx.font = T.num.weight + ' ' + ns + 'px ' + T.num.family;
+      let nw = ctx.measureText(numStr).width * 1.06;
+      if (nw > slotW) { ns = Math.max(16, Math.floor(ns * slotW / nw)); nw = ctx.measureText(numStr).width * 1.06; }
       ctx.save();
+      if (T.num.glowBlur) { ctx.shadowColor = T.num.glow; ctx.shadowBlur = T.num.glowBlur; }
       ctx.translate(slotR - nw / 2, numCy);
-      ctx.transform(1, 0, -0.14, 1, 0, 0); // 轻微倾斜，更有动感
+      if (T.num.skew) ctx.transform(1, 0, T.num.skew, 1, 0, 0);
+      const fillC = T.num.fill[state];
       this.gameText(numStr, 0, 0, ns, {
-        italic: false,
-        weight: 900,
-        family: '"Arial Black","Arial Bold",Impact,"PingFang SC","Microsoft YaHei",sans-serif',
-        stroke: Math.max(2.2, ns * 0.13),
-        strokeColor: isCur ? 'rgba(255,250,232,.75)' : 'rgba(9,18,32,.85)',
-        color: null,
-        fillTop: isCur ? '#7a4700' : '#fffdf0',
-        fillMid: isCur ? '#8c5404' : '#ffd95f',
-        fillBottom: isCur ? '#5f3600' : '#c97f05',
-        shadowColor: 'rgba(2,8,18,.55)',
-        shadowBlur: 6,
-        shadowY: 3
+        italic: false, weight: T.num.weight, family: T.num.family,
+        stroke: T.num.stroke, strokeColor: T.num.strokeCol ? T.num.strokeCol[state] : null,
+        fillTop: fillC[0], fillMid: null, fillBottom: fillC[1],
+        shadowColor: T.key === 'ink' ? 'rgba(0,0,0,0)' : 'rgba(2,8,18,.5)', shadowBlur: 4, shadowY: 2
       });
       ctx.restore();
     }
 
-    const tx = x + 64;
-    const nameCol = locked ? 'rgba(255,255,255,.42)' : (isCur ? '#3a1f00' : C.text);
-    const name = this.ellipsis(l.name || ('第 ' + (i + 1) + ' 关'), w - (tx - x) - 14, 12.5);
-    this.gameText(name, tx, nameCy, nameSize, { align: 'left', color: nameCol, weight: 900, stroke: 0.9, strokeColor: isCur ? 'rgba(255,247,214,.5)' : 'rgba(8,18,32,.55)', shadowBlur: 2, shadowY: 1 });
-    // 先挂命中区：未解锁的关卡也要能点，点开是「看 3 次广告解锁」
-    this.hit['lv:' + l.id] = { x, y, w, h };
+    // 关名
+    const nameCol = T.card.nameCol[state];
+    const nameStroke = T.key === 'candy' ? (isCur ? 2.2 : 1.8) : (T.key === 'ink' ? 0 : 1.1);
+    const nameStrokeCol = isCur
+      ? (T.key === 'candy' ? 'rgba(255,250,232,.75)' : 'rgba(8,18,32,.45)')
+      : (T.key === 'ink' ? null : 'rgba(6,14,24,.6)');
+    lines.forEach((ln, k) => {
+      const ly = textTop + lineH * (k + 0.5);
+      this.gameText(ln, tx, ly, ns2, {
+        align: 'left', color: nameCol, weight: 900, stroke: nameStroke, strokeColor: nameStrokeCol,
+        fillTop: null, shadowBlur: 2, shadowY: 1, shadowColor: 'rgba(0,0,0,.35)'
+      });
+    });
 
-    const sy = starCy;
+    // 星级
+    const starEmpty = T.key === 'ink' ? 'rgba(43,38,32,.22)' : 'rgba(255,255,255,.22)';
     let sx = tx;
     for (let k = 0; k < 5; k++) {
-      this.textM(k < stars ? '★' : '☆', sx, sy, starSize, k < stars ? (isCur ? '#7a4a00' : C.gold) : 'rgba(255,255,255,.20)', 'left', 'bold');
-      sx += 10.5;
+      this.textM(k < stars ? '★' : '☆', sx, starCy, starSize,
+        k < stars ? (isCur ? (T.key === 'candy' ? '#7a4a00' : T.accent) : (T.key === 'ink' ? '#c9a24a' : C.gold)) : starEmpty,
+        'left', 'bold');
+      sx += starSize + 1.2;
     }
+    this.hit['lv:' + l.id] = { x, y, w, h };
 
-    // 底部：左边首次收益/解锁条件，右边状态胶囊
-    const chipW = 46, chipH = 18;
-    const chipX = x + w - 10 - chipW, chipY = y + face - 10 - chipH;
+    // 底部：左首次收益 / 解锁条件，右状态胶囊
+    const chipW = 44, chipH = 16;
+    const chipCx = x + w - 10 - chipW / 2, chipCy = y + face - 9 - chipH / 2;
     const label = locked ? '未解锁' : (done ? '已通关' : '开始');
-    const by = chipY + chipH / 2;
+    const by = chipCy;
 
     if (locked) {
-      this.textM('通关第 ' + i + ' 关解锁', x + 12, by, 8, 'rgba(255,255,255,.32)', 'left');
-    } else {
+      this.textM('通关第 ' + i + ' 关解锁', x + 12, by, 8, T.muted, 'left');
+    } else if (l.firstReturn != null) {
       const first = l.firstReturn;
-      if (first != null) {
-        this.textM('首次 ' + (first >= 0 ? '+' : '') + fmt(first) + '%', x + 12, by, 8.5,
-          isCur ? 'rgba(70,40,0,.80)' : (first >= 0 ? 'rgba(255,139,150,.92)' : 'rgba(120,200,255,.92)'), 'left', 'bold');
-      }
+      this.textM('首次 ' + (first >= 0 ? '+' : '') + fmt(first) + '%', x + 12, by, 8.5,
+        isCur ? (T.key === 'candy' ? 'rgba(70,40,0,.85)' : T.accent) : (first >= 0 ? 'rgba(255,139,150,.92)' : 'rgba(120,200,255,.92)'),
+        'left', 'bold');
     }
-
-    if (isCur) {
-      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(46,24,0,.86)');
-      this.textM(label, chipX + chipW / 2, by, 9, '#ffdf85', 'center', 'bold');
-    } else if (done) {
-      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(150,190,255,.16)');
-      this.strokeRound(chipX, chipY, chipW, chipH, 9, 'rgba(150,190,255,.45)', 1.1);
-      this.textM(label, chipX + chipW / 2, by, 9, 'rgba(198,222,255,.95)', 'center', 'bold');
-    } else {
-      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(255,255,255,.08)');
-      this.strokeRound(chipX, chipY, chipW, chipH, 9, 'rgba(255,255,255,.16)', 1.1);
-      this.textM(label, chipX + chipW / 2, by, 9, 'rgba(255,255,255,.50)', 'center', 'bold');
-    }
+    this.drawChip(chipCx, chipCy, chipW, chipH, state, label, T);
   }
 
   drawSelect() {
     const W = this.W, H = this.H;
+    const T = this.theme();
     this.drawHeader(true);
 
     const sum = this.summary || {};
@@ -1741,33 +1955,34 @@ class Game {
     const stars = Number(sum.totalStars || 0);
     let y = this.topPad + 50;
 
-    // 资产条：立体卡片，左边总资产，右边收益率
+    // 资产条
     const barH = 66;
-    this.fillRound(14, y + 4, W - 28, barH, 18, 'rgba(3,8,16,.5)');
+    this.fillRound(14, y + 4, W - 28, barH, T.key === 'metal' ? 4 : 18, 'rgba(3,8,16,.35)');
     const bg = ctx.createLinearGradient(14, y, 14, y + barH);
-    bg.addColorStop(0, 'rgba(33,62,96,.98)');
-    bg.addColorStop(1, 'rgba(15,28,46,.98)');
-    this.fillRound(14, y, W - 28, barH, 18, bg);
-    this.strokeRound(14, y, W - 28, barH, 18, 'rgba(255,255,255,.20)', 1.4);
-    this.fillRound(26, y + 8, 60, 14, 7, 'rgba(255,255,255,.12)');
-    this.textM('总资产', 56, y + 15, 8, 'rgba(255,255,255,.72)', 'center', 'bold');
-    this.textM(fmt(cash), 26, y + 34, 23, C.gold, 'left', 'bold');
-    this.fillRound(26, y + 48, 92, 14, 7, 'rgba(255,216,77,.14)');
-    this.textM('累计星级 ' + stars + '★', 72, y + 55, 8, 'rgba(255,216,77,.95)', 'center', 'bold');
+    bg.addColorStop(0, T.bar.top);
+    bg.addColorStop(1, T.bar.bottom);
+    this.fillRound(14, y, W - 28, barH, T.key === 'metal' ? 4 : 18, bg);
+    this.strokeRound(14, y, W - 28, barH, T.key === 'metal' ? 4 : 18, T.bar.stroke, 1.4);
+    const inkTxt = T.key === 'ink' ? '#4a3d2e' : 'rgba(255,255,255,.72)';
+    this.fillRound(26, y + 8, 60, 14, 7, T.key === 'ink' ? 'rgba(43,38,32,.10)' : 'rgba(255,255,255,.12)');
+    this.textM('总资产', 56, y + 15, 8, inkTxt, 'center', 'bold');
+    this.textM(fmt(cash), 26, y + 34, 23, T.key === 'ink' ? '#b8371f' : C.gold, 'left', 'bold');
+    this.fillRound(26, y + 48, 92, 14, 7, T.key === 'ink' ? 'rgba(43,38,32,.07)' : 'rgba(255,216,77,.14)');
+    this.textM('累计星级 ' + stars + '★', 72, y + 55, 8, T.key === 'ink' ? '#7a6a4a' : 'rgba(255,216,77,.95)', 'center', 'bold');
     this.textM((pct >= 0 ? '+' : '') + fmt(pct) + '%', W - 26, y + 24, 21, pct >= 0 ? C.red : C.green, 'right', 'bold');
-    this.textM('累计收益率', W - 26, y + 42, 7.5, 'rgba(255,255,255,.45)', 'right');
+    this.textM('累计收益率', W - 26, y + 42, 7.5, T.muted, 'right');
     this.textM((pnl >= 0 ? '+' : '') + fmt(pnl) + ' 元 · ' + (sum.runs || 0) + ' 次', W - 26, y + 56, 7.5,
-      'rgba(255,255,255,.62)', 'right', 'bold');
+      inkTxt, 'right', 'bold');
     y += barH + 10;
 
-    // 模式：K 线（入门，当前）/ 分时（困难，占位）
+    // 模式双 pill
     const halfPill = (W - 28 - 8) / 2;
-    this.fillRound(14, y, halfPill, 24, 12, 'rgba(255,226,122,.98)');
-    this.strokeRound(14, y, halfPill, 24, 12, 'rgba(255,255,255,.9)', 1.6);
-    this.textM('K 线模式 · 入门', 14 + halfPill / 2, y + 12, 9.5, C.ink, 'center', 'bold');
-    this.fillRound(14 + halfPill + 8, y, halfPill, 24, 12, 'rgba(255,255,255,.08)');
-    this.strokeRound(14 + halfPill + 8, y, halfPill, 24, 12, 'rgba(255,255,255,.16)', 1.2);
-    this.textM('分时模式 · 敬请期待', 14 + halfPill + 8 + halfPill / 2, y + 12, 9.5, 'rgba(255,255,255,.42)', 'center', 'bold');
+    this.fillRound(14, y, halfPill, 24, T.key === 'metal' ? 3 : 12, T.accent);
+    this.strokeRound(14, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.9)', 1.6);
+    this.textM('K 线模式 · 入门', 14 + halfPill / 2, y + 12, 9.5, T.key === 'candy' ? '#3a1d00' : C.ink, 'center', 'bold');
+    this.fillRound(14 + halfPill + 8, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.08)');
+    this.strokeRound(14 + halfPill + 8, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.16)', 1.2);
+    this.textM('分时模式 · 敬请期待', 14 + halfPill + 8 + halfPill / 2, y + 12, 9.5, T.muted, 'center', 'bold');
     this.hit.modeFuture = { x: 14 + halfPill + 8, y, w: halfPill, h: 24 };
     y += 32;
 
@@ -1778,12 +1993,20 @@ class Game {
     // 进度条 + 「当前关卡」跳转钮
     const jw = 90, jh = 26;
     const barW = W - 28 - jw - 12 - 74;
-    this.textM('进度 ' + doneCount + '/' + total, 16, y + jh / 2, 9, 'rgba(255,255,255,.62)', 'left', 'bold');
+    this.textM('进度 ' + doneCount + '/' + total, 16, y + jh / 2, 9, T.muted, 'left', 'bold');
     const pbX = 16 + 58, pbW = Math.max(30, barW - 58);
-    this.fillRound(pbX, y + jh / 2 - 4, pbW, 8, 4, 'rgba(255,255,255,.12)');
-    if (total > 0) this.fillRound(pbX, y + jh / 2 - 4, Math.max(6, pbW * (doneCount / total)), 8, 4, '#f6c14a');
+    this.fillRound(pbX, y + jh / 2 - 4, pbW, 8, 4, T.key === 'ink' ? 'rgba(43,38,32,.14)' : 'rgba(255,255,255,.12)');
+    if (total > 0) {
+      const pg = ctx.createLinearGradient(pbX, 0, pbX + pbW, 0);
+      pg.addColorStop(0, T.accent); pg.addColorStop(1, T.key === 'candy' ? '#ff9ec7' : T.accent);
+      ctx.save();
+      if (T.key !== 'ink') { ctx.shadowColor = T.accent; ctx.shadowBlur = 8; }
+      this.fillRound(pbX, y + jh / 2 - 4, Math.max(6, pbW * (doneCount / total)), 8, 4, pg);
+      ctx.restore();
+    }
     this.chunkyBtn(W - 14 - jw, y, jw, jh, '当前关卡 ' + (cur + 1) + ' >', {
-      top: '#ffe27a', bottom: '#f0a52a', edge: 3, radius: 13, size: 9, color: '#2a1a02', lw: 1.4
+      top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 4, size: 9,
+      color: T.key === 'ink' ? '#7a2a1c' : T.btn.color, lw: 1.4, strokeColor: T.btn.strokeColor
     });
     this.hit.jumpCurrent = { x: W - 14 - jw - 6, y: y - 5, w: jw + 10, h: jh + 12 };
     y += jh + 8;
@@ -1815,21 +2038,39 @@ class Game {
       this.drawLevelRow(cx, ry, colW, cardH, l, i, cur);
     });
 
-    // 三个功能钮：排行榜 / 关注抖音 / 添加到桌面（渐变球 + 手绘图标，下方小字说明）
+    // 三个功能钮：图标 + 下方小字（配色随主题）
+    const trio = {
+      neon: [['rgba(64,224,255,.22)', 'rgba(64,224,255,.06)', '#bdf6ff', 'rgba(64,224,255,.75)'],
+             ['rgba(255,120,190,.20)', 'rgba(255,120,190,.05)', '#ffd0e8', 'rgba(255,120,190,.70)'],
+             ['rgba(160,200,255,.18)', 'rgba(160,200,255,.05)', '#dce9ff', 'rgba(160,200,255,.65)']],
+      candy: [['#ffe488', '#e9a52c', '#3a2506', 'rgba(255,255,255,.85)'],
+              ['#ffb3d2', '#f0629b', '#4a0f2a', 'rgba(255,255,255,.85)'],
+              ['#9fe4ff', '#45a9de', '#062a3a', 'rgba(255,255,255,.85)']],
+      metal: [['#3b4046', '#22262b', '#ffd98a', 'rgba(255,176,46,.6)'],
+              ['#3b4046', '#22262b', '#ffd0a0', 'rgba(255,140,90,.5)'],
+              ['#3b4046', '#22262b', '#c9d3dc', 'rgba(180,200,220,.45)']],
+      ink: [['#fdf7ea', '#ece2cd', '#5a4a33', 'rgba(43,38,32,.35)'],
+            ['#fdf7ea', '#ecdfd4', '#8f2c1c', 'rgba(193,64,44,.45)'],
+            ['#fdf7ea', '#e8e2d2', '#3b332a', 'rgba(43,38,32,.30)']],
+      glass: [['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)'],
+              ['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)'],
+              ['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)']]
+    }[T.key];
     const tools = [
-      { id: 'board', icon: 'podium', label: '排行榜', f1: '#ffe488', f2: '#e9a52c', tc: '#3a2506' },
-      { id: 'follow', icon: 'note', label: '关注抖音', f1: '#ffb3d2', f2: '#f0629b', tc: '#4a0f2a' },
-      { id: 'shortcut', icon: 'home', label: '添加到桌面', f1: '#9fe4ff', f2: '#45a9de', tc: '#062a3a' }
+      { id: 'board', icon: 'podium', label: '排行榜' },
+      { id: 'follow', icon: 'note', label: '关注抖音' },
+      { id: 'shortcut', icon: 'home', label: '添加到桌面' }
     ];
     const d = 46, tgap = 12;
     const tw = tools.length * d + (tools.length - 1) * tgap;
     let txx = W - 22 - tw;
-    tools.forEach(t => {
+    tools.forEach((t, ti) => {
+      const tc = trio[ti];
       this.glyphBtn(txx, toolY, d, '', {
-        f1: t.f1, f2: t.f2, color: t.tc,
+        f1: tc[0], f2: tc[1], color: tc[2], strokeColor: tc[3], radius: T.key === 'metal' ? 8 : 23,
         icon: (cx, cy, s, col) => this.drawToolIcon(t.icon, cx, cy, s, col)
       });
-      this.textM(t.label, txx + d / 2, toolY + d + 11, 7, 'rgba(255,255,255,.78)', 'center', 'bold');
+      this.textM(t.label, txx + d / 2, toolY + d + 11, 7, T.muted, 'center', 'bold');
       this.hit[t.id] = { x: txx - 5, y: toolY - 5, w: d + 10, h: d + 22 };
       txx += d + tgap;
     });
@@ -1838,18 +2079,17 @@ class Game {
     if (totalPages > 1) {
       const bw = 76, bh = 30;
       const cy = navY - 4;
-      this.chunkyBtn(14, cy, bw, bh, '< 上一页', {
-        top: 'rgba(52,84,120,.98)', bottom: 'rgba(26,44,68,.98)', edge: 4, radius: 13,
-        size: 10.5, color: page > 0 ? C.text : 'rgba(255,255,255,.35)', strokeColor: 'rgba(255,255,255,.22)', lw: 1.2
+      const pageBtn = (bx, label, on) => this.chunkyBtn(bx, cy, bw, bh, label, {
+        top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 2,
+        size: 10.5, color: on ? (T.key === 'ink' ? '#7a2a1c' : T.btn.color) : (T.key === 'ink' ? 'rgba(43,38,32,.28)' : 'rgba(255,255,255,.32)'),
+        strokeColor: T.btn.strokeColor, lw: 1.2
       });
+      pageBtn(14, '< 上一页', page > 0);
       if (page > 0) this.hit.pagePrev = { x: 10, y: cy - 4, w: bw + 8, h: bh + 8 };
 
-      this.textM('第 ' + (page + 1) + ' / ' + totalPages + ' 页', W / 2, cy + bh / 2 - 1, 9.5, 'rgba(255,255,255,.62)', 'center', 'bold');
+      this.textM('第 ' + (page + 1) + ' / ' + totalPages + ' 页', W / 2, cy + bh / 2 - 1, 9.5, T.muted, 'center', 'bold');
 
-      this.chunkyBtn(W - 14 - bw, cy, bw, bh, '下一页 >', {
-        top: 'rgba(52,84,120,.98)', bottom: 'rgba(26,44,68,.98)', edge: 4, radius: 13,
-        size: 10.5, color: page < totalPages - 1 ? C.text : 'rgba(255,255,255,.35)', strokeColor: 'rgba(255,255,255,.22)', lw: 1.2
-      });
+      pageBtn(W - 14 - bw, '下一页 >', page < totalPages - 1);
       if (page < totalPages - 1) this.hit.pageNext = { x: W - 14 - bw - 4, y: cy - 4, w: bw + 8, h: bh + 8 };
     }
   }
@@ -2159,21 +2399,32 @@ class Game {
   drawHeader(inSelect) {
     const W = this.W;
     const t = this.topPad;
+    const T = this.theme();
 
     if (inSelect) {
-      // 图标不要外框：🐮 与右侧两行文字整体上下居中（文字块高约 40）
       const iconD = 40;
       this.text('🐮', 12, t + 1, 30, C.white);
       const tx = 12 + iconD + 6;
-      this.gameText(CONFIG.GAME_NAME, tx, t + 15, 19, { align: 'left', fillTop: '#ffffff', fillBottom: '#ffd75e', stroke: 3.2, strokeColor: 'rgba(6,16,30,.85)' });
-      this.text('选关 · 收益连续累计', tx, t + 28, 9, C.muted);
+      this.gameText(CONFIG.GAME_NAME, tx, t + 15, 19, {
+        align: 'left', fillTop: T.title.fillTop, fillBottom: T.title.fillBottom,
+        stroke: T.title.stroke, strokeColor: T.title.strokeColor,
+        family: T.key === 'ink' ? '"STKaiti","KaiTi","Songti SC",serif' : '"PingFang SC","Microsoft YaHei",sans-serif',
+        weight: T.key === 'glass' ? 600 : 900,
+        shadowColor: 'rgba(0,0,0,.45)', shadowBlur: 4, shadowY: 2
+      });
+      this.text('选关 · 收益连续累计', tx, t + 28, 9, T.muted);
     } else {
       this.chunkyBtn(12, t, 66, 34, '< 返回', {
-        top: 'rgba(64,96,134,.98)', bottom: 'rgba(32,52,78,.98)', edge: 4, radius: 13, size: 11,
-        color: C.text, strokeColor: 'rgba(255,255,255,.30)', lw: 1.2
+        top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 4, size: 11,
+        color: T.key === 'ink' ? '#7a2a1c' : T.btn.color, strokeColor: T.btn.strokeColor, lw: 1.2
       });
       this.hit.back = { x: 8, y: t - 4, w: 74, h: 42 };
-      this.gameText(CONFIG.GAME_NAME, 78, t + 11, 15, { align: 'left', fillTop: '#ffffff', fillBottom: '#ffdf8e', stroke: 2.6, strokeColor: 'rgba(6,16,30,.85)' });
+      this.gameText(CONFIG.GAME_NAME, 78, t + 11, 15, {
+        align: 'left', fillTop: T.title.fillTop, fillBottom: T.title.fillBottom,
+        stroke: T.title.stroke * 0.8, strokeColor: T.title.strokeColor,
+        family: T.key === 'ink' ? '"STKaiti","KaiTi","Songti SC",serif' : '"PingFang SC","Microsoft YaHei",sans-serif',
+        weight: T.key === 'glass' ? 600 : 900
+      });
       const st0 = this.state;
       const live = st0 && st0.portfolio && st0.portfolio.equity != null ? st0.portfolio.equity : null;
       const cash = live != null ? live : Number(this.summary && this.summary.cash != null ? this.summary.cash : 10000);
