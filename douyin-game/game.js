@@ -299,7 +299,7 @@ const STYLES = [
     onAccent: '#ffffff', accentText: '#B6251A',
     title: { fillTop: '#ffffff', fillBottom: '#F1553C', stroke: 2.4, strokeColor: 'rgba(66,14,8,.55)', family: SANS, weight: 900 },
     bar: { top: 'rgba(255,255,255,.94)', bottom: 'rgba(255,255,255,.74)', stroke: 'rgba(255,255,255,.98)', r: 20 },
-    bg: { img: 'bg6', scrim: 'rgba(250,251,253,.46)', tint: 'rgba(255,238,234,.10)', bottom: 'rgba(252,253,255,.99)', base: ['#FDFDFE', '#EFF2F6'], grid: 'rgba(58,64,72,.05)', wave: 'rgba(232,64,44,.13)' },
+    bg: { img: 'bg7', scrim: 'rgba(250,251,253,.26)', tint: 'rgba(255,232,226,.14)', bottom: 'rgba(252,253,255,.99)', base: ['#FDFDFE', '#EFF2F6'], grid: 'rgba(58,64,72,.05)', wave: 'rgba(232,64,44,.13)' },
     card: {
       r: 18, edge: 0, gloss: false, lw: 2, shadow: 'rgba(96,32,22,.16)',
       fill: { done: ['rgba(255,255,255,.99)', 'rgba(255,255,255,.93)'], cur: ['#FFF8F6', '#FFD7CD'], locked: ['rgba(255,255,255,.66)', 'rgba(255,255,255,.48)'] },
@@ -2062,11 +2062,11 @@ class Game {
     ctx.stroke();
     ctx.restore();
 
-    // 上下边缘压亮，让标题和底部工具浮起来
-    const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.22);
-    topFade.addColorStop(0, 'rgba(255,255,255,.45)');
-    topFade.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = topFade; ctx.fillRect(0, 0, W, H * 0.22);
+    // 上下边缘压亮，让标题和底部工具浮起来（只做很淡的暖白，避免顶上一块死白）
+    const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.18);
+    topFade.addColorStop(0, 'rgba(255,250,247,.26)');
+    topFade.addColorStop(1, 'rgba(255,250,247,0)');
+    ctx.fillStyle = topFade; ctx.fillRect(0, 0, W, H * 0.18);
     const botFade = ctx.createLinearGradient(0, H * 0.72, 0, H);
     botFade.addColorStop(0, 'rgba(255,255,255,0)');
     botFade.addColorStop(1, (T.bg && T.bg.bottom) || 'rgba(255,255,255,.46)');
