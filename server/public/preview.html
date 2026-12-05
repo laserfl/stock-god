@@ -62,6 +62,7 @@
     getSystemInfoSync: () => sys0,
     getMenuButtonBoundingClientRect: () => ({ top: 50, right: 376, bottom: 82, left: 288, width: 88, height: 32 }),
     createCanvas: () => cv0,
+    createImage: () => new Image(),
     getStorageSync: k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
     setStorageSync: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     onTouchStart: fn => { window.__touch.start = fn; },

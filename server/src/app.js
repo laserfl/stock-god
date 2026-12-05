@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.8';
+const VERSION = '0.9.9';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -774,6 +774,16 @@ function createApp(options = {}) {
       const file = GAME_DIR + '/' + path.slice(1);
       if (!fs.existsSync(file)) return send(res, 404, { error: 'not found' });
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(fs.readFileSync(file));
+    }
+
+    // 预览用：小游戏 assets（背景图等）
+    if (req.method === 'GET' && /^\/assets\//.test(path)) {
+      const file = GAME_DIR + path;
+      if (!fs.existsSync(file) || !fs.statSync(file).isFile()) return send(res, 404, { error: 'not found' });
+      const ext = path.split('.').pop().toLowerCase();
+      const types = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', wav: 'audio/wav', mp3: 'audio/mpeg', json: 'application/json' };
+      res.writeHead(200, { 'Content-Type': types[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
       return res.end(fs.readFileSync(file));
     }
 

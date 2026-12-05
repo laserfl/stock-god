@@ -47,7 +47,7 @@ const C = {
 };
 
 // ===== 视觉方案（0.9.9 提供 5 版供选择，选定后统一铺开） =====
-const STYLES = [
+const STYLES_LEGACY = [
   {
     id: 1, key: 'neon', name: '霓虹终端',
     text: '#dbe9f7', muted: 'rgba(219,233,247,.55)', accent: '#40e0ff',
@@ -146,7 +146,137 @@ const STYLES = [
       fill: { done: ['#ffffff', 'rgba(255,255,255,.55)'], cur: ['#ffffff', '#8ff0d0'], locked: ['rgba(255,255,255,.22)', 'rgba(255,255,255,.12)'] },
       stroke: 0, glowBlur: 0
     },
-    btn: { style: 'glass', r: 18, edge: 0, top: 'rgba(255,255,255,.14)', bottom: 'rgba(255,255,255,.06)', color: 'rgba(255,255,255,.92)', strokeColor: 'rgba(255,255,255,.26)', lw: 1.2, gloss: false }
+    btn: { style: 'glass', r: 18, edge: 0, top: 'rgba(255,255,255,.14)', bottom: 'rgba(255,255,255,.06)', color: 'rgba(255,255,255,.92)', strokeColor: 'rgba(255,255,255,.14)', lw: 1.2, gloss: false }
+  }
+];
+
+// ===== 0.9.9 小清新 × 游戏感 × 投资味：5 套（背景为虚化实拍素材） =====
+const SANS = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+const STYLES = [
+  {
+    id: 1, key: 'mint', name: '薄荷奶绿', tagline: '清爽治愈 · 新手友好',
+    light: true,
+    text: '#21433D', muted: 'rgba(14,110,88,.62)', accent: '#25BE94', deep: '#0E7A61', hdr: ['#0A5B49', '#2CC59A'],
+    onAccent: '#ffffff', accentText: '#0E7A61',
+    bg: { img: 'bg1', scrim: 'rgba\(255,255,255,\.34\)', tint: 'rgba(196,255,238,.08)', bottom: 'rgba(255,255,255,.46)' },
+    title: { fillTop: '#ffffff', fillBottom: '#1FBF95', stroke: 2.2, strokeColor: 'rgba(10,62,52,.55)', family: '"PingFang SC","Microsoft YaHei",sans-serif', weight: 900 },
+    bar: { top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,255,255,.70)', stroke: 'rgba(255,255,255,.98)', r: 20 },
+    card: {
+      r: 18, edge: 0, gloss: false, lw: 2, shadow: 'rgba(16,80,64,.18)',
+      fill: { done: ['rgba(255,255,255,.99)', 'rgba(255,255,255,.93)'], cur: ['#F0FFF9', '#C4F2E0'], locked: ['rgba(255,255,255,.66)', 'rgba(255,255,255,.48)'] },
+      stroke: { done: 'rgba(255,255,255,.95)', cur: '#25BE94', locked: 'rgba(255,255,255,.60)' },
+      nameCol: { done: '#21433D', cur: '#0E5E4B', locked: 'rgba(33,67,61,.34)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(37,190,148,.14)', cur: '#25BE94', locked: 'rgba(33,67,61,.07)' }, col: { done: '#0E7A61', cur: '#ffffff', locked: 'rgba(33,67,61,.34)' } },
+      glow: { done: 0, cur: 10 }
+    },
+    num: { family: '"Arial Black","Arial Rounded MT Bold","PingFang SC",sans-serif', weight: 900, skew: -0.12, fill: { done: ['#5CE0BB', '#12A183'], cur: ['#0F7C63', '#0B5A48'], locked: ['#C6D3CF', '#A2B1AD'] }, stroke: 0, glow: null, glowBlur: 0 },
+    btn: { top: '#FFFFFF', bottom: '#E3F7EF', color: '#0E7A61', strokeColor: 'rgba(37,190,148,.55)', r: 16, edge: 0, gloss: true },
+    star: { on: '#FFB43C', off: 'rgba(33,67,61,.16)' },
+    tools: [
+      { f1: '#FFFFFF', f2: '#D8F4EA', col: '#0E7A61', stroke: 'rgba(37,190,148,.45)' },
+      { f1: '#FFFFFF', f2: '#FFE3EC', col: '#D9335F', stroke: 'rgba(217,51,95,.30)' },
+      { f1: '#FFFFFF', f2: '#DDEBFF', col: '#2B6CB0', stroke: 'rgba(43,108,176,.28)' }
+    ]
+  },
+  {
+    id: 2, key: 'peach', name: '蜜桃气泡', tagline: '暖甜活泼 · 女生最爱',
+    light: true,
+    text: '#4B332C', muted: 'rgba(168,62,34,.60)', accent: '#FF9C7A', deep: '#D95F3D', hdr: ['#A83E22', '#FF8F66'],
+    onAccent: '#ffffff', accentText: '#C9502F',
+    bg: { img: 'bg2', scrim: 'rgba\(255,246,240,\.36\)', tint: 'rgba(255,220,205,.09)', bottom: 'rgba(255,248,244,.48)' },
+    title: { fillTop: '#ffffff', fillBottom: '#FF8E6A', stroke: 2.2, strokeColor: 'rgba(92,40,24,.50)', family: '"PingFang SC","Microsoft YaHei",sans-serif', weight: 900 },
+    bar: { top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,255,255,.70)', stroke: 'rgba(255,255,255,.98)', r: 20 },
+    card: {
+      r: 20, edge: 0, gloss: false, lw: 2, shadow: 'rgba(120,60,40,.16)',
+      fill: { done: ['rgba(255,255,255,.99)', 'rgba(255,255,255,.93)'], cur: ['#FFF6F0', '#FFD9C7'], locked: ['rgba(255,255,255,.66)', 'rgba(255,255,255,.48)'] },
+      stroke: { done: 'rgba(255,255,255,.95)', cur: '#FF9C7A', locked: 'rgba(255,255,255,.60)' },
+      nameCol: { done: '#4B332C', cur: '#8A3A20', locked: 'rgba(75,51,44,.34)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(255,156,122,.16)', cur: '#FF9C7A', locked: 'rgba(75,51,44,.07)' }, col: { done: '#C9502F', cur: '#ffffff', locked: 'rgba(75,51,44,.34)' } },
+      glow: { done: 0, cur: 10 }
+    },
+    num: { family: '"Arial Black","Arial Rounded MT Bold","PingFang SC",sans-serif', weight: 900, skew: -0.12, fill: { done: ['#FFB79C', '#EE7A50'], cur: ['#C9502F', '#9C3A1F'], locked: ['#DCC8C1', '#BFA9A2'] }, stroke: 0, glow: null, glowBlur: 0 },
+    btn: { top: '#FFFFFF', bottom: '#FFE7DB', color: '#C9502F', strokeColor: 'rgba(255,156,122,.55)', r: 18, edge: 0, gloss: true },
+    star: { on: '#FFB43C', off: 'rgba(75,51,44,.16)' },
+    tools: [
+      { f1: '#FFFFFF', f2: '#FFE6D9', col: '#C9502F', stroke: 'rgba(255,156,122,.45)' },
+      { f1: '#FFFFFF', f2: '#FFE3EC', col: '#D9335F', stroke: 'rgba(217,51,95,.30)' },
+      { f1: '#FFFFFF', f2: '#DDEBFF', col: '#2B6CB0', stroke: 'rgba(43,108,176,.28)' }
+    ]
+  },
+  {
+    id: 3, key: 'sky', name: '天青纸飞', tagline: '通透干净 · 少年感',
+    light: true,
+    text: '#22404F', muted: 'rgba(26,79,128,.60)', accent: '#5AB6F0', deep: '#1F73B8', hdr: ['#1A4F80', '#4FA6E8'],
+    onAccent: '#ffffff', accentText: '#1B68A8',
+    bg: { img: 'bg3', scrim: 'rgba(250,253,255,.34)', tint: 'rgba(198,232,255,.18)', bottom: 'rgba(255,255,255,.46)' },
+    title: { fillTop: '#ffffff', fillBottom: '#4FA9E8', stroke: 2.2, strokeColor: 'rgba(12,48,74,.52)', family: '"PingFang SC","Microsoft YaHei",sans-serif', weight: 900 },
+    bar: { top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,255,255,.70)', stroke: 'rgba(255,255,255,.98)', r: 18 },
+    card: {
+      r: 16, edge: 0, gloss: false, lw: 2, shadow: 'rgba(30,80,120,.16)',
+      fill: { done: ['rgba(255,255,255,.99)', 'rgba(255,255,255,.93)'], cur: ['#F4FAFF', '#CFE9FB'], locked: ['rgba(255,255,255,.66)', 'rgba(255,255,255,.48)'] },
+      stroke: { done: 'rgba(255,255,255,.95)', cur: '#5AB6F0', locked: 'rgba(255,255,255,.60)' },
+      nameCol: { done: '#22404F', cur: '#12496F', locked: 'rgba(34,64,79,.34)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(90,182,240,.16)', cur: '#5AB6F0', locked: 'rgba(34,64,79,.07)' }, col: { done: '#1B68A8', cur: '#ffffff', locked: 'rgba(34,64,79,.34)' } },
+      glow: { done: 0, cur: 10 }
+    },
+    num: { family: '"Arial Black","Arial Rounded MT Bold","PingFang SC",sans-serif', weight: 900, skew: -0.08, fill: { done: ['#8FD3F7', '#3C93D6'], cur: ['#1D6BAA', '#12507F'], locked: ['#C3D3DD', '#A2B4BF'] }, stroke: 0, glow: null, glowBlur: 0 },
+    btn: { top: '#FFFFFF', bottom: '#DDEEFB', color: '#1B68A8', strokeColor: 'rgba(90,182,240,.55)', r: 16, edge: 0, gloss: true },
+    star: { on: '#FFB43C', off: 'rgba(34,64,79,.16)' },
+    tools: [
+      { f1: '#FFFFFF', f2: '#DCEEFB', col: '#1B68A8', stroke: 'rgba(90,182,240,.45)' },
+      { f1: '#FFFFFF', f2: '#FFE3EC', col: '#D9335F', stroke: 'rgba(217,51,95,.30)' },
+      { f1: '#FFFFFF', f2: '#E3F0FF', col: '#2B6CB0', stroke: 'rgba(43,108,176,.28)' }
+    ]
+  },
+  {
+    id: 4, key: 'lemon', name: '柠檬奶油', tagline: '明亮金币感 · 招财',
+    light: true,
+    text: '#4B3B18', muted: 'rgba(138,90,5,.60)', accent: '#FFC53D', deep: '#C98A00', hdr: ['#8A5A05', '#F0AE12'],
+    onAccent: '#4A3200', accentText: '#B87C00',
+    bg: { img: 'bg4', scrim: 'rgba(255,252,240,.34)', tint: 'rgba(255,240,180,.09)', bottom: 'rgba(255,252,242,.48)' },
+    title: { fillTop: '#ffffff', fillBottom: '#FFC53D', stroke: 2.2, strokeColor: 'rgba(84,60,6,.55)', family: '"PingFang SC","Microsoft YaHei",sans-serif', weight: 900 },
+    bar: { top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,255,255,.70)', stroke: 'rgba(255,255,255,.98)', r: 20 },
+    card: {
+      r: 18, edge: 0, gloss: false, lw: 2, shadow: 'rgba(120,90,20,.16)',
+      fill: { done: ['rgba(255,255,255,.99)', 'rgba(255,255,255,.93)'], cur: ['#FFFCF2', '#FFEFC2'], locked: ['rgba(255,255,255,.66)', 'rgba(255,255,255,.48)'] },
+      stroke: { done: 'rgba(255,255,255,.95)', cur: '#F5B82E', locked: 'rgba(255,255,255,.60)' },
+      nameCol: { done: '#4B3B18', cur: '#7A5600', locked: 'rgba(75,59,24,.34)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(255,197,61,.22)', cur: '#FFC53D', locked: 'rgba(75,59,24,.07)' }, col: { done: '#9A6C00', cur: '#4A3200', locked: 'rgba(75,59,24,.34)' } },
+      glow: { done: 0, cur: 10 }
+    },
+    num: { family: '"Arial Black","Arial Rounded MT Bold","PingFang SC",sans-serif', weight: 900, skew: -0.12, fill: { done: ['#FFD873', '#E3A81A'], cur: ['#B87C00', '#8A5C00'], locked: ['#DCD3BB', '#BFB69E'] }, stroke: 0, glow: null, glowBlur: 0 },
+    btn: { top: '#FFFFFF', bottom: '#FFF0C9', color: '#8A5C00', strokeColor: 'rgba(255,197,61,.60)', r: 16, edge: 0, gloss: true },
+    star: { on: '#FF9F2E', off: 'rgba(75,59,24,.16)' },
+    tools: [
+      { f1: '#FFFFFF', f2: '#FFF0C9', col: '#9A6C00', stroke: 'rgba(255,197,61,.50)' },
+      { f1: '#FFFFFF', f2: '#FFE3EC', col: '#D9335F', stroke: 'rgba(217,51,95,.30)' },
+      { f1: '#FFFFFF', f2: '#E3F0FF', col: '#2B6CB0', stroke: 'rgba(43,108,176,.28)' }
+    ]
+  },
+  {
+    id: 5, key: 'salt', name: '海盐气泡', tagline: '清凉科技 · 高级感',
+    light: true,
+    text: '#1F3D46', muted: 'rgba(10,84,92,.60)', accent: '#37C9BE', deep: '#12796F', hdr: ['#0A545C', '#31C0C4'],
+    onAccent: '#ffffff', accentText: '#0E6B62',
+    bg: { img: 'bg5', scrim: 'rgba(248,253,254,.30)', tint: 'rgba(190,240,246,.18)', bottom: 'rgba(255,255,255,.44)' },
+    title: { fillTop: '#ffffff', fillBottom: '#37C9BE', stroke: 2.2, strokeColor: 'rgba(8,56,60,.55)', family: '"PingFang SC","Microsoft YaHei",sans-serif', weight: 900 },
+    bar: { top: 'rgba(255,255,255,.86)', bottom: 'rgba(255,255,255,.62)', stroke: 'rgba(255,255,255,.95)', r: 14 },
+    card: {
+      r: 14, edge: 0, gloss: false, lw: 1.6, shadow: 'rgba(12,70,76,.18)',
+      fill: { done: ['rgba(255,255,255,.92)', 'rgba(255,255,255,.80)'], cur: ['#EFFFFD', '#B9F0EA'], locked: ['rgba(255,255,255,.52)', 'rgba(255,255,255,.38)'] },
+      stroke: { done: 'rgba(255,255,255,.85)', cur: '#37C9BE', locked: 'rgba(255,255,255,.55)' },
+      nameCol: { done: '#1F3D46', cur: '#0B5B53', locked: 'rgba(31,61,70,.34)' },
+      chip: { mode: 'candy', bg: { done: 'rgba(55,201,190,.14)', cur: '#37C9BE', locked: 'rgba(31,61,70,.06)' }, col: { done: '#0E6B62', cur: '#ffffff', locked: 'rgba(31,61,70,.34)' } },
+      glow: { done: 0, cur: 12 }
+    },
+    num: { family: '"Helvetica Neue","Arial Black","PingFang SC",sans-serif', weight: 900, skew: 0, fill: { done: ['#8FE7DF', '#26A99D'], cur: ['#0E6B62', '#084E48'], locked: ['#C6D6D8', '#A6B6B8'] }, stroke: 0, glow: null, glowBlur: 0 },
+    btn: { top: 'rgba(255,255,255,.92)', bottom: 'rgba(226,250,248,.86)', color: '#0B5B53', strokeColor: 'rgba(55,201,190,.50)', r: 14, edge: 0, gloss: true },
+    star: { on: '#FFB43C', off: 'rgba(31,61,70,.16)' },
+    tools: [
+      { f1: 'rgba(255,255,255,.95)', f2: 'rgba(226,250,248,.85)', col: '#0B5B53', stroke: 'rgba(55,201,190,.45)' },
+      { f1: 'rgba(255,255,255,.95)', f2: '#FFE3EC', col: '#D9335F', stroke: 'rgba(217,51,95,.30)' },
+      { f1: 'rgba(255,255,255,.95)', f2: '#E3F0FF', col: '#2B6CB0', stroke: 'rgba(43,108,176,.28)' }
+    ]
   }
 ];
 
@@ -1349,6 +1479,74 @@ class Game {
     return s;
   }
 
+  // 贴纸艺术字：逐字轻微歪斜 + 彩色外圈 + 白描边 + 竖向渐变 + 顶部高光
+  sticker(str, cx, cy, size, o) {
+    o = o || {};
+    const s = String(str == null ? '' : str);
+    if (!s) return;
+    const fam = o.family || '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Arial Rounded MT Bold",sans-serif';
+    const chars = Array.from(s);
+    ctx.save();
+    ctx.font = '900 ' + size + 'px ' + fam;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+    const widths = chars.map(ch => ctx.measureText(ch).width);
+    const track = o.tracking == null ? size * 0.04 : o.tracking;
+    const total = widths.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
+    let x = (o.align === 'left') ? cx : cx - total / 2;
+    const baseY = cy + size * 0.36;
+    const spots = [];
+    chars.forEach((ch, i) => {
+      const w = widths[i];
+      spots.push({ ch, px: x + w / 2, w, rot: (i % 2 ? 1 : -1) * (o.wobble == null ? 0.022 : o.wobble) });
+      x += w + track;
+    });
+    const place = (fn) => {
+      spots.forEach(sp => {
+        ctx.save();
+        ctx.translate(sp.px, baseY);
+        ctx.rotate(sp.rot);
+        fn(sp);
+        ctx.restore();
+      });
+    };
+    // 三遍绘制：外圈 → 白边 → 填充。分遍才不会让后一个字的边压掉前一个字的字面
+    ctx.strokeStyle = o.ring || o.deep || 'rgba(20,80,66,.28)';
+    ctx.lineWidth = o.ringW == null ? size * 0.24 : o.ringW;
+    place(sp => ctx.strokeText(sp.ch, 0, 0));
+    ctx.strokeStyle = o.ringWhite || 'rgba(255,255,255,.98)';
+    ctx.lineWidth = o.whiteW == null ? size * 0.16 : o.whiteW;
+    place(sp => ctx.strokeText(sp.ch, 0, 0));
+    place(sp => {
+      const g = ctx.createLinearGradient(0, -size * 0.80, 0, size * 0.14);
+      g.addColorStop(0, o.top || '#ffffff');
+      g.addColorStop(0.52, o.mid || o.top || '#ffffff');
+      g.addColorStop(1, o.bottom || o.deep || '#2EC49D');
+      ctx.shadowColor = o.shadowColor || 'rgba(16,84,70,.30)';
+      ctx.shadowBlur = o.shadowBlur == null ? size * 0.18 : o.shadowBlur;
+      ctx.shadowOffsetY = o.shadowY == null ? size * 0.07 : o.shadowY;
+      ctx.fillStyle = g;
+      ctx.fillText(sp.ch, 0, 0);
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      if (o.gloss !== false) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(-sp.w, -size * 1.1, sp.w * 2, size * 0.62);
+        ctx.clip();
+        ctx.globalAlpha = 0.18;
+        ctx.fillStyle = 'rgba(255,255,255,.98)';
+        ctx.fillText(sp.ch, 0, -size * 0.02);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+      }
+    });
+    ctx.restore();
+  }
+
   // 游戏字：重字重 + 深色描边 + 立体投影 + 竖向渐变，做出「贴纸/糖果字」的观感
   gameText(str, cx, cy, size, o) {
     o = o || {};
@@ -1404,10 +1602,10 @@ class Game {
     // 外投影：让按钮离开背景，不再像贴在纸上的色块
     if (opt.shadow !== false) {
       ctx.save();
-      ctx.shadowColor = 'rgba(2,8,18,.45)';
-      ctx.shadowBlur = opt.shadowBlur == null ? 8 : opt.shadowBlur;
-      ctx.shadowOffsetY = opt.shadowY == null ? 4 : opt.shadowY;
-      this.fillRound(x, y + edge, w, face, r, 'rgba(4,10,20,.75)');
+      ctx.shadowColor = opt.soft ? 'rgba(198,108,76,.30)' : 'rgba(2,8,18,.45)';
+      ctx.shadowBlur = opt.shadowBlur == null ? (opt.soft ? 10 : 8) : opt.shadowBlur;
+      ctx.shadowOffsetY = opt.shadowY == null ? (opt.soft ? 5 : 4) : opt.shadowY;
+      this.fillRound(x, y + edge, w, face, r, opt.soft ? 'rgba(214,132,102,.55)' : 'rgba(4,10,20,.75)');
       ctx.restore();
     } else if (edge > 0) {
       this.fillRound(x, y + edge, w, face, r, opt.edgeFill || 'rgba(6,12,22,.55)');
@@ -1437,13 +1635,14 @@ class Game {
     const lblSize = opt.size || 14;
     const ink = opt.color || C.ink;
     // 浅色字用深描边、深色字用浅描边，贴纸感才立得住
+    const soft = opt.soft === true;
     const lightInk = /^#f|^#e|^#d|^rgba?\(2[0-5][0-9]/.test(String(ink).toLowerCase()) || ink === C.text;
     this.gameText(this.fitLabel(label, w, lblSize), x + w / 2, y + face / 2 + (opt.textDY || 0), lblSize, {
       color: ink,
       weight: 900,
-      stroke: opt.textStroke == null ? Math.max(0, lblSize * (lightInk ? 0.16 : 0.05)) : opt.textStroke,
+      stroke: opt.textStroke == null ? (soft ? 0 : Math.max(0, lblSize * (lightInk ? 0.16 : 0.05))) : opt.textStroke,
       strokeColor: opt.textStrokeColor || (lightInk ? 'rgba(6,18,34,.78)' : 'rgba(255,246,220,.32)'),
-      shadowColor: opt.textShadowColor || 'rgba(4,12,24,.40)',
+      shadowColor: opt.textShadowColor || (soft ? 'rgba(150,80,55,.20)' : 'rgba(4,12,24,.40)'),
       shadowBlur: Math.max(1, lblSize * 0.14),
       shadowY: Math.max(1, lblSize * 0.08),
       emboss: opt.emboss === true
@@ -1536,13 +1735,37 @@ class Game {
       drawNote(-s * 0.11, -s * 0.08, '#25F4EE');
       drawNote(s * 0.11, s * 0.08, '#FE2C55');
       drawNote(0, 0, '#ffffff');
-    } else if (kind === 'home') {
-      // 桌面：显示器轮廓 + 支架
-      const mw = s * 0.94, mh = s * 0.64;
-      const mx = cx - mw / 2, my = cy - s * 0.42;
-      this.strokeRound(mx, my, mw, mh, s * 0.11, col, Math.max(2, s * 0.15));
-      this.fillRound(cx - s * 0.05, my + mh, s * 0.10, s * 0.16, s * 0.03, col);
-      this.fillRound(cx - s * 0.24, my + mh + s * 0.15, s * 0.48, s * 0.09, s * 0.045, col);
+    } else if (kind === 'phone') {
+      // 添加到桌面：小手机 + 右下角加号
+      const pw = s * 0.62, ph = s * 0.98;
+      const px = cx - pw / 2 - s * 0.04, py = cy - ph / 2 - s * 0.02;
+      this.strokeRound(px, py, pw, ph, s * 0.16, col, Math.max(2, s * 0.10));
+      this.fillRound(px + pw * 0.30, py + ph * 0.12, pw * 0.40, s * 0.045, s * 0.03, col);
+      this.fillRound(px + pw * 0.38, py + ph * 0.86, pw * 0.24, s * 0.045, s * 0.03, col);
+      // 加号徽标
+      const bx = cx + s * 0.34, by = cy + s * 0.34, br = s * 0.27;
+      ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fillStyle = col; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.95)'; ctx.lineWidth = Math.max(1.5, s * 0.045); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(bx - br * 0.48, by); ctx.lineTo(bx + br * 0.48, by);
+      ctx.moveTo(bx, by - br * 0.48); ctx.lineTo(bx, by + br * 0.48);
+      ctx.lineWidth = Math.max(2, s * 0.10); ctx.lineCap = 'round';
+      ctx.stroke();
+    } else if (kind === 'gear') {
+      // 齿轮：外环 + 八颗齿（线稿，不填充，浅底也清晰）
+      const R = s * 0.46, rv = s * 0.35;
+      ctx.beginPath();
+      for (let k = 0; k <= 96; k++) {
+        const a = Math.PI * 2 * k / 96;
+        const rr2 = Math.cos(8 * a) > 0.30 ? R : rv;
+        const px = cx + Math.cos(a) * rr2, py = cy + Math.sin(a) * rr2;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.moveTo(cx + s * 0.15, cy);
+      ctx.arc(cx, cy, s * 0.15, 0, Math.PI * 2, true);
+      ctx.fill('evenodd');
     }
     ctx.restore();
   }
@@ -1582,7 +1805,7 @@ class Game {
     this.fillRound(x, y + 3, w, h, r, 'rgba(16,7,42,.55)');
     ctx.restore();
     this.fillRound(x, y, w, h, r, fill || 'rgba(54,35,112,.94)');
-    this.strokeRound(x, y, w, h, r, stroke || 'rgba(255,255,255,.34)', 2);
+    this.strokeRound(x, y, w, h, r, stroke || 'rgba\(255,255,255,\.34\)', 2);
     this.strokeRound(x + 3, y + 3, w - 6, h - 6, Math.max(2, r - 3), 'rgba(255,255,255,.10)', 1);
   }
 
@@ -1597,139 +1820,243 @@ class Game {
     const o = opts || {};
     this.fillRound(x, y + 3, d, d, d / 2, 'rgba(16,7,42,.42)');
     this.fillRound(x, y, d, d, d / 2, o.fill || 'rgba(255,255,255,.14)');
-    this.strokeRound(x, y, d, d, d / 2, o.stroke || 'rgba(255,255,255,.34)', 2);
+    this.strokeRound(x, y, d, d, d / 2, o.stroke || 'rgba\(255,255,255,\.34\)', 2);
     this.textM(icon, x + d / 2, y + d / 2, o.iconSize || 18, o.color || C.text, 'center', 'bold', 0.5);
   }
 
   // 背景：深色行情屏，虚化的 K 线剪影 + 均线光带，不再是紫色底
   theme() { return STYLES[clamp((this.styleId || 1) - 1, 0, STYLES.length - 1)]; }
 
+  // 界面色板：浅色主题统一走「白卡 + 深字 + 主题色」，深色主题保持原样
+  ui() {
+    const T = this.theme();
+    if (T.light) return {
+      light: true,
+      panel: 'rgba(255,255,255,.97)',
+      panel2: 'rgba(255,255,255,.80)',
+      stroke: 'rgba(255,255,255,.98)',
+      line: 'rgba(140,80,60,.12)',
+      text: T.text, muted: T.muted, accent: T.accent, deep: T.deep,
+      onAccent: T.onAccent || '#ffffff', gold: T.deep,
+      red: '#E0574F', green: '#2E93CC',
+      chip: 'rgba(255,248,244,.92)'
+    };
+    return {
+      light: false,
+      panel: 'rgba(18,30,50,.92)', panel2: 'rgba(255,255,255,.12)',
+      stroke: 'rgba(255,255,255,.28)', line: 'rgba(255,255,255,.2)',
+      text: C.text, muted: C.muted, accent: C.gold, deep: C.gold,
+      onAccent: C.ink, gold: C.gold, red: C.red, green: C.green,
+      chip: 'rgba(255,255,255,.14)'
+    };
+  }
+
+  // 背景：一张重度虚化的实拍图 + 白纱 + 淡淡的“投资”元素（网格 / K 线 / 上涨箭头）
+  bgCache() {
+    if (!this._bgCache) this._bgCache = {};
+    return this._bgCache;
+  }
+
+  themeBg() {
+    const T = this.theme();
+    if (!T.bg || !T.bg.img) return null;
+    const cache = this.bgCache();
+    const key = T.bg.img;
+    if (cache[key] === undefined) {
+      cache[key] = null;
+      try {
+        const pref = (typeof window !== 'undefined') ? '/' : '';
+        const img = tt.createImage();
+        img.onload = () => { cache[key] = img; if (this.styleId === T.id) this.draw(); };
+        img.src = pref + 'assets/bg/' + key + '.jpg';
+      } catch (e) {}
+      return null;
+    }
+    return cache[key];
+  }
+
   drawBackground() {
     const W = this.W, H = this.H;
     const T = this.theme();
-    const seedRnd = (s) => { let x = s; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; };
+    const bg = this.themeBg();
+    const scrim = (T.bg && T.bg.scrim) || 'rgba(255,255,255,.30)';
 
-    if (T.key === 'neon') {
-      const g = ctx.createLinearGradient(0, 0, W * 0.4, H);
-      g.addColorStop(0, '#050a12'); g.addColorStop(0.5, '#061019'); g.addColorStop(1, '#03060b');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const glow = ctx.createRadialGradient(W * 0.8, H * 0.12, 8, W * 0.8, H * 0.12, W * 0.9);
-      glow.addColorStop(0, 'rgba(64,224,255,.20)'); glow.addColorStop(0.55, 'rgba(20,90,140,.07)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
-      // 细网格
-      ctx.strokeStyle = 'rgba(64,224,255,.06)'; ctx.lineWidth = 1;
-      for (let i = 0; i <= 12; i++) { const x = W * i / 12; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      for (let i = 0; i <= 18; i++) { const y = H * i / 18; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      // 屏幕扫描线
-      for (let y = 0; y < H; y += 3) { ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fillRect(0, y, W, 1); }
-      // K 线剪影
-      const rnd = seedRnd(70211);
-      const bars = 40, bw = W / bars;
-      let price = H * 0.55;
-      ctx.save(); ctx.shadowColor = 'rgba(64,224,255,.5)'; ctx.shadowBlur = 14;
-      for (let i = 0; i < bars; i++) {
-        price = clamp(price + (rnd() - 0.48) * H * 0.026, H * 0.3, H * 0.78);
-        const hh = H * (0.02 + rnd() * 0.05);
-        const x = i * bw + bw * 0.25, body = bw * 0.45;
-        const up = rnd() > 0.45;
-        ctx.fillStyle = up ? 'rgba(64,224,255,.10)' : 'rgba(255,90,150,.085)';
-        ctx.fillRect(x, price, body, hh);
-        ctx.strokeStyle = up ? 'rgba(64,224,255,.06)' : 'rgba(255,90,150,.05)';
-        ctx.beginPath(); ctx.moveTo(x + body / 2, price - hh * 0.4); ctx.lineTo(x + body / 2, price + hh * 1.3); ctx.stroke();
-      }
-      ctx.restore();
-      const fade = ctx.createLinearGradient(0, H * 0.5, 0, H);
-      fade.addColorStop(0, 'rgba(3,6,11,0)'); fade.addColorStop(1, 'rgba(3,6,11,.86)');
-      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.5, W, H * 0.5);
-    } else if (T.key === 'candy') {
-      const g = ctx.createLinearGradient(0, 0, W, H);
-      g.addColorStop(0, '#10303c'); g.addColorStop(0.55, '#16303f'); g.addColorStop(1, '#0c1f2b');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const blob = (cx, cy, r, col) => {
-        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
-        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      };
-      blob(W * 0.15, H * 0.10, W * 0.55, 'rgba(255,196,86,.28)');
-      blob(W * 0.88, H * 0.28, W * 0.5, 'rgba(255,120,180,.22)');
-      blob(W * 0.4, H * 0.92, W * 0.7, 'rgba(60,220,190,.16)');
-      // 糖果斜纹
-      ctx.save(); ctx.globalAlpha = 0.028; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 10;
-      for (let i = -H; i < W + H; i += 54) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + H, H); ctx.stroke(); }
-      ctx.restore();
-    } else if (T.key === 'metal') {
-      const g = ctx.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#191c20'); g.addColorStop(0.5, '#131518'); g.addColorStop(1, '#0e1012');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      // 拉丝
-      for (let x = 0; x < W; x += 2) {
-        ctx.fillStyle = 'rgba(255,255,255,' + (0.012 + Math.abs(Math.sin(x * 0.7)) * 0.012) + ')';
-        ctx.fillRect(x, 0, 1, H);
-      }
-      // 危险警示斜纹（很淡）
-      ctx.save(); ctx.globalAlpha = 0.04; ctx.fillStyle = '#ffb02e';
-      for (let i = -H; i < W + H; i += 34) { ctx.save(); ctx.translate(i, 0); ctx.rotate(0.42); ctx.fillRect(0, 0, 12, H * 1.6); ctx.restore(); }
-      ctx.restore();
-      // 四角准星
-      ctx.strokeStyle = 'rgba(255,176,46,.45)'; ctx.lineWidth = 2;
-      const c = 16, m = 10;
-      [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
-        ctx.beginPath(); ctx.moveTo(x, y + sy * c); ctx.lineTo(x, y); ctx.lineTo(x + sx * c, y); ctx.stroke();
-      });
-      const fade = ctx.createLinearGradient(0, H * 0.62, 0, H);
-      fade.addColorStop(0, 'rgba(8,10,12,0)'); fade.addColorStop(1, 'rgba(8,10,12,.9)');
-      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.62, W, H * 0.38);
-    } else if (T.key === 'ink') {
-      ctx.fillStyle = '#efe7d7'; ctx.fillRect(0, 0, W, H);
-      // 宣纸纹理
-      const rnd = seedRnd(9901);
-      for (let i = 0; i < 900; i++) {
-        ctx.fillStyle = 'rgba(120,100,74,' + (0.02 + rnd() * 0.05) + ')';
-        ctx.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1);
-      }
-      // 墨晕
-      const wash = (cx, cy, r, a) => {
-        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
-        gg.addColorStop(0, 'rgba(48,42,34,' + a + ')'); gg.addColorStop(0.6, 'rgba(48,42,34,' + a * 0.35 + ')'); gg.addColorStop(1, 'rgba(48,42,34,0)');
-        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      };
-      wash(W * 0.08, H * 0.14, W * 0.5, 0.10);
-      wash(W * 0.95, H * 0.72, W * 0.55, 0.08);
-      // 淡墨远山
-      ctx.fillStyle = 'rgba(48,42,34,.07)';
-      ctx.beginPath(); ctx.moveTo(0, H * 0.82);
-      for (let i = 0; i <= 10; i++) ctx.lineTo(W * i / 10, H * (0.78 - Math.sin(i * 0.9) * 0.03));
-      ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
-      // 朱砂印章
-      const sx = W - 54, sy = 26, ss = 30;
-      ctx.fillStyle = 'rgba(193,64,44,.85)';
-      this.roundRect(sx, sy, ss, ss, 4); ctx.fill();
-      ctx.fillStyle = 'rgba(253,247,234,.92)';
-      ctx.font = 'bold 15px "KaiTi","Songti SC",serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('牛', sx + ss / 2, sy + ss / 2 + 1);
-      ctx.textBaseline = 'top';
-    } else {
-      const g = ctx.createLinearGradient(0, 0, W * 0.6, H);
-      g.addColorStop(0, '#0b2027'); g.addColorStop(0.5, '#0d2730'); g.addColorStop(1, '#08181f');
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      const blob = (cx, cy, r, col) => {
-        const gg = ctx.createRadialGradient(cx, cy, 1, cx, cy, r);
-        gg.addColorStop(0, col); gg.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      };
-      blob(W * 0.2, H * 0.12, W * 0.75, 'rgba(120,240,210,.20)');
-      blob(W * 0.9, H * 0.55, W * 0.6, 'rgba(90,160,255,.14)');
-      blob(W * 0.35, H * 0.95, W * 0.7, 'rgba(255,190,120,.10)');
-      // 细细的光弧
-      ctx.strokeStyle = 'rgba(255,255,255,.06)'; ctx.lineWidth = 1;
-      for (let i = 1; i <= 3; i++) {
-        ctx.beginPath(); ctx.arc(W * 0.15, H * 0.15, W * (0.5 + i * 0.18), 0, Math.PI * 0.9); ctx.stroke();
-      }
-      const fade = ctx.createLinearGradient(0, H * 0.6, 0, H);
-      fade.addColorStop(0, 'rgba(6,16,20,0)'); fade.addColorStop(1, 'rgba(6,16,20,.75)');
-      ctx.fillStyle = fade; ctx.fillRect(0, H * 0.6, W, H * 0.4);
+    // 底：先铺主题浅色，图没加载好也不会闪黑
+    const base = ctx.createLinearGradient(0, 0, W * 0.5, H);
+    base.addColorStop(0, '#F4FBF8'); base.addColorStop(1, '#DCEEE8');
+    ctx.fillStyle = base; ctx.fillRect(0, 0, W, H);
+
+    if (bg && bg.width) {
+      const scale = Math.max(W / bg.width, H / bg.height);
+      const dw = bg.width * scale, dh = bg.height * scale;
+      ctx.drawImage(bg, (W - dw) / 2, (H - dh) / 2 - H * 0.02, dw, dh);
     }
+
+    // 白纱：保证浅色卡片与深色文字有足够对比
+    ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H);
+    if (T.bg && T.bg.tint) { ctx.fillStyle = T.bg.tint; ctx.fillRect(0, 0, W, H); }
+
+    // 淡淡的投资元素：细网格 + K 线剪影 + 上涨折线
+    ctx.save();
+    ctx.strokeStyle = T.key === 'salt' ? 'rgba(14,107,98,.07)' : 'rgba(20,90,78,.06)';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 6; i++) { const y = H * i / 6; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const seedRnd = (s) => { let x = s; return () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; }; };
+    const rnd = seedRnd(2718);
+    const bars = 26, bw = W / bars;
+    let price = H * 0.62;
+    ctx.globalAlpha = 0.5;
+    for (let i = 0; i < bars; i++) {
+      price = clamp(price + (rnd() - 0.5) * H * 0.02, H * 0.46, H * 0.78);
+      const hh = H * (0.012 + rnd() * 0.03);
+      const x = i * bw + bw * 0.3, body = bw * 0.4;
+      const up = rnd() > 0.42;
+      ctx.fillStyle = up ? 'rgba(37,190,148,.10)' : 'rgba(233,109,88,.08)';
+      ctx.fillRect(x, price, body, hh);
+    }
+    ctx.globalAlpha = 1;
+
+    // 上涨折线（右上角，轻轻带过）
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(W * 0.52, H * 0.30);
+    ctx.lineTo(W * 0.63, H * 0.24);
+    ctx.lineTo(W * 0.72, H * 0.275);
+    ctx.lineTo(W * 0.86, H * 0.19);
+    ctx.stroke();
+    ctx.restore();
+
+    // 上下边缘压亮，让标题和底部工具浮起来
+    const topFade = ctx.createLinearGradient(0, 0, 0, H * 0.22);
+    topFade.addColorStop(0, 'rgba(255,255,255,.45)');
+    topFade.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = topFade; ctx.fillRect(0, 0, W, H * 0.22);
+    const botFade = ctx.createLinearGradient(0, H * 0.72, 0, H);
+    botFade.addColorStop(0, 'rgba(255,255,255,0)');
+    botFade.addColorStop(1, (T.bg && T.bg.bottom) || 'rgba(255,255,255,.46)');
+    ctx.fillStyle = botFade; ctx.fillRect(0, H * 0.72, W, H * 0.28);
   }
+
+  // ---- 品牌标：奶白牛头 + 薄荷底板 + 两根 K 线牛角（与小程序图标同一套几何） ----
+  drawLogoMark(cx, cy, S) {
+    const s = S / 1024;
+    const T = this.theme();
+    const peachTile = !!T.light;
+    const line = peachTile ? '#5A3026' : '#1D4741', ink = peachTile ? '#4B241B' : '#16332F', cream = '#FFF9EC';
+    const mint = peachTile ? '#2EC49D' : '#3FD3A0', coral = peachTile ? '#FF7A5C' : '#FF8E7E';
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(s, s);
+
+    ctx.save();
+    const bg = ctx.createLinearGradient(-512, -512, 512, 512);
+    if (peachTile) {
+      bg.addColorStop(0, '#FFD3B4'); bg.addColorStop(0.42, '#FF9C7A'); bg.addColorStop(1, '#E2603F');
+    } else {
+      bg.addColorStop(0, '#7DEBCB'); bg.addColorStop(0.40, '#2EC49D'); bg.addColorStop(1, '#0B7A63');
+    }
+    this.roundRect(-512, -512, 1024, 1024, 240); ctx.fillStyle = bg; ctx.fill();
+    ctx.clip();
+    const gl = ctx.createRadialGradient(-250, -320, 10, -250, -320, 760);
+    gl.addColorStop(0, 'rgba(255,255,255,.70)');
+    gl.addColorStop(0.55, 'rgba(255,255,255,.14)');
+    gl.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gl; ctx.fillRect(-512, -512, 1024, 1024);
+    // 底部三根小蜡烛，压得很淡
+    ctx.globalAlpha = 0.20; ctx.fillStyle = '#FFFFFF';
+    [[-430, 250], [-360, 190], [-292, 120]].forEach(([bx, by]) => { this.roundRect(bx, by, 46, 330 - by, 14); ctx.fill(); });
+    ctx.globalAlpha = 0.24; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 22; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(210, 400); ctx.lineTo(300, 330); ctx.lineTo(360, 372); ctx.lineTo(432, 296); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    // 牛整体略缩，留出图标安全边距，小尺寸更像 App 图标
+    ctx.save();
+    ctx.translate(0, 34);
+    ctx.scale(0.84, 0.84);
+
+    // 耳朵
+    const ear = (side) => {
+      ctx.save();
+      ctx.translate(side * 296, 34); ctx.rotate(side * 0.22);
+      ctx.beginPath(); ctx.ellipse(0, 0, 92, 70, 0, 0, Math.PI * 2);
+      ctx.fillStyle = cream; ctx.fill();
+      ctx.strokeStyle = line; ctx.lineWidth = 30; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(side * 8, 4, 44, 30, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#FFD7C2'; ctx.fill();
+      ctx.restore();
+    };
+    ear(-1); ear(1);
+
+    // 牛角 = K 线（奶白柱体 + 内嵌薄荷/珊瑚蜡烛，小尺寸也认得出是角）
+    const horn = (side) => {
+      ctx.save();
+      ctx.translate(side * 236, -286); ctx.rotate(side * 0.78);
+      const col = side < 0 ? mint : coral;
+      ctx.strokeStyle = cream; ctx.lineWidth = 20;
+      ctx.beginPath(); ctx.moveTo(0, -226); ctx.lineTo(0, -176); ctx.stroke();
+      ctx.fillStyle = cream; ctx.strokeStyle = line; ctx.lineWidth = 28;
+      this.roundRect(-50, -190, 100, 224, 30); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = col;
+      this.roundRect(-24, -132, 48, 146, 16); ctx.fill();
+      ctx.restore();
+    };
+    horn(-1); horn(1);
+
+    // 头
+    ctx.beginPath();
+    ctx.moveTo(-300, -40);
+    ctx.bezierCurveTo(-300, -190, -228, -268, -140, -276);
+    ctx.bezierCurveTo(-52, -288, 52, -288, 140, -276);
+    ctx.bezierCurveTo(228, -268, 300, -190, 300, -40);
+    ctx.lineTo(300, 150);
+    ctx.quadraticCurveTo(300, 318, 120, 330);
+    ctx.quadraticCurveTo(0, 340, -120, 330);
+    ctx.quadraticCurveTo(-300, 318, -300, 150);
+    ctx.closePath();
+    ctx.fillStyle = cream; ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 30; ctx.stroke();
+
+    // 卷毛
+    ctx.beginPath();
+    ctx.moveTo(-52, -258); ctx.quadraticCurveTo(-8, -318, 48, -262);
+    ctx.strokeStyle = line; ctx.lineWidth = 26; ctx.stroke();
+
+    // 眼睛
+    const eye = (side) => {
+      ctx.beginPath(); ctx.ellipse(side * 132, 8, 32, 38, 0, 0, Math.PI * 2);
+      ctx.fillStyle = ink; ctx.fill();
+      ctx.beginPath(); ctx.ellipse(side * 132 - side * 9, -6, 10, 12, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff'; ctx.fill();
+    };
+    eye(-1); eye(1);
+
+    // 口鼻
+    ctx.beginPath(); ctx.ellipse(0, 188, 196, 128, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#FFE6CC'; ctx.fill();
+    ctx.strokeStyle = line; ctx.lineWidth = 24; ctx.stroke();
+    const nose = (side) => {
+      ctx.beginPath(); ctx.ellipse(side * 64, 172, 22, 30, side * 0.18, 0, Math.PI * 2);
+      ctx.fillStyle = ink; ctx.fill();
+    };
+    nose(-1); nose(1);
+    ctx.beginPath(); ctx.moveTo(-52, 226); ctx.quadraticCurveTo(0, 262, 52, 226);
+    ctx.strokeStyle = line; ctx.lineWidth = 18; ctx.stroke();
+
+    // 腮红
+    const blush = (side) => {
+      ctx.beginPath(); ctx.ellipse(side * 240, 132, 46, 28, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,150,140,.50)'; ctx.fill();
+    };
+    blush(-1); blush(1);
+    ctx.restore();
+    ctx.restore();
+  }
+
 
   draw() {
     const W = this.W, H = this.H;
@@ -1797,7 +2124,9 @@ class Game {
   drawChip(cx, cy, w, h, state, label, T) {
     const c = T.card.chip;
     const mode = c.mode;
-    const col = c.col[state] || c.col.done;
+    let col = c.col[state] || c.col.done;
+    let bgc = c.bg[state];
+    if (T.light && state === 'cur') { bgc = 'rgba(255,255,255,.96)'; col = T.deep || T.accent; }
     if (mode === 'bracket') {
       ctx.strokeStyle = col; ctx.lineWidth = 1.6;
       const x0 = cx - w / 2, y0 = cy - h / 2;
@@ -1805,7 +2134,7 @@ class Game {
       ctx.beginPath(); ctx.moveTo(x0 + w - 5, y0); ctx.lineTo(x0 + w, y0); ctx.lineTo(x0 + w, y0 + h); ctx.lineTo(x0 + w - 5, y0 + h); ctx.stroke();
       this.textM(label, cx, cy, 8.5, col, 'center', 'bold', 0.6);
     } else if (mode === 'candy') {
-      this.fillRound(cx - w / 2, cy - h / 2, w, h, h / 2, c.bg[state]);
+      this.fillRound(cx - w / 2, cy - h / 2, w, h, h / 2, bgc);
       this.strokeRound(cx - w / 2, cy - h / 2, w, h, h / 2, 'rgba(255,255,255,.35)', 1);
       this.textM(label, cx, cy, 9, col, 'center', 'bold', 0.4);
     } else if (mode === 'tag') {
@@ -1831,11 +2160,21 @@ class Game {
     const face = h - edge;
     const r = Math.min(T.card.r, face / 2 - 2);
 
-    // 底座（厚底/投影）
-    if (edge > 0) this.fillRound(x, y + edge, w, face, r, 'rgba(0,0,0,.55)');
-    else this.fillRound(x, y + 3, w, face, r, 'rgba(0,0,0,.30)');
+    // 投影（浅色主题靠柔和阴影浮起，不用厚底座）
+    if (T.light) {
+      ctx.save();
+      ctx.shadowColor = T.card.shadow || 'rgba(20,70,60,.16)';
+      ctx.shadowBlur = state === 'cur' ? 14 : 9;
+      ctx.shadowOffsetY = state === 'cur' ? 5 : 3;
+      this.fillRound(x, y, w, face, r, 'rgba(255,255,255,.9)');
+      ctx.restore();
+    } else if (edge > 0) {
+      this.fillRound(x, y + edge, w, face, r, 'rgba(0,0,0,.55)');
+    } else {
+      this.fillRound(x, y + 3, w, face, r, 'rgba(0,0,0,.30)');
+    }
 
-    const fs = T.card.fill[state];
+    const fs = (T.light && state === 'cur') ? [T.accent, T.deep] : T.card.fill[state];
     const g = ctx.createLinearGradient(x, y, x, y + face);
     g.addColorStop(0, fs[0]); g.addColorStop(1, fs[1]);
     ctx.save();
@@ -1848,7 +2187,7 @@ class Game {
       gg.addColorStop(0, 'rgba(255,255,255,.45)'); gg.addColorStop(1, 'rgba(255,255,255,0)');
       this.fillRound(x + 3, y + 3, w - 6, gh, Math.max(6, r - 3), gg);
     }
-    this.strokeRound(x, y, w, face, r, T.card.stroke[state], T.card.lw);
+    this.strokeRound(x, y, w, face, r, (T.light && state === 'cur') ? 'rgba(255,255,255,.92)' : T.card.stroke[state], T.card.lw);
 
     // ---- 文字块：关名（1–2 行）+ 星级，整体居中；关号字面高度 = 整块高度 ----
     const padL = x + 12, slotR = x + 60;
@@ -1880,7 +2219,7 @@ class Game {
     const numCy = (inkTop + inkBottom) / 2;
     const slotW = slotR - padL;
     if (locked) {
-      this.textM('🔒', (padL + slotR) / 2, numCy, 15, 'rgba(255,255,255,.38)', 'center', 'normal', 0.5);
+      this.textM('🔒', (padL + slotR) / 2, numCy, 15, T.light ? 'rgba(33,67,61,.32)' : 'rgba(255,255,255,.38)', 'center', 'normal', 0.5);
     } else {
       const numStr = String(i + 1);
       let ns = Math.min(Math.round((inkBottom - inkTop) / 0.72), Math.round(face * 0.66));
@@ -1891,37 +2230,37 @@ class Game {
       if (T.num.glowBlur) { ctx.shadowColor = T.num.glow; ctx.shadowBlur = T.num.glowBlur; }
       ctx.translate(slotR - nw / 2, numCy);
       if (T.num.skew) ctx.transform(1, 0, T.num.skew, 1, 0, 0);
-      const fillC = T.num.fill[state];
+      const fillC = (T.light && state === 'cur') ? ['#FFFFFF', '#E6FFF6']
+        : ((T.light && locked) ? ['rgba(33,67,61,.26)', 'rgba(33,67,61,.38)']
+          : ((T.light && state === 'done') ? [T.accent, T.deep] : T.num.fill[state]));
       this.gameText(numStr, 0, 0, ns, {
         italic: false, weight: T.num.weight, family: T.num.family,
         stroke: T.num.stroke, strokeColor: T.num.strokeCol ? T.num.strokeCol[state] : null,
         fillTop: fillC[0], fillMid: null, fillBottom: fillC[1],
-        shadowColor: T.key === 'ink' ? 'rgba(0,0,0,0)' : 'rgba(2,8,18,.5)', shadowBlur: 4, shadowY: 2
+        shadowColor: T.light ? 'rgba(20,80,66,.18)' : 'rgba(2,8,18,.5)',
+        shadowBlur: T.light ? 2 : 4, shadowY: T.light ? 1 : 2
       });
       ctx.restore();
     }
 
     // 关名
-    const nameCol = T.card.nameCol[state];
-    const nameStroke = T.key === 'candy' ? (isCur ? 2.2 : 1.8) : (T.key === 'ink' ? 0 : 1.1);
-    const nameStrokeCol = isCur
-      ? (T.key === 'candy' ? 'rgba(255,250,232,.75)' : 'rgba(8,18,32,.45)')
-      : (T.key === 'ink' ? null : 'rgba(6,14,24,.6)');
+    const nameCol = (T.light && state === 'cur') ? '#FFFFFF' : ((T.light && locked) ? T.muted : T.card.nameCol[state]);
+    const nameStroke = T.light ? 0 : 1.1;
+    const nameStrokeCol = T.light ? null : (isCur ? 'rgba(8,18,32,.45)' : 'rgba(6,14,24,.6)');
     lines.forEach((ln, k) => {
       const ly = textTop + lineH * (k + 0.5);
       this.gameText(ln, tx, ly, ns2, {
         align: 'left', color: nameCol, weight: 900, stroke: nameStroke, strokeColor: nameStrokeCol,
-        fillTop: null, shadowBlur: 2, shadowY: 1, shadowColor: 'rgba(0,0,0,.35)'
+        fillTop: null, shadowBlur: T.light ? 0 : 2, shadowY: 1, shadowColor: 'rgba(0,0,0,.35)'
       });
     });
 
     // 星级
-    const starEmpty = T.key === 'ink' ? 'rgba(43,38,32,.22)' : 'rgba(255,255,255,.22)';
+    const starEmpty = state === 'cur' ? 'rgba(255,255,255,.45)' : ((T.light ? 'rgba(165,120,100,.28)' : ((T.star && T.star.off) || 'rgba(255,255,255,.22)')));
+    const starOn = state === 'cur' ? '#FFE9A6' : ((T.light ? '#F0A32B' : ((T.star && T.star.on) || C.gold)));
     let sx = tx;
     for (let k = 0; k < 5; k++) {
-      this.textM(k < stars ? '★' : '☆', sx, starCy, starSize,
-        k < stars ? (isCur ? (T.key === 'candy' ? '#7a4a00' : T.accent) : (T.key === 'ink' ? '#c9a24a' : C.gold)) : starEmpty,
-        'left', 'bold');
+      this.textM(k < stars ? '★' : '☆', sx, starCy, starSize, k < stars ? starOn : starEmpty, 'left', 'bold');
       sx += starSize + 1.2;
     }
     this.hit['lv:' + l.id] = { x, y, w, h };
@@ -1937,7 +2276,7 @@ class Game {
     } else if (l.firstReturn != null) {
       const first = l.firstReturn;
       this.textM('首次 ' + (first >= 0 ? '+' : '') + fmt(first) + '%', x + 12, by, 8.5,
-        isCur ? (T.key === 'candy' ? 'rgba(70,40,0,.85)' : T.accent) : (first >= 0 ? 'rgba(255,139,150,.92)' : 'rgba(120,200,255,.92)'),
+        state === 'cur' ? 'rgba(255,255,255,.94)' : (T.light ? (first >= 0 ? '#E0574F' : '#2E93CC') : (isCur ? T.accent : (first >= 0 ? 'rgba(255,139,150,.92)' : 'rgba(120,200,255,.92)'))),
         'left', 'bold');
     }
     this.drawChip(chipCx, chipCy, chipW, chipH, state, label, T);
@@ -1957,19 +2296,25 @@ class Game {
 
     // 资产条
     const barH = 66;
-    this.fillRound(14, y + 4, W - 28, barH, T.key === 'metal' ? 4 : 18, 'rgba(3,8,16,.35)');
+    const barR = T.bar.r || 18;
+    ctx.save();
+    ctx.shadowColor = T.light ? 'rgba(20,70,60,.16)' : 'rgba(3,8,16,.4)';
+    ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+    this.fillRound(14, y, W - 28, barH, barR, T.bar.bottom);
+    ctx.restore();
     const bg = ctx.createLinearGradient(14, y, 14, y + barH);
     bg.addColorStop(0, T.bar.top);
     bg.addColorStop(1, T.bar.bottom);
-    this.fillRound(14, y, W - 28, barH, T.key === 'metal' ? 4 : 18, bg);
-    this.strokeRound(14, y, W - 28, barH, T.key === 'metal' ? 4 : 18, T.bar.stroke, 1.4);
-    const inkTxt = T.key === 'ink' ? '#4a3d2e' : 'rgba(255,255,255,.72)';
-    this.fillRound(26, y + 8, 60, 14, 7, T.key === 'ink' ? 'rgba(43,38,32,.10)' : 'rgba(255,255,255,.12)');
-    this.textM('总资产', 56, y + 15, 8, inkTxt, 'center', 'bold');
-    this.textM(fmt(cash), 26, y + 34, 23, T.key === 'ink' ? '#b8371f' : C.gold, 'left', 'bold');
-    this.fillRound(26, y + 48, 92, 14, 7, T.key === 'ink' ? 'rgba(43,38,32,.07)' : 'rgba(255,216,77,.14)');
-    this.textM('累计星级 ' + stars + '★', 72, y + 55, 8, T.key === 'ink' ? '#7a6a4a' : 'rgba(255,216,77,.95)', 'center', 'bold');
-    this.textM((pct >= 0 ? '+' : '') + fmt(pct) + '%', W - 26, y + 24, 21, pct >= 0 ? C.red : C.green, 'right', 'bold');
+    this.fillRound(14, y, W - 28, barH, barR, bg);
+    this.strokeRound(14, y, W - 28, barH, barR, T.bar.stroke, 1.4);
+    const inkTxt = T.muted;
+    this.fillRound(26, y + 8, 60, 14, 7, T.light ? 'rgba(37,190,148,.12)' : 'rgba(255,255,255,.12)');
+    this.textM('总资产', 56, y + 15, 8, T.light ? T.accentText : inkTxt, 'center', 'bold');
+    this.textM(fmt(cash), 26, y + 34, 23, T.light ? T.text : C.gold, 'left', 'bold');
+    this.fillRound(26, y + 48, 92, 14, 7, T.light ? 'rgba(37,190,148,.10)' : 'rgba(255,216,77,.14)');
+    this.textM('累计星级 ' + stars + '★', 72, y + 55, 8, T.light ? T.accentText : 'rgba(255,216,77,.95)', 'center', 'bold');
+    this.textM((pct >= 0 ? '+' : '') + fmt(pct) + '%', W - 26, y + 24, 21,
+      T.light ? (pct >= 0 ? '#E0574F' : '#2E93CC') : (pct >= 0 ? C.red : C.green), 'right', 'bold');
     this.textM('累计收益率', W - 26, y + 42, 7.5, T.muted, 'right');
     this.textM((pnl >= 0 ? '+' : '') + fmt(pnl) + ' 元 · ' + (sum.runs || 0) + ' 次', W - 26, y + 56, 7.5,
       inkTxt, 'right', 'bold');
@@ -1977,11 +2322,12 @@ class Game {
 
     // 模式双 pill
     const halfPill = (W - 28 - 8) / 2;
-    this.fillRound(14, y, halfPill, 24, T.key === 'metal' ? 3 : 12, T.accent);
-    this.strokeRound(14, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.9)', 1.6);
-    this.textM('K 线模式 · 入门', 14 + halfPill / 2, y + 12, 9.5, T.key === 'candy' ? '#3a1d00' : C.ink, 'center', 'bold');
-    this.fillRound(14 + halfPill + 8, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.08)');
-    this.strokeRound(14 + halfPill + 8, y, halfPill, 24, T.key === 'metal' ? 3 : 12, 'rgba(255,255,255,.16)', 1.2);
+    const pillR = T.light ? 12 : 12;
+    this.fillRound(14, y, halfPill, 24, pillR, T.accent);
+    this.strokeRound(14, y, halfPill, 24, pillR, 'rgba(255,255,255,.9)', 1.6);
+    this.textM('K 线模式 · 入门', 14 + halfPill / 2, y + 12, 9.5, T.onAccent || C.ink, 'center', 'bold');
+    this.fillRound(14 + halfPill + 8, y, halfPill, 24, pillR, T.light ? 'rgba(255,255,255,.62)' : 'rgba(255,255,255,.08)');
+    this.strokeRound(14 + halfPill + 8, y, halfPill, 24, pillR, T.light ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.16)', 1.2);
     this.textM('分时模式 · 敬请期待', 14 + halfPill + 8 + halfPill / 2, y + 12, 9.5, T.muted, 'center', 'bold');
     this.hit.modeFuture = { x: 14 + halfPill + 8, y, w: halfPill, h: 24 };
     y += 32;
@@ -1995,18 +2341,18 @@ class Game {
     const barW = W - 28 - jw - 12 - 74;
     this.textM('进度 ' + doneCount + '/' + total, 16, y + jh / 2, 9, T.muted, 'left', 'bold');
     const pbX = 16 + 58, pbW = Math.max(30, barW - 58);
-    this.fillRound(pbX, y + jh / 2 - 4, pbW, 8, 4, T.key === 'ink' ? 'rgba(43,38,32,.14)' : 'rgba(255,255,255,.12)');
+    this.fillRound(pbX, y + jh / 2 - 4, pbW, 8, 4, T.light ? 'rgba(25,80,66,.12)' : 'rgba(255,255,255,.12)');
     if (total > 0) {
       const pg = ctx.createLinearGradient(pbX, 0, pbX + pbW, 0);
-      pg.addColorStop(0, T.accent); pg.addColorStop(1, T.key === 'candy' ? '#ff9ec7' : T.accent);
+      pg.addColorStop(0, T.accent); pg.addColorStop(1, T.deep || T.accent);
       ctx.save();
-      if (T.key !== 'ink') { ctx.shadowColor = T.accent; ctx.shadowBlur = 8; }
+      if (T.light) { ctx.shadowColor = 'rgba(37,190,148,.45)'; ctx.shadowBlur = 6; }
       this.fillRound(pbX, y + jh / 2 - 4, Math.max(6, pbW * (doneCount / total)), 8, 4, pg);
       ctx.restore();
     }
     this.chunkyBtn(W - 14 - jw, y, jw, jh, '当前关卡 ' + (cur + 1) + ' >', {
       top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 4, size: 9,
-      color: T.key === 'ink' ? '#7a2a1c' : T.btn.color, lw: 1.4, strokeColor: T.btn.strokeColor
+      color: T.btn.color, lw: 1.4, strokeColor: T.btn.strokeColor, gloss: T.btn.gloss
     });
     this.hit.jumpCurrent = { x: W - 14 - jw - 6, y: y - 5, w: jw + 10, h: jh + 12 };
     y += jh + 8;
@@ -2038,38 +2384,42 @@ class Game {
       this.drawLevelRow(cx, ry, colW, cardH, l, i, cur);
     });
 
+    // 关卡不满一页时，空档放一枚淡 logo，别留一大块空背景
+    if (T.light && pageLevels.length < perPage) {
+      const rowsUsed = Math.ceil(pageLevels.length / 2);
+      const lastY = listTop + rowsUsed * (cardH + gap);
+      const wmY2 = Math.min(toolY - 70, lastY + 62);
+      if (wmY2 - lastY > 50) {
+        ctx.save();
+        ctx.globalAlpha = 0.14;
+        this.drawLogoMark(W / 2, wmY2, 86);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        this.text('更多关卡制作中', W / 2, wmY2 + 62, 9, T.muted, 'center');
+      }
+    }
+
     // 三个功能钮：图标 + 下方小字（配色随主题）
-    const trio = {
-      neon: [['rgba(64,224,255,.22)', 'rgba(64,224,255,.06)', '#bdf6ff', 'rgba(64,224,255,.75)'],
-             ['rgba(255,120,190,.20)', 'rgba(255,120,190,.05)', '#ffd0e8', 'rgba(255,120,190,.70)'],
-             ['rgba(160,200,255,.18)', 'rgba(160,200,255,.05)', '#dce9ff', 'rgba(160,200,255,.65)']],
-      candy: [['#ffe488', '#e9a52c', '#3a2506', 'rgba(255,255,255,.85)'],
-              ['#ffb3d2', '#f0629b', '#4a0f2a', 'rgba(255,255,255,.85)'],
-              ['#9fe4ff', '#45a9de', '#062a3a', 'rgba(255,255,255,.85)']],
-      metal: [['#3b4046', '#22262b', '#ffd98a', 'rgba(255,176,46,.6)'],
-              ['#3b4046', '#22262b', '#ffd0a0', 'rgba(255,140,90,.5)'],
-              ['#3b4046', '#22262b', '#c9d3dc', 'rgba(180,200,220,.45)']],
-      ink: [['#fdf7ea', '#ece2cd', '#5a4a33', 'rgba(43,38,32,.35)'],
-            ['#fdf7ea', '#ecdfd4', '#8f2c1c', 'rgba(193,64,44,.45)'],
-            ['#fdf7ea', '#e8e2d2', '#3b332a', 'rgba(43,38,32,.30)']],
-      glass: [['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)'],
-              ['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)'],
-              ['rgba(255,255,255,.16)', 'rgba(255,255,255,.06)', 'rgba(255,255,255,.92)', 'rgba(255,255,255,.30)']]
-    }[T.key];
+    const trio = (T.tools || []).map(t => [t.f1, t.f2, t.col, t.stroke]);
     const tools = [
       { id: 'board', icon: 'podium', label: '排行榜' },
       { id: 'follow', icon: 'note', label: '关注抖音' },
-      { id: 'shortcut', icon: 'home', label: '添加到桌面' }
+      { id: 'shortcut', icon: 'phone', label: '添加到桌面' }
     ];
     const d = 46, tgap = 12;
     const tw = tools.length * d + (tools.length - 1) * tgap;
     let txx = W - 22 - tw;
     tools.forEach((t, ti) => {
-      const tc = trio[ti];
+      const tc = trio[ti] || trio[0];
+      ctx.save();
+      ctx.shadowColor = T.light ? 'rgba(20,70,60,.20)' : 'rgba(2,8,18,.45)';
+      ctx.shadowBlur = T.light ? 10 : 7;
+      ctx.shadowOffsetY = T.light ? 4 : 3;
       this.glyphBtn(txx, toolY, d, '', {
-        f1: tc[0], f2: tc[1], color: tc[2], strokeColor: tc[3], radius: T.key === 'metal' ? 8 : 23,
+        f1: tc[0], f2: tc[1], color: tc[2], strokeColor: tc[3], gloss: false, radius: 23,
         icon: (cx, cy, s, col) => this.drawToolIcon(t.icon, cx, cy, s, col)
       });
+      ctx.restore();
       this.textM(t.label, txx + d / 2, toolY + d + 11, 7, T.muted, 'center', 'bold');
       this.hit[t.id] = { x: txx - 5, y: toolY - 5, w: d + 10, h: d + 22 };
       txx += d + tgap;
@@ -2081,8 +2431,8 @@ class Game {
       const cy = navY - 4;
       const pageBtn = (bx, label, on) => this.chunkyBtn(bx, cy, bw, bh, label, {
         top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 2,
-        size: 10.5, color: on ? (T.key === 'ink' ? '#7a2a1c' : T.btn.color) : (T.key === 'ink' ? 'rgba(43,38,32,.28)' : 'rgba(255,255,255,.32)'),
-        strokeColor: T.btn.strokeColor, lw: 1.2
+        size: 10.5, color: on ? T.btn.color : (T.light ? 'rgba(33,67,61,.28)' : 'rgba(255,255,255,.32)'),
+        strokeColor: T.btn.strokeColor, lw: 1.2, gloss: T.btn.gloss
       });
       pageBtn(14, '< 上一页', page > 0);
       if (page > 0) this.hit.pagePrev = { x: 10, y: cy - 4, w: bw + 8, h: bh + 8 };
@@ -2127,23 +2477,37 @@ class Game {
     const W = this.W, H = this.H;
     const t = this.topPad;
     const tab = (this.board && this.board.tab) || 0;
+    const T = this.theme();
+    const U = this.ui();
+    const LT = U.light;
 
-    this.chunkyBtn(12, t, 58, 34, '< 返回', {
+    this.chunkyBtn(12, t, 58, 34, '< 返回', LT ? {
+      top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,236,228,.99)', edge: 0, radius: 15, size: 11,
+      color: U.deep, strokeColor: 'rgba(255,160,130,.8)', lw: 1.6, soft: true, textStroke: 0, gloss: false
+    } : {
       top: 'rgba(64,96,134,.98)', bottom: 'rgba(32,52,78,.98)', edge: 4, radius: 13, size: 11,
       color: C.text, strokeColor: 'rgba(255,255,255,.30)', lw: 1.2
     });
     this.hit.rankBack = { x: 8, y: t - 4, w: 66, h: 42 };
-    this.gameText('排行榜', 78, t + 17, 17, { align: 'left', fillTop: '#ffffff', fillBottom: '#bfe0ff', stroke: 3.4, strokeColor: 'rgba(8,20,36,.9)' });
-    this.text('本周 ' + ((this.rank && this.rank.week) || ''), 78, t + 23, 8, 'rgba(255,255,255,.5)');
+    if (LT) {
+      this.gameText('排行榜', 86, t + 17, 18, {
+        align: 'left', fillTop: '#FFA783', fillBottom: T.deep, stroke: 4.2, strokeColor: 'rgba(255,255,255,.98)',
+        shadowColor: 'rgba(217,95,61,.26)', shadowBlur: 3, shadowY: 2
+      });
+      this.text('本周 ' + ((this.rank && this.rank.week) || ''), 87, t + 31, 8, U.muted);
+    } else {
+      this.gameText('排行榜', 78, t + 17, 17, { align: 'left', fillTop: '#ffffff', fillBottom: '#bfe0ff', stroke: 3.4, strokeColor: 'rgba(8,20,36,.9)' });
+      this.text('本周 ' + ((this.rank && this.rank.week) || ''), 78, t + 23, 8, 'rgba(255,255,255,.5)');
+    }
 
     const names = ['首次通关', '资金', '星级', '城市', '好友'];
     const tw = (W - 24 - 6 * 4) / 5;
     names.forEach((n, i) => {
       const tx = 12 + i * (tw + 6);
       const on = i === tab;
-      this.fillRound(tx, t + 44, tw, 28, 9, on ? C.gold : 'rgba(255,255,255,.10)');
-      if (on) this.strokeRound(tx, t + 44, tw, 28, 9, 'rgba(255,255,255,.85)', 1.6);
-      this.textM(n, tx + tw / 2, t + 58, 8.5, on ? C.ink : 'rgba(255,255,255,.7)', 'center', 'bold');
+      this.fillRound(tx, t + 44, tw, 28, 9, on ? (LT ? '#F2794F' : C.gold) : (LT ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.10)'));
+      if (on) this.strokeRound(tx, t + 44, tw, 28, 9, LT ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.85)', 1.6);
+      this.textM(n, tx + tw / 2, t + 58, 8.5, on ? (LT ? '#FFFFFF' : C.ink) : (LT ? U.text : 'rgba(255,255,255,.7)'), 'center', 'bold');
       this.hit['rTab:' + i] = { x: tx, y: t + 40, w: tw, h: 36 };
     });
 
@@ -2160,49 +2524,83 @@ class Game {
     ctx.rect(12, listTop, W - 24, viewH);
     ctx.clip();
     if (!rows.length) {
-      this.text('还没有数据，先去打一局', W / 2, listTop + viewH / 2 - 6, 11, 'rgba(255,255,255,.5)', 'center');
+      this.text('还没有数据，先去打一局', W / 2, listTop + viewH / 2 - 6, 11, U.muted, 'center');
     }
     rows.forEach((row, i) => {
       const ry = listTop + i * rowH - this.rankScroll;
       if (ry + rowH < listTop - 10 || ry > listBot + 10) return;
       const top3 = i < 3;
-      const bgc = row.me ? 'rgba(255,216,77,.16)' : (i % 2 ? 'rgba(255,255,255,.045)' : 'rgba(255,255,255,.075)');
+      const bgc = row.me
+        ? (LT ? 'rgba(255,196,160,.34)' : 'rgba(255,216,77,.16)')
+        : (LT ? (i % 2 ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.92)') : (i % 2 ? 'rgba(255,255,255,.045)' : 'rgba(255,255,255,.075)'));
       this.fillRound(12, ry + 3, W - 24, rowH - 6, 12, bgc);
-      if (top3) this.strokeRound(12, ry + 3, W - 24, rowH - 6, 12, 'rgba(255,216,77,.35)', 1.2);
+      if (top3) this.strokeRound(12, ry + 3, W - 24, rowH - 6, 12, LT ? 'rgba(255,176,32,.55)' : 'rgba(255,216,77,.35)', 1.2);
+      else if (LT) this.strokeRound(12, ry + 3, W - 24, rowH - 6, 12, 'rgba(255,255,255,.95)', 1);
       const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1);
-      this.text(medal, 30, ry + (top3 ? 12 : 13), top3 ? 15 : 11, top3 ? C.gold : 'rgba(255,255,255,.55)', 'center', 'bold');
-      this.text(this.ellipsis(row.t || '股友', W - 190, 12), 46, ry + 8, 12, row.me ? C.gold : C.text, 'left', 'bold');
-      this.text(row.s || '', 46, ry + 26, 8, 'rgba(255,255,255,.45)');
-      this.text(row.v || '', W - 20, ry + 13, 14, C.gold, 'right', 'bold');
+      if (LT && top3) {
+        const col = ['#F5B531', '#B9C6D6', '#D89B6A'][i];
+        this.fillRound(18, ry + 12, 24, 24, 12, col);
+        this.strokeRound(18, ry + 12, 24, 24, 12, 'rgba(255,255,255,.95)', 1.4);
+        this.text(String(i + 1), 30, ry + 19, 12, '#FFFFFF', 'center', 'bold');
+      } else {
+        this.text(medal, 30, ry + (top3 ? 12 : 13), top3 ? 15 : 11, top3 ? (LT ? '#E09A2E' : C.gold) : U.muted, 'center', 'bold');
+      }
+      this.text(this.ellipsis(row.t || '股友', W - 190, 12), 46, ry + 8, 12, row.me ? (LT ? U.deep : C.gold) : U.text, 'left', 'bold');
+      this.text(row.s || '', 46, ry + 26, 8, U.muted);
+      this.text(row.v || '', W - 20, ry + 13, 14, LT ? U.deep : C.gold, 'right', 'bold');
     });
     ctx.restore();
+
+    // 空榜或人数少时，用淡logo当水印，别让下半屏空成白板
+    if (LT && rows.length < 10) {
+      const lastY = listTop + rows.length * rowH - this.rankScroll;
+      const wmY = Math.min(H - 120, Math.max(lastY + 70, H * 0.66));
+      ctx.save();
+      ctx.globalAlpha = 0.12;
+      this.drawLogoMark(W / 2, wmY, 120);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+      this.text('本周榜单每天 0 点刷新', W / 2, wmY + 82, 9, U.muted, 'center');
+    }
 
     // 我的排名
     const allRows = rows;
     let mine = -1;
     allRows.forEach((x, i) => { if (x.me) mine = i; });
     const barY = H - 50;
-    this.fillRound(12, barY, W - 24, 38, 12, 'rgba(255,216,77,.12)');
-    this.strokeRound(12, barY, W - 24, 38, 12, 'rgba(255,216,77,.32)', 1.2);
+    this.fillRound(12, barY, W - 24, 38, 12, LT ? 'rgba(255,246,241,.98)' : 'rgba(255,216,77,.12)');
+    this.strokeRound(12, barY, W - 24, 38, 12, LT ? 'rgba(255,170,140,.6)' : 'rgba(255,216,77,.32)', 1.2);
     if (mine >= 0) {
-      this.text('我的排名', 26, barY + 7, 9, 'rgba(255,255,255,.6)');
-      this.text('第 ' + (mine + 1) + ' 名 · ' + allRows[mine].v, 26, barY + 20, 11, C.gold, 'left', 'bold');
+      this.text('我的排名', 26, barY + 7, 9, U.muted);
+      this.text('第 ' + (mine + 1) + ' 名 · ' + allRows[mine].v, 26, barY + 20, 11, LT ? U.deep : C.gold, 'left', 'bold');
     } else {
-      this.text('本周还没上榜，打一局就上榜', 26, barY + 12, 10, 'rgba(255,255,255,.62)');
+      this.text('本周还没上榜，打一局就上榜', 26, barY + 12, 10, U.muted);
     }
-    this.text('共 ' + allRows.length + ' 位 · 前 100 名', W - 26, barY + 12, 8, 'rgba(255,255,255,.45)', 'right');
+    this.text('共 ' + allRows.length + ' 位 · 前 100 名', W - 26, barY + 12, 8, U.muted, 'right');
   }
 
   // 设置：音乐 / 音效 / 版本号
   drawSettings() {
     const W = this.W, H = this.H;
-    ctx.fillStyle = 'rgba(3,7,12,.80)';
+    const U = this.ui();
+    const LT = U.light;
+    ctx.fillStyle = LT ? 'rgba(60,30,22,.42)' : 'rgba(3,7,12,.80)';
     ctx.fillRect(0, 0, W, H);
     const cw = Math.min(W - 44, 300);
     const ch = 266;
     const x = (W - cw) / 2, y = (H - ch) / 2;
-    this.cartoonPanel(x, y, cw, ch, 20, 'rgba(16,27,46,.98)', 'rgba(255,255,255,.42)');
-    this.gameText('设置', W / 2, y + 25, 18, { fillTop: '#ffffff', fillBottom: '#ffd75e', stroke: 3.6, strokeColor: 'rgba(8,20,36,.9)' });
+    if (LT) {
+      this.fillRound(x, y + 6, cw, ch, 22, 'rgba(217,95,61,.14)');
+      this.fillRound(x, y, cw, ch, 22, 'rgba(255,255,255,.99)');
+      this.strokeRound(x, y, cw, ch, 22, 'rgba(255,205,185,.95)', 2);
+      this.gameText('设置', W / 2, y + 28, 19, {
+        fillTop: '#FFA783', fillBottom: U.deep, stroke: 4.4, strokeColor: 'rgba(255,255,255,.98)',
+        shadowColor: 'rgba(217,95,61,.26)', shadowBlur: 3, shadowY: 2
+      });
+    } else {
+      this.cartoonPanel(x, y, cw, ch, 20, 'rgba(16,27,46,.98)', 'rgba(255,255,255,.42)');
+      this.gameText('设置', W / 2, y + 25, 18, { fillTop: '#ffffff', fillBottom: '#ffd75e', stroke: 3.6, strokeColor: 'rgba(8,20,36,.9)' });
+    }
 
     const rows = [
       { key: 'bgm', label: '背景音乐', on: this.bgmOn },
@@ -2210,21 +2608,22 @@ class Game {
     ];
     rows.forEach((r, i) => {
       const ry = y + 52 + i * 54;
-      this.fillRound(x + 18, ry, cw - 36, 44, 12, 'rgba(255,255,255,.08)');
-      this.text(r.label, x + 34, ry + 14, 12, C.text, 'left', 'bold');
+      this.fillRound(x + 18, ry, cw - 36, 44, 12, LT ? 'rgba(255,246,241,.98)' : 'rgba(255,255,255,.08)');
+      if (LT) this.strokeRound(x + 18, ry, cw - 36, 44, 12, 'rgba(255,186,160,.5)', 1);
+      this.text(r.label, x + 34, ry + 14, 12, U.text, 'left', 'bold');
       const sw = 46, sx = x + cw - 34 - sw;
-      this.fillRound(sx, ry + 11, sw, 22, 11, r.on ? 'rgba(64,214,160,.9)' : 'rgba(255,255,255,.18)');
-      ctx.fillStyle = C.white;
-      ctx.beginPath();
-      ctx.arc(sx + (r.on ? sw - 11 : 11), ry + 22, 9, 0, Math.PI * 2);
-      ctx.fill();
+      this.fillRound(sx, ry + 11, sw, 22, 11, r.on ? (LT ? '#F2794F' : 'rgba(64,214,160,.9)') : (LT ? 'rgba(255,206,190,.75)' : 'rgba(255,255,255,.18)'));
+      this.fillRound(sx + (r.on ? sw - 22 : 2), ry + 13, 18, 18, 9, '#FFFFFF');
       this.hit['set:' + r.key] = { x: sx - 10, y: ry + 2, w: sw + 20, h: 40 };
     });
 
-    this.text('版本 ' + CONFIG.VERSION, x + 18, y + 164, 9, 'rgba(255,255,255,.5)');
-    this.text('历史形态训练，仅供娱乐', x + 18, y + 182, 9, 'rgba(255,255,255,.38)');
+    this.text('版本 ' + CONFIG.VERSION, x + 18, y + 164, 9, U.muted);
+    this.text('历史形态训练，仅供娱乐', x + 18, y + 182, 9, U.muted);
 
-    this.chunkyBtn(x + 18, y + ch - 54, cw - 36, 38, '关闭', {
+    this.chunkyBtn(x + 18, y + ch - 54, cw - 36, 38, '关闭', LT ? {
+      top: U.accent, bottom: U.deep, edge: 0, radius: 14, size: 13, color: U.onAccent,
+      strokeColor: 'rgba(255,255,255,.9)', lw: 1.6, soft: true, textStroke: 0
+    } : {
       top: '#ffe488', bottom: '#efa11f', edge: 5, radius: 14, size: 13, color: '#2a1a02'
     });
     this.hit.setClose = { x: x + 18, y: y + ch - 54, w: cw - 36, h: 38 };
@@ -2233,18 +2632,85 @@ class Game {
   drawStart() {
     const W = this.W, H = this.H;
     const t = this.topPad;
-    this.text('🐮', W / 2 - 30, t + 24, 54, C.white, 'center');
-    this.gameText(CONFIG.GAME_NAME, W / 2, t + 112, 40, {
-      fillTop: '#ffffff', fillMid: '#ffe9a8', fillBottom: '#f0a52a',
-      stroke: 7, strokeColor: 'rgba(5,14,28,.92)', shadowColor: 'rgba(2,8,18,.55)', shadowBlur: 10, shadowY: 4
-    });
-    this.text('看 K 线做决策 · 五关闯到底', W / 2, t + 150, 11, 'rgba(255,255,255,.62)', 'center');
+    const T = this.theme();
+    const light = !!T.light;
+    if (light) {
+      // 标题区打一层白色柔光，压住背景里的吸管/高光，字才立得住
+      const wg = ctx.createRadialGradient(W / 2, t + 110, 30, W / 2, t + 110, 300);
+      wg.addColorStop(0, 'rgba(255,255,255,.62)');
+      wg.addColorStop(0.6, 'rgba(255,255,255,.26)');
+      wg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = wg;
+      ctx.fillRect(0, 0, W, t + 330);
+    }
+    if (light) {
+      this.drawLogoMark(W / 2, t + 58, 104);
+    } else {
+      this.text('🐮', W / 2 - 30, t + 24, 54, C.white, 'center');
+    }
+    if (light) {
+      this.sticker(CONFIG.GAME_NAME, W / 2, t + 138, 46, {
+        top: T.deep, bottom: T.text,
+        ring: T.accent, ringW: 13, whiteW: 7, wobble: 0.024, tracking: 2.4,
+        shadowColor: 'rgba(16,84,70,.26)', shadowY: 5, shadowBlur: 10
+      });
+    } else {
+      this.gameText(CONFIG.GAME_NAME, W / 2, t + 112, 40, {
+        fillTop: '#ffffff', fillMid: '#ffe9a8', fillBottom: '#f0a52a',
+        stroke: 7, strokeColor: 'rgba(5,14,28,.92)', shadowColor: 'rgba(2,8,18,.55)', shadowBlur: 10, shadowY: 4
+      });
+    }
+    this.text('看 K 线做决策 · 五关闯到底', W / 2, t + (light ? 180 : 150), 11, light ? T.muted : 'rgba(255,255,255,.62)', 'center');
 
-    const bx = 40, bw = W - 80, by = H * 0.46;
-    this.chunkyBtn(bx, by, bw, 58, '开始游戏', {
+    if (light) {
+      // 三枚玩法胶囊，把标题与开始键之间的空档填起来，也更像游戏首页
+      const feats = [
+        ['candle', '看 K 线'],
+        ['target', '五跳决策'],
+        ['coin', '复利闯关']
+      ];
+      const fw = (W - 56 - 16) / 3;
+      feats.forEach(([ic, txt], i) => {
+        const fx = 28 + i * (fw + 8);
+        const fy = t + 206;
+        this.fillRound(fx, fy + 3, fw, 56, 16, 'rgba(217,95,61,.16)');
+        this.fillRound(fx, fy, fw, 56, 16, 'rgba(255,255,255,.94)');
+        this.strokeRound(fx, fy, fw, 56, 16, 'rgba(255,196,174,.85)', 1.4);
+        const ix = fx + fw / 2, iy = fy + 19;
+        if (ic === 'candle') {
+          ctx.strokeStyle = T.deep; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(ix - 6, iy - 11); ctx.lineTo(ix - 6, iy + 11); ctx.stroke();
+          this.fillRound(ix - 10, iy - 6, 8, 12, 2, T.accent);
+          ctx.beginPath(); ctx.moveTo(ix + 6, iy - 12); ctx.lineTo(ix + 6, iy + 10); ctx.stroke();
+          this.fillRound(ix + 2, iy - 3, 8, 9, 2, '#2EC49D');
+        } else if (ic === 'target') {
+          ctx.strokeStyle = T.deep; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(ix, iy, 9, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = T.accent;
+          ctx.beginPath(); ctx.arc(ix, iy, 4, 0, Math.PI * 2); ctx.fill();
+        } else {
+          this.fillRound(ix - 9, iy - 9, 18, 18, 9, '#FFC24D');
+          this.strokeRound(ix - 9, iy - 9, 18, 18, 9, T.deep, 1.6);
+          this.text('¥', ix, iy - 5, 11, T.deep, 'center', 'bold');
+        }
+        this.text(txt, fx + fw / 2, fy + 36, 10, T.deep, 'center', 'bold');
+      });
+    }
+
+    const bx = 40, bw = W - 80, by = light ? H * 0.425 : H * 0.46;
+    this.chunkyBtn(bx, by, bw, 58, '开始游戏', light ? {
+      top: T.accent, bottom: T.deep, edge: 0, radius: 20, size: 20, color: T.onAccent || '#ffffff',
+      strokeColor: T.btn.strokeColor, lw: 1.6, gloss: true
+    } : {
       top: '#ffe488', bottom: '#efa11f', edge: 7, radius: 20, size: 20, color: '#2a1a02'
     });
     this.hit.startGame = { x: bx, y: by, w: bw, h: 58 };
+
+    if (light) {
+      this.fillRound(W / 2 - 132, by + 72, 264, 26, 13, 'rgba(255,255,255,.72)');
+      this.strokeRound(W / 2 - 132, by + 72, 264, 26, 13, 'rgba(255,255,255,.92)', 1);
+      this.text('本金 ¥10,000 · 每关 5 跳 · 收益复利', W / 2, by + 80, 9.5, T.muted, 'center');
+    }
 
     // 健康游戏忠告
     const advice = [
@@ -2254,12 +2720,19 @@ class Game {
       '适度游戏益脑，沉迷游戏伤身。',
       '合理安排时间，享受健康生活。'
     ];
-    const py = H - 168;
-    this.cartoonPanel(14, py, W - 28, 132, 14, 'rgba(255,255,255,.05)', 'rgba(255,255,255,.14)');
+    const py = H - 176;
+    if (light) {
+      this.fillRound(14, py, W - 28, 132, 16, 'rgba(255,255,255,.62)');
+      this.strokeRound(14, py, W - 28, 132, 16, 'rgba(255,255,255,.92)', 1.2);
+    } else {
+      this.cartoonPanel(14, py, W - 28, 132, 14, 'rgba(255,255,255,.05)', 'rgba(255,255,255,.14)');
+    }
     advice.forEach((line, i) => {
-      this.text(line, W / 2, py + 12 + i * 20, i === 0 ? 10 : 9, i === 0 ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.45)', 'center', i === 0 ? 'bold' : 'normal');
+      this.text(line, W / 2, py + 12 + i * 20, i === 0 ? 10 : 9,
+        light ? (i === 0 ? T.text : T.muted) : (i === 0 ? 'rgba(255,255,255,.72)' : 'rgba(255,255,255,.45)'),
+        'center', i === 0 ? 'bold' : 'normal');
     });
-    this.text('版本 ' + CONFIG.VERSION + ' · 历史形态训练，不构成投资建议', W / 2, H - 26, 8, 'rgba(255,255,255,.35)', 'center');
+    this.text('版本 ' + CONFIG.VERSION + ' · 历史形态训练，不构成投资建议', W / 2, H - 26, 8, light ? T.muted : 'rgba(255,255,255,.35)', 'center');
   }
 
   // ---------- 选关页 ----------
@@ -2343,14 +2816,20 @@ class Game {
   }
 
   drawPlay() {    const W = this.W, H = this.H;
+    const U = this.ui();
     this.drawHeader(false);
 
     let y = this.topPad + 46;
     if (this.cfg.announcement) {
       const lines = this.wrap(this.cfg.announcement, W - 54, 11).slice(0, 1);
       const h = lines.length * 15 + 10;
-      this.cartoonPanel(14, y, W - 28, h, 10, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.25)');
-      lines.forEach((l, i) => this.text(l, 26, y + 5 + i * 15, 11, '#f2e9ff'));
+      if (U.light) {
+        this.fillRound(14, y, W - 28, h, 10, 'rgba(255,255,255,.92)');
+        this.strokeRound(14, y, W - 28, h, 10, 'rgba(255,255,255,.98)', 1);
+      } else {
+        this.cartoonPanel(14, y, W - 28, h, 10, 'rgba(255,255,255,.12)', 'rgba(255,255,255,.25)');
+      }
+      lines.forEach((l, i) => this.text(l, 26, y + 5 + i * 15, 11, U.light ? U.text : '#f2e9ff'));
       y += h + 6;
     }
 
@@ -2369,7 +2848,7 @@ class Game {
     this.drawStats(y);
     this.drawItemDock(H - 50 - 54);
 
-    this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 13, 8, 'rgba(255,255,255,.38)', 'center');
+    this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 13, 8, U.light ? U.muted : 'rgba(255,255,255,.38)', 'center');
 
     if (this.result) this.drawResult();
   }
@@ -2377,6 +2856,7 @@ class Game {
   // 关卡说明：一段真实行情的来龙去脉 + 一句盘面提示，放在最下面，不再在 K 线下面重复
   drawStory(y) {
     const W = this.W;
+    const U = this.ui();
     const st = this.state;
     if (!st) return y;
     const story = String(st.story || '');
@@ -2385,13 +2865,18 @@ class Game {
     const storyLines = story ? this.wrap(story, maxW, 10).slice(0, 3) : [];
     const noteLines = note ? this.wrap('盘面提示：' + note, maxW, 9).slice(0, 2) : [];
     const h = 24 + storyLines.length * 15 + (noteLines.length ? 8 + noteLines.length * 13 : 0);
-    this.cartoonPanel(14, y, W - 28, h, 12, 'rgba(12,21,38,.86)', 'rgba(255,255,255,.18)');
-    this.text('关卡说明', 24, y + 4, 9, C.gold, 'left', 'bold');
+    if (U.light) {
+      this.fillRound(14, y, W - 28, h, 12, U.panel);
+      this.strokeRound(14, y, W - 28, h, 12, 'rgba(255,255,255,.98)', 1.2);
+    } else {
+      this.cartoonPanel(14, y, W - 28, h, 12, 'rgba(12,21,38,.86)', 'rgba(255,255,255,.18)');
+    }
+    this.text('关卡说明', 24, y + 4, 9, U.accent, 'left', 'bold');
     let ty = y + 21;
-    storyLines.forEach(l => { this.text(l, 24, ty, 10, '#e9e1fb'); ty += 15; });
+    storyLines.forEach(l => { this.text(l, 24, ty, 10, U.light ? U.text : '#e9e1fb'); ty += 15; });
     if (noteLines.length) {
       ty += 4;
-      noteLines.forEach(l => { this.text(l, 24, ty, 9, 'rgba(255,255,255,.52)'); ty += 13; });
+      noteLines.forEach(l => { this.text(l, 24, ty, 9, U.muted); ty += 13; });
     }
     return y + h + 6;
   }
@@ -2402,41 +2887,52 @@ class Game {
     const T = this.theme();
 
     if (inSelect) {
-      const iconD = 40;
-      this.text('🐮', 12, t + 1, 30, C.white);
-      const tx = 12 + iconD + 6;
-      this.gameText(CONFIG.GAME_NAME, tx, t + 15, 19, {
-        align: 'left', fillTop: T.title.fillTop, fillBottom: T.title.fillBottom,
-        stroke: T.title.stroke, strokeColor: T.title.strokeColor,
-        family: T.key === 'ink' ? '"STKaiti","KaiTi","Songti SC",serif' : '"PingFang SC","Microsoft YaHei",sans-serif',
-        weight: T.key === 'glass' ? 600 : 900,
-        shadowColor: 'rgba(0,0,0,.45)', shadowBlur: 4, shadowY: 2
-      });
-      this.text('选关 · 收益连续累计', tx, t + 28, 9, T.muted);
+      const iconD = 52;
+      this.drawLogoMark(14 + iconD / 2, t + iconD / 2 - 4, iconD);
+      const tx = 14 + iconD + 10;
+      const titleStyle = T.light
+        ? { top: (T.hdr && T.hdr[0]) || T.deep || T.accent, bottom: (T.hdr && T.hdr[1]) || T.accent, stroke: 4.2, strokeCol: 'rgba(255,255,255,.96)' }
+        : { top: T.title.fillTop, bottom: T.title.fillBottom, stroke: T.title.stroke, strokeCol: T.title.strokeColor };
+      if (T.light) {
+        this.gameText(CONFIG.GAME_NAME, tx, t + 16, 23, {
+          align: 'left', color: T.deep, stroke: 4.2, strokeColor: 'rgba(255,255,255,.98)',
+          shadowColor: 'rgba(16,84,70,.26)', shadowBlur: 3, shadowY: 2, weight: 900
+        });
+      } else {
+        this.gameText(CONFIG.GAME_NAME, tx, t + 17, 21, {
+          align: 'left', fillTop: titleStyle.top, fillBottom: titleStyle.bottom,
+          stroke: titleStyle.stroke, strokeColor: titleStyle.strokeCol,
+          family: T.title.family || SANS,
+          weight: T.title.weight || 900,
+          shadowColor: 'rgba(10,60,50,.30)', shadowBlur: 4, shadowY: 2
+        });
+      }
+      this.text('选关 · 收益连续累计', tx, t + 32, 9, T.muted);
     } else {
       this.chunkyBtn(12, t, 66, 34, '< 返回', {
         top: T.btn.top, bottom: T.btn.bottom, edge: T.btn.edge, radius: T.btn.r + 4, size: 11,
-        color: T.key === 'ink' ? '#7a2a1c' : T.btn.color, strokeColor: T.btn.strokeColor, lw: 1.2
+        color: T.btn.color, strokeColor: T.btn.strokeColor, lw: 1.2, gloss: T.btn.gloss
       });
       this.hit.back = { x: 8, y: t - 4, w: 74, h: 42 };
-      this.gameText(CONFIG.GAME_NAME, 78, t + 11, 15, {
+      const titleX = T.light ? 96 : 78;
+      this.gameText(CONFIG.GAME_NAME, titleX, t + 13, 16, {
         align: 'left', fillTop: T.title.fillTop, fillBottom: T.title.fillBottom,
-        stroke: T.title.stroke * 0.8, strokeColor: T.title.strokeColor,
-        family: T.key === 'ink' ? '"STKaiti","KaiTi","Songti SC",serif' : '"PingFang SC","Microsoft YaHei",sans-serif',
-        weight: T.key === 'glass' ? 600 : 900
+        stroke: T.light ? 3.6 : T.title.stroke * 0.8, strokeColor: T.title.strokeColor,
+        family: T.title.family || SANS,
+        weight: T.title.weight || 900
       });
       const st0 = this.state;
       const live = st0 && st0.portfolio && st0.portfolio.equity != null ? st0.portfolio.equity : null;
       const cash = live != null ? live : Number(this.summary && this.summary.cash != null ? this.summary.cash : 10000);
       const allPct = (cash / 10000 - 1) * 100;
-      this.text('总资产 ¥' + fmt(cash) + ' · 累计 ' + (allPct >= 0 ? '+' : '') + fmt(allPct) + '%', 78, t + 21, 8, 'rgba(255,255,255,.55)');
+      this.text('总资产 ¥' + fmt(cash) + ' · 累计 ' + (allPct >= 0 ? '+' : '') + fmt(allPct) + '%', titleX, t + 28, 8, T.light ? T.muted : 'rgba(255,255,255,.55)');
     }
 
     const hints = this.state ? this.state.hints : 1;
     const bw = 36;
     let bx = W - 10 - bw;
-    // 齿轮不要外框，只留图标，垂直居中于标题行
-    this.textM('⚙️', bx + bw / 2, t + bw / 2, 21, C.text, 'center', 'normal', 0.5);
+    // 齿轮：线稿图标，颜色跟随主题
+    this.drawToolIcon('gear', bx + bw / 2, t + bw / 2 - 1, 21, T.light ? T.text : C.text);
     this.hit.settings = { x: bx - 2, y: t, w: bw + 4, h: bw };
 
     if (!inSelect) {
@@ -2461,30 +2957,68 @@ class Game {
 
   drawLevel(y) {
     const W = this.W;
+    const U = this.ui();
     const lv = this.state && this.state.level ? this.state.level : (this.levels[this.levelIndex] || null);
     const name = lv ? (lv.name || '') : '加载中';
-    this.cartoonPanel(14, y, W - 28, 42, 14, 'rgba(18,30,50,.92)', 'rgba(255,255,255,.28)');
-    this.pill(22, y + 8, 70, 26, '第 ' + (this.levelIndex + 1) + ' 关', { fill: C.gold, size: 11 });
-    this.text(this.ellipsis(name, W - 70 - 100, 15), 100, y + 10, 15, C.text, 'left', 'bold');
+    if (U.light) {
+      this.fillRound(14, y, W - 28, 42, 14, U.panel);
+      this.strokeRound(14, y, W - 28, 42, 14, 'rgba(255,186,158,.6)', 1.4);
+    } else {
+      this.cartoonPanel(14, y, W - 28, 42, 14, U.panel, U.stroke);
+    }
+    this.pill(22, y + 8, 70, 26, '第 ' + (this.levelIndex + 1) + ' 关', {
+      fill: U.light ? '#F2794F' : U.accent, size: 11, color: U.onAccent, stroke: 'rgba(255,255,255,.9)'
+    });
+    this.text(this.ellipsis(name, W - 70 - 100, 15), 100, y + 10, 15, U.text, 'left', 'bold');
     const totalSteps = (this.state && this.state.totalFrames) || 5;
     const curStep = Math.min((this.state && this.state.frame) || 1, totalSteps);
     const text = '本关进度 ' + curStep + '/' + totalSteps;
-    const pw2 = 84;
+    const pw2 = 92;
     this.pill(W - 14 - pw2, y + 9, pw2, 24, text, {
-      fill: 'rgba(255,255,255,.14)', color: C.text, size: 9, stroke: 'rgba(255,255,255,.28)'
+      fill: U.light ? 'rgba(255,240,234,.98)' : 'rgba(255,255,255,.14)', color: U.light ? U.deep : U.muted, size: 9,
+      stroke: U.light ? 'rgba(255,150,120,.6)' : 'rgba(255,255,255,.28)'
     });
   }
 
   // ---------- 新版图表：3D K 线 + 指标副图 + 成交量 ----------
 
   drawChartPro(x, y, w, h) {
-    this.cartoonPanel(x, y, w, h, 18, 'rgba(11,20,36,.96)', 'rgba(255,255,255,.34)');
+    const LT = this.ui().light;
+    const CP = LT ? {
+      panel: 'rgba(255,253,251,.99)', stroke: 'rgba(255,196,174,.95)',
+      head: 'rgba(255,236,227,.92)', headText: 'rgba(120,78,62,.85)',
+      axis: 'rgba(146,102,84,.80)', grid: 'rgba(140,92,72,.12)',
+      plot: 'rgba(255,246,241,.96)', pane: 'rgba(255,241,234,.92)',
+      dim: 'rgba(150,108,90,.75)', line: 'rgba(217,95,61,.28)',
+      ma5: '#E09A2E', ma10: '#4C86CE', ma20: '#A25FC8',
+      up: '#E0574F', down: '#2E93CC',
+      tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
+      box: 'rgba(255,255,255,.97)', boxText: '#5B3B2E'
+    } : {
+      panel: 'rgba(11,20,36,.96)', stroke: 'rgba(255,255,255,.34)',
+      head: 'rgba(255,255,255,.09)', headText: 'rgba(255,255,255,.72)',
+      axis: 'rgba(150,168,198,.55)', grid: 'rgba(255,255,255,.055)',
+      plot: 'rgba(7,14,26,.60)', pane: 'rgba(9,15,27,.72)',
+      dim: 'rgba(160,178,210,.8)', line: 'rgba(247,201,72,.18)',
+      ma5: 'rgba(247,201,72,.9)', ma10: 'rgba(110,168,255,.82)', ma20: 'rgba(190,120,255,.75)',
+      up: '#ff4d5e', down: '#20c997',
+      tag: 'rgba(255,216,77,.92)', tagInk: '#2a1a02',
+      box: 'rgba(9,4,26,.9)', boxText: 'rgba(255,255,255,.88)'
+    };
+    this._chartPal = CP;
+    if (LT) {
+      this.fillRound(x, y + 4, w, h, 18, 'rgba(214,132,102,.22)');
+      this.fillRound(x, y, w, h, 18, CP.panel);
+      this.strokeRound(x, y, w, h, 18, CP.stroke, 1.6);
+    } else {
+      this.cartoonPanel(x, y, w, h, 18, CP.panel, CP.stroke);
+    }
     const st = this.state;
     const cs = st ? st.visible : [];
     const stripW = Math.round(w * 0.25); // 右侧 1/4 留白：只放决策键
     const cw2 = w - stripW;
     if (!cs.length) {
-      this.text('行情加载中…', x + cw2 / 2, y + h / 2 - 8, 12, C.muted, 'center');
+      this.text('行情加载中…', x + cw2 / 2, y + h / 2 - 8, 12, this.ui().muted, 'center');
       return;
     }
     const n = cs.length;
@@ -2536,18 +3070,18 @@ class Game {
       };
     }
 
-    this.fillRound(x + 8, y + 3, cw2 - 14, topH - 1, 6, 'rgba(255,255,255,.09)');
-    this.text('日线', x + 14, y + 4, 9, 'rgba(255,255,255,.72)', 'left', 'bold');
+    this.fillRound(x + 8, y + 3, cw2 - 14, topH - 1, 6, CP.head);
+    this.text('日线', x + 14, y + 4, 9, CP.headText, 'left', 'bold');
     const lastVal = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
     let legend = [
-      ['MA5', all.ma5, '#ffd84d'],
-      ['MA10', all.ma10, '#7ad7ff'],
-      ['MA20', all.ma20, '#ff8ac7']
+      ['MA5', all.ma5, CP.ma5],
+      ['MA10', all.ma10, CP.ma10],
+      ['MA20', all.ma20, CP.ma20]
     ];
     if (active === 'BOLL') {
-      legend = [['UP', all.boll.up, '#ffd84d'], ['MID', all.boll.mid, '#7ad7ff'], ['LOW', all.boll.low, '#ffd84d']];
+      legend = [['UP', all.boll.up, CP.ma5], ['MID', all.boll.mid, CP.ma10], ['LOW', all.boll.low, CP.ma5]];
     } else if (active === 'EXPMA') {
-      legend = [['EMA12', all.ema12, '#ffa050'], ['EMA26', all.ema26, '#78dcdc']];
+      legend = [['EMA12', all.ema12, '#E5853C'], ['EMA26', all.ema26, '#3C9EA8']];
     }
     // 指标数值：解锁后在图例上直接给当前值，不再只有一条线
     let lx2 = x + 40;
@@ -2564,8 +3098,8 @@ class Game {
     // 成交量数值也放在上面，和价格同屏看
     const lastC = cs[n - 1];
     const volTxt = '量 ' + ((lastC && lastC.volume) ? (lastC.volume >= 10000 ? (lastC.volume / 10000).toFixed(2) + '万' : String(Math.round(lastC.volume))) : '—');
-    this.text(volTxt, x + cw2 - 10, y + 5, 7.5, 'rgba(180,200,225,.72)', 'right');
-    this.fillRound(chartX + padL - 2, mainTop - 2, pw + 4, mainH + 4, 10, 'rgba(7,14,26,.60)');
+    this.text(volTxt, x + cw2 - 10, y + 5, 7.5, CP.axis, 'right');
+    this.fillRound(chartX + padL - 2, mainTop - 2, pw + 4, mainH + 4, 10, CP.plot);
 
     let hi = -Infinity, lo = Infinity, vmax = 0;
     for (const c of cs) {
@@ -2584,6 +3118,10 @@ class Game {
     const px = i => chartX + padL + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
     const cw = Math.max(3, Math.min(12, pw / Math.max(1, n) * 0.7));
     this.geo = { x: chartX, padL, pw, n, mainTop, mainH, hi, lo, volTop, volBot, volH };
+    if (LT) {
+      this.fillRound(x + cw2 + 1, y + 8, stripW - 6, h - 16, 12, 'rgba(255,240,233,.9)');
+      this.text('决策', x + cw2 + (stripW - 6) / 2, y + 16, 8, 'rgba(168,110,88,.85)', 'center', 'bold');
+    }
     this.drawDecisionStrip(x + cw2, y, stripW, h);
 
     // 主图横向网格与价格
@@ -2593,10 +3131,10 @@ class Game {
     for (let k = 0; k <= 4; k++) {
       const v = lo + (hi - lo) * k / 4;
       const yy = py(v);
-      ctx.strokeStyle = 'rgba(255,255,255,.055)';
+      ctx.strokeStyle = CP.grid;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(chartX + padL, yy); ctx.lineTo(chartX + padL + pw, yy); ctx.stroke();
-      ctx.fillStyle = 'rgba(150,168,198,.55)';
+      ctx.fillStyle = CP.axis;
       ctx.fillText(v.toFixed(1), chartX + padL - 4, yy);
     }
     ctx.textAlign = 'left';
@@ -2608,7 +3146,7 @@ class Game {
       stop += bars[i];
       if (stop >= n) break;
       const bx = px(stop - 1) + 4;
-      ctx.strokeStyle = 'rgba(247,201,72,.18)';
+      ctx.strokeStyle = CP.line;
       ctx.setLineDash && ctx.setLineDash([3, 3]);
       ctx.beginPath(); ctx.moveTo(bx, mainTop); ctx.lineTo(bx, volTop + 8); ctx.stroke();
       ctx.setLineDash && ctx.setLineDash([]);
@@ -2624,16 +3162,16 @@ class Game {
       const top = py(Math.max(c.open, c.close));
       const bot = py(Math.min(c.open, c.close));
       const bodyH = Math.max(2, bot - top);
-      const light = up ? '#ff7d89' : '#4fe7bd';
-      const mid = up ? C.red : C.green;
-      const dark = up ? '#a92438' : '#0c7f62';
+      const light = LT ? (up ? '#F79B93' : '#83C6E8') : (up ? '#ff7d89' : '#4fe7bd');
+      const mid = up ? CP.up : CP.down;
+      const dark = LT ? (up ? '#BE3B33' : '#1F6C99') : (up ? '#a92438' : '#0c7f62');
       ctx.save();
-      ctx.globalAlpha = isHist ? 0.5 : 1;
-      ctx.strokeStyle = up ? 'rgba(255,96,112,.9)' : 'rgba(34,220,170,.9)';
+      ctx.globalAlpha = isHist ? (LT ? 0.42 : 0.5) : 1;
+      ctx.strokeStyle = up ? (LT ? 'rgba(200,64,58,.95)' : 'rgba(255,96,112,.9)') : (LT ? 'rgba(31,108,153,.95)' : 'rgba(34,220,170,.9)');
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(cx, py(c.high)); ctx.lineTo(cx, py(c.low)); ctx.stroke();
-      ctx.shadowColor = up ? 'rgba(255,77,94,.45)' : 'rgba(32,201,151,.4)';
-      ctx.shadowBlur = isLast ? 6 : 3;
+      ctx.shadowColor = up ? 'rgba(224,87,79,.28)' : 'rgba(46,147,204,.26)';
+      ctx.shadowBlur = isLast ? 5 : 2;
       ctx.shadowOffsetY = 2;
       const grad = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
       grad.addColorStop(0, light);
@@ -2642,12 +3180,12 @@ class Game {
       ctx.fillStyle = grad;
       ctx.fillRect(cx - cw / 2, top, cw, bodyH);
       ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(255,255,255,.25)';
+      ctx.fillStyle = LT ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.25)';
       ctx.fillRect(cx - cw / 2, top, cw, Math.min(2, bodyH));
-      ctx.fillStyle = 'rgba(0,0,0,.22)';
+      ctx.fillStyle = LT ? 'rgba(90,40,25,.14)' : 'rgba(0,0,0,.22)';
       ctx.fillRect(cx + cw / 2 - 1, top, 1, bodyH);
       if (isLast) {
-        ctx.strokeStyle = 'rgba(247,201,72,.95)';
+        ctx.strokeStyle = LT ? 'rgba(217,95,61,.95)' : 'rgba(247,201,72,.95)';
         ctx.lineWidth = 1.5;
         ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, bodyH + 4);
       }
@@ -2668,25 +3206,25 @@ class Game {
       ctx.stroke();
     };
     if (active !== 'BOLL' && active !== 'EXPMA') {
-      series(all.ma5, 'rgba(247,201,72,.9)');
-      series(all.ma10, 'rgba(110,168,255,.82)');
-      series(all.ma20, 'rgba(190,120,255,.75)');
+      series(all.ma5, CP.ma5, 1.35);
+      series(all.ma10, CP.ma10, 1.25);
+      series(all.ma20, CP.ma20, 1.15);
     }
     if (active === 'EXPMA') {
-      series(all.ema12, 'rgba(255,160,80,.95)');
-      series(all.ema26, 'rgba(120,220,220,.9)');
+      series(all.ema12, '#E5853C', 1.35);
+      series(all.ema26, '#3C9EA8', 1.25);
     }
     if (active === 'BOLL') {
-      series(all.boll.up, 'rgba(247,201,72,.7)');
-      series(all.boll.mid, 'rgba(110,168,255,.8)');
-      series(all.boll.low, 'rgba(247,201,72,.7)');
+      series(all.boll.up, CP.ma5, 1.2);
+      series(all.boll.mid, CP.ma10, 1.25);
+      series(all.boll.low, CP.ma5, 1.2);
     }
 
     // 指标副图
     if (hasPane) {
-      ctx.fillStyle = 'rgba(9,15,27,.72)';
+      ctx.fillStyle = CP.pane;
       ctx.fillRect(chartX + padL - 2, paneTop, pw + 4, paneH);
-      ctx.strokeStyle = 'rgba(255,255,255,.06)';
+      ctx.strokeStyle = CP.grid;
       ctx.beginPath(); ctx.moveTo(chartX + padL, paneTop); ctx.lineTo(chartX + padL + pw, paneTop); ctx.stroke();
     }
     if (active === 'MACD') this.drawMacdPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px, cw);
@@ -2694,9 +3232,9 @@ class Game {
     if (active === 'RSI') this.drawRsiPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px);
 
     // 成交量
-    ctx.fillStyle = 'rgba(9,15,27,.65)';
+    ctx.fillStyle = LT ? 'rgba(255,241,234,.92)' : 'rgba(9,15,27,.65)';
     ctx.fillRect(chartX + padL - 2, volTop, pw + 4, volH - 6);
-    this.text('VOL', chartX + padL + 1, volTop + 1, 8, 'rgba(160,178,210,.8)');
+    this.text('VOL', chartX + padL + 1, volTop + 1, 8, CP.dim);
     const volBase = volBot - 12;
     const volMax = Math.max(vmax, ...all.volMa10.filter(v => v != null), 1);
     const volY = v => volBase - (v / volMax) * (volH - 20);
@@ -2704,8 +3242,10 @@ class Game {
       const c = cs[i];
       const cx = px(i);
       const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 20));
-      ctx.globalAlpha = i < histN ? 0.45 : 0.9;
-      ctx.fillStyle = c.close >= c.open ? 'rgba(255,77,94,.55)' : 'rgba(32,201,151,.55)';
+      ctx.globalAlpha = i < histN ? 0.4 : 0.85;
+      ctx.fillStyle = c.close >= c.open
+        ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.55)')
+        : (LT ? 'rgba(46,147,204,.58)' : 'rgba(32,201,151,.55)');
       ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
     }
     ctx.globalAlpha = 1;
@@ -2721,12 +3261,12 @@ class Game {
       }
       ctx.stroke();
     };
-    volSeries(all.volMa5, 'rgba(247,201,72,.8)');
-    volSeries(all.volMa10, 'rgba(110,168,255,.7)');
+    volSeries(all.volMa5, CP.ma5);
+    volSeries(all.volMa10, CP.ma10);
 
     if (this.cross != null && this.cross >= 0 && this.cross < n) this.drawCrosshair(cs, px, py, hi, lo);
 
-    ctx.fillStyle = 'rgba(150,168,198,.6)';
+    ctx.fillStyle = CP.axis;
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
     ctx.textBaseline = 'top';
     ctx.textAlign = 'left';
@@ -2741,11 +3281,40 @@ class Game {
     const p = st.portfolio || { shares: 0 };
     const holding = Number(p.shares || 0) > 0;
     const disabled = this.busy || !!this.result;
+    const U = this.ui();
+    const LT = U.light;
+
+    if (LT) {
+      // 浅色：右栏做成竖向“操作列”，买/卖在上、跳过在下，按钮够大不憋屈
+      const bw = Math.min(58, sw - 10), bh = 34, gap = 12;
+      const x0 = sx + (sw - 6 - bw) / 2;
+      const blockH = bh * 2 + gap;
+      const by = g ? g.mainTop + Math.max(20, (g.mainH - blockH) / 2) : sy + 60;
+      const by2 = by + bh + gap;
+      const colTop = holding ? '#4FA6D2' : '#F4725E';
+      const colBot = holding ? '#2E93CC' : '#E0574F';
+      const face = (bx, byy, c1, c2) => {
+        const grd = ctx.createLinearGradient(bx, byy, bx, byy + bh);
+        grd.addColorStop(0, c1);
+        grd.addColorStop(1, c2);
+        this.fillRound(bx, byy + 3, bw, bh, 12, 'rgba(198,108,76,.28)');
+        this.fillRound(bx, byy, bw, bh, 12, disabled ? 'rgba(255,255,255,.72)' : grd);
+        this.strokeRound(bx, byy, bw, bh, 12, disabled ? 'rgba(200,160,145,.45)' : 'rgba(255,255,255,.92)', 1.6);
+      };
+      face(x0, by, colTop, colBot);
+      this.text(holding ? '卖' : '买', x0 + bw / 2, by + bh / 2 - 8, 16, disabled ? 'rgba(160,120,105,.55)' : C.white, 'center', 'bold');
+      if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: x0 - 6, y: by - 6, w: bw + 12, h: bh + 12 };
+
+      face(x0, by2, '#FFFFFF', '#FFF1EA');
+      this.text('跳过', x0 + bw / 2, by2 + bh / 2 - 7, 13, disabled ? 'rgba(160,120,105,.5)' : U.deep, 'center', 'bold');
+      if (!disabled) this.hit.skip = { x: x0 - 6, y: by2 - 6, w: bw + 12, h: bh + 12 };
+      return;
+    }
+
     const bw = 30, bh = 20, gap = 6;
     const total = bw * 2 + gap;
     const x0 = sx + Math.max(4, (sw - total) / 2);
     const by = (g ? g.mainTop + g.mainH : sy + sh - 30) - bh - 8;
-
     const col = holding ? C.green : C.red;
     this.fillRound(x0 + 1, by + 2, bw, bh, 8, 'rgba(10,4,28,.45)');
     this.fillRound(x0, by, bw, bh, 8, disabled ? 'rgba(255,255,255,.13)' : col);
@@ -2756,7 +3325,7 @@ class Game {
     const ax = x0 + bw + gap;
     this.fillRound(ax + 1, by + 2, bw, bh, 8, 'rgba(10,4,28,.45)');
     this.fillRound(ax, by, bw, bh, 8, disabled ? 'rgba(255,255,255,.07)' : 'rgba(255,255,255,.14)');
-    this.strokeRound(ax, by, bw, bh, 8, 'rgba(255,255,255,.34)', 1.5);
+    this.strokeRound(ax, by, bw, bh, 8, 'rgba\(255,255,255,\.34\)', 1.5);
     this.text('→', ax + bw / 2, by + 4, 13, disabled ? 'rgba(255,255,255,.3)' : C.text, 'center', 'bold');
     if (!disabled) this.hit.skip = { x: ax - 8, y: by - 8, w: bw + 16, h: bh + 16 };
   }
@@ -2766,9 +3335,10 @@ class Game {
     const i = this.cross;
     const c = cs[i];
     if (!c) return;
+    const P = this._chartPal || { tag: 'rgba(255,216,77,.92)', tagInk: '#2a1a02', box: 'rgba(9,4,26,.9)', boxText: 'rgba(255,255,255,.88)', axis: 'rgba(255,255,255,.55)' };
     const g = this.geo;
     const x = px(i);
-    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.strokeStyle = P.axis;
     ctx.lineWidth = 1;
     ctx.setLineDash && ctx.setLineDash([4, 3]);
     ctx.beginPath(); ctx.moveTo(x, g.mainTop); ctx.lineTo(x, g.volBot); ctx.stroke();
@@ -2777,36 +3347,39 @@ class Game {
     ctx.setLineDash && ctx.setLineDash([]);
 
     // 右侧价格标签
-    this.fillRound(g.x + g.padL + g.pw - 40, cy - 8, 42, 15, 4, 'rgba(255,216,77,.92)');
-    this.text(c.close.toFixed(2), g.x + g.padL + g.pw - 19, cy - 7, 8, C.ink, 'center', 'bold');
+    this.fillRound(g.x + g.padL + g.pw - 40, cy - 8, 42, 15, 4, P.tag);
+    this.text(c.close.toFixed(2), g.x + g.padL + g.pw - 19, cy - 7, 8, P.tagInk, 'center', 'bold');
 
     // 顶部信息块
     const up = c.close >= c.open;
     const pct = ((c.close - c.open) / (c.open || 1) * 100);
-    const txt = c.date + '  开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2);
     const boxW = Math.min(g.pw, 236);
     const bx = clamp(x - boxW / 2, g.x + g.padL, g.x + g.padL + g.pw - boxW);
-    this.fillRound(bx, g.mainTop + 3, boxW, 30, 6, 'rgba(9,4,26,.9)');
-    this.strokeRound(bx, g.mainTop + 3, boxW, 30, 6, 'rgba(255,255,255,.22)', 1);
-    this.text(c.date, bx + 6, g.mainTop + 5, 8, 'rgba(255,255,255,.6)');
-    this.text('开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2), bx + 6, g.mainTop + 16, 8, 'rgba(255,255,255,.88)');
-    this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 16, 9, up ? '#ff8b96' : '#5fe3bf', 'right', 'bold');
+    this.fillRound(bx, g.mainTop + 3, boxW, 30, 6, P.box);
+    this.strokeRound(bx, g.mainTop + 3, boxW, 30, 6, 'rgba(217,95,61,.35)', 1);
+    this.text(c.date, bx + 6, g.mainTop + 5, 8, P.boxText, 'left');
+    this.text('开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2), bx + 6, g.mainTop + 16, 8, P.boxText);
+    this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 16, 9, up ? '#E0574F' : '#2E93CC', 'right', 'bold');
   }
 
   drawMacdPane(x, y, w, h, all, px, cw) {
+    const P = this._chartPal || {};
+    const LT = this.ui().light;
     const dif = all.macd.dif, dea = all.macd.dea, hist = all.macd.hist;
     let maxAbs = 0.01;
     for (const v of dif.concat(dea, hist)) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v));
     const zero = y + h / 2;
     const py = v => zero - v / maxAbs * (h / 2 - 3);
-    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.strokeStyle = P.grid || 'rgba(255,255,255,.18)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, zero); ctx.lineTo(x + w, zero); ctx.stroke();
     for (let i = 0; i < hist.length; i++) {
       if (hist[i] == null) continue;
       const cx = px(i);
       const yy = py(hist[i]);
-      ctx.fillStyle = hist[i] >= 0 ? 'rgba(255,77,94,.72)' : 'rgba(32,201,151,.72)';
+      ctx.fillStyle = hist[i] >= 0
+        ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.72)')
+        : (LT ? 'rgba(46,147,204,.6)' : 'rgba(32,201,151,.72)');
       ctx.fillRect(cx - cw / 2, Math.min(yy, zero), cw, Math.max(1, Math.abs(zero - yy)));
     }
     const line = (vals, color) => {
@@ -2819,17 +3392,19 @@ class Game {
       }
       ctx.stroke();
     };
-    line(dif, 'rgba(247,201,72,.95)');
-    line(dea, 'rgba(220,230,245,.85)');
-    this.text('MACD', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    line(dif, P.ma5 || 'rgba(247,201,72,.95)');
+    line(dea, LT ? '#8C6B5E' : 'rgba(220,230,245,.85)');
+    this.text('MACD', x + 2, y + 1, 9, P.ma5 || 'rgba(247,201,72,.85)');
     const lastDif = dif[dif.length - 1], lastDea = dea[dea.length - 1];
-    if (lastDif != null) this.text('DIF ' + lastDif.toFixed(2) + '  DEA ' + (lastDea || 0).toFixed(2), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+    if (lastDif != null) this.text('DIF ' + lastDif.toFixed(2) + '  DEA ' + (lastDea || 0).toFixed(2), x + w, y + 1, 8, P.dim || 'rgba(180,195,220,.75)', 'right');
   }
 
   drawKdjPane(x, y, w, h, all, px) {
+    const P = this._chartPal || {};
+    const LT = this.ui().light;
     const { k, d, j } = all.kdj;
     const py = v => y + h - Math.max(0, Math.min(100, v)) / 100 * h;
-    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.strokeStyle = P.grid || 'rgba(255,255,255,.12)';
     ctx.setLineDash && ctx.setLineDash([3, 3]);
     [20, 80].forEach(v => {
       ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
@@ -2845,24 +3420,25 @@ class Game {
       }
       ctx.stroke();
     };
-    line(k, 'rgba(247,201,72,.95)');
-    line(d, 'rgba(110,168,255,.9)');
-    line(j, 'rgba(200,130,255,.85)');
-    this.text('KDJ', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    line(k, P.ma5 || 'rgba(247,201,72,.95)');
+    line(d, P.ma10 || 'rgba(110,168,255,.9)');
+    line(j, LT ? '#B07264' : 'rgba(200,130,255,.85)');
+    this.text('KDJ', x + 2, y + 1, 9, P.ma5 || 'rgba(247,201,72,.85)');
     const last = k[k.length - 1];
-    if (last != null) this.text('K ' + last.toFixed(1) + '  D ' + (d[d.length - 1] || 0).toFixed(1) + '  J ' + (j[j.length - 1] || 0).toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+    if (last != null) this.text('K ' + last.toFixed(1) + '  D ' + (d[d.length - 1] || 0).toFixed(1) + '  J ' + (j[j.length - 1] || 0).toFixed(1), x + w, y + 1, 8, P.dim || 'rgba(180,195,220,.75)', 'right');
   }
 
   drawRsiPane(x, y, w, h, all, px) {
+    const P = this._chartPal || {};
     const vals = all.rsi14;
     const py = v => y + h - Math.max(0, Math.min(100, v)) / 100 * h;
-    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.strokeStyle = P.grid || 'rgba(255,255,255,.12)';
     ctx.setLineDash && ctx.setLineDash([3, 3]);
     [30, 70].forEach(v => {
       ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
     });
     ctx.setLineDash && ctx.setLineDash([]);
-    ctx.strokeStyle = 'rgba(255,160,80,.95)';
+    ctx.strokeStyle = this.ui().light ? '#E5853C' : 'rgba(255,160,80,.95)';
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     let started = false;
@@ -2872,13 +3448,14 @@ class Game {
       if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
     }
     ctx.stroke();
-    this.text('RSI', x + 2, y + 1, 9, 'rgba(255,160,80,.9)');
+    this.text('RSI', x + 2, y + 1, 9, this.ui().light ? '#D97A2E' : 'rgba(255,160,80,.9)');
     const last = vals[vals.length - 1];
-    if (last != null) this.text('RSI14 ' + last.toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+    if (last != null) this.text('RSI14 ' + last.toFixed(1), x + w, y + 1, 8, P.dim || 'rgba(180,195,220,.75)', 'right');
   }
 
   drawIndicatorBar(y) {
     const W = this.W;
+    const U = this.ui();
     const st = this.state;
     if (!st) return;
     const names = st.optional || [];
@@ -2890,10 +3467,11 @@ class Game {
     names.forEach(name => {
       const active = st.activeIndicator === name;
       const unlocked = st.unlocked.includes(name);
-      const freeLeft = Number(st.hints || 0) > 0;
-      this.fillRound(x, y, cw, h, 9, active ? 'rgba(255,216,77,.94)' : (unlocked ? 'rgba(255,255,255,.16)' : 'rgba(7,13,24,.55)'));
-      this.strokeRound(x, y, cw, h, 9, active ? C.white : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.13)'), 1.4);
-      this.text(name, x + cw / 2, y + 5, 10, active ? C.ink : (unlocked ? C.text : C.dim), 'center', 'bold');
+      this.fillRound(x, y, cw, h, 9, active ? U.accent
+        : (unlocked ? (U.light ? 'rgba(255,255,255,.99)' : 'rgba(255,255,255,.16)') : (U.light ? 'rgba(255,255,255,.62)' : 'rgba(7,13,24,.55)')));
+      this.strokeRound(x, y, cw, h, 9, active ? 'rgba(255,255,255,.95)'
+        : (U.light ? (unlocked ? 'rgba(255,150,120,.55)' : 'rgba(217,95,61,.20)') : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.13)')), 1.4);
+      this.text(name, x + cw / 2, y + 5, 10, active ? U.onAccent : (unlocked ? (U.light ? U.text : C.text) : (U.light ? 'rgba(140,100,84,.60)' : C.dim)), 'center', 'bold');
       this.hit['ind:' + name] = { x, y, w: cw, h };
       x += cw + gap;
     });
@@ -2901,19 +3479,26 @@ class Game {
 
   drawStats(y) {
     const W = this.W;
+    const U = this.ui();
     const gap = 7;
     const sw = (W - 28 - gap * 2) / 3;
     const p = (this.state && this.state.portfolio) || { equity: 10000, returnPct: 0, shares: 0 };
     const items = [
-      { k: '总资产', v: fmt(p.equity), c: C.text },
-      { k: '本关收益', v: (p.returnPct >= 0 ? '+' : '') + fmt(p.returnPct) + '%', c: p.returnPct >= 0 ? C.red : C.green },
-      { k: '持仓', v: p.shares > 0 ? '持股' : '空仓', c: p.shares > 0 ? C.gold : C.muted }
+      { k: '总资产', v: fmt(p.equity), c: U.text },
+      { k: '本关收益', v: (p.returnPct >= 0 ? '+' : '') + fmt(p.returnPct) + '%', c: p.returnPct >= 0 ? U.red : U.green },
+      { k: '持仓', v: p.shares > 0 ? '持股' : '空仓', c: p.shares > 0 ? U.accent : U.muted }
     ];
     items.forEach((it, i) => {
       const x = 14 + i * (sw + gap);
-      this.fillRound(x, y, sw, 40, 12, 'rgba(255,255,255,.12)');
-      this.strokeRound(x, y, sw, 40, 12, 'rgba(255,255,255,.24)', 1.4);
-      this.text(it.k, x + 9, y + 6, 9, C.muted);
+      if (U.light) {
+        this.fillRound(x, y + 2, sw, 40, 12, 'rgba(217,95,61,.10)');
+        this.fillRound(x, y, sw, 40, 12, U.panel);
+        this.strokeRound(x, y, sw, 40, 12, 'rgba(255,186,158,.55)', 1.2);
+      } else {
+        this.fillRound(x, y, sw, 40, 12, 'rgba(255,255,255,.12)');
+        this.strokeRound(x, y, sw, 40, 12, 'rgba(255,255,255,.24)', 1.4);
+      }
+      this.text(it.k, x + 9, y + 6, 9, U.muted);
       this.text(it.v, x + 9, y + 19, 14, it.c, 'left', 'bold');
     });
   }
@@ -2921,27 +3506,32 @@ class Game {
   drawIdleTip() {
     const r = this.chartRect;
     if (!r) return;
+    const U = this.ui();
+    const LT = U.light;
     const w = Math.min(this.W - 44, 252);
     const h = 38;
     const x = (this.W - w) / 2;
     const y = r.y + 26;
-    ctx.fillStyle = 'rgba(255,216,77,.96)';
+    const fill = LT ? 'rgba(255,236,190,.98)' : 'rgba(255,216,77,.96)';
+    ctx.fillStyle = fill;
     ctx.beginPath();
     ctx.moveTo(x + w - 40, y + 1);
     ctx.lineTo(x + w - 30, y - 9);
     ctx.lineTo(x + w - 22, y + 1);
     ctx.closePath();
     ctx.fill();
-    this.fillRound(x, y, w, h, 14, 'rgba(255,216,77,.96)');
-    this.strokeRound(x, y, w, h, 14, C.white, 2);
+    this.fillRound(x, y, w, h, 14, fill);
+    this.strokeRound(x, y, w, h, 14, LT ? 'rgba(255,196,120,.9)' : C.white, 2);
     this.text('👆', x + 9, y + 9, 15, C.ink);
-    this.text('不好判断涨跌？', x + 32, y + 6, 11, C.ink, 'left', 'bold');
-    this.text('点上面的指标来辅助判断', x + 32, y + 21, 9, 'rgba(32,18,63,.72)');
+    this.text('不好判断涨跌？', x + 32, y + 6, 11, LT ? '#6B4423' : C.ink, 'left', 'bold');
+    this.text('点上面的指标来辅助判断', x + 32, y + 21, 9, LT ? 'rgba(120,78,45,.85)' : 'rgba(32,18,63,.72)');
   }
 
   drawDialog() {
     const W = this.W, H = this.H, d = this.dialog;
-    ctx.fillStyle = 'rgba(3,7,12,.80)';
+    const U = this.ui();
+    const LT = U.light;
+    ctx.fillStyle = LT ? 'rgba(60,30,22,.40)' : 'rgba(3,7,12,.80)';
     ctx.fillRect(0, 0, W, H);
     const cw = Math.min(W - 40, 318);
     const lines = this.wrap(d.text || '', cw - 40, 12).slice(0, 6);
@@ -2949,32 +3539,49 @@ class Game {
     const optH = 40;
     const ch = 100 + lines.length * 18 + opts.length * optH;
     const x = (W - cw) / 2, y = Math.max(40, (H - ch) / 2);
-    this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.98)', 'rgba(255,255,255,.46)');
-    this.gameText(d.title || '', W / 2, y + 27, 16, { fillTop: '#ffffff', fillBottom: '#ffe9a8', stroke: 3.4, strokeColor: 'rgba(8,20,36,.9)' });
-    lines.forEach((l, i) => this.text(l, x + 20, y + 46 + i * 18, 12, '#e8dffb'));
+    if (LT) {
+      this.fillRound(x, y + 6, cw, ch, 22, 'rgba(217,95,61,.15)');
+      this.fillRound(x, y, cw, ch, 22, 'rgba(255,255,255,.99)');
+      this.strokeRound(x, y, cw, ch, 22, 'rgba(255,205,185,.95)', 2);
+      this.gameText(d.title || '', W / 2, y + 30, 17, {
+        fillTop: '#FFA783', fillBottom: U.deep, stroke: 4.4, strokeColor: 'rgba(255,255,255,.98)',
+        shadowColor: 'rgba(217,95,61,.26)', shadowBlur: 3, shadowY: 2
+      });
+      lines.forEach((l, i) => this.text(l, x + 20, y + 50 + i * 18, 12, U.text));
+    } else {
+      this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.98)', 'rgba(255,255,255,.46)');
+      this.gameText(d.title || '', W / 2, y + 27, 16, { fillTop: '#ffffff', fillBottom: '#ffe9a8', stroke: 3.4, strokeColor: 'rgba(8,20,36,.9)' });
+      lines.forEach((l, i) => this.text(l, x + 20, y + 46 + i * 18, 12, '#e8dffb'));
+    }
     opts.forEach((name, i) => {
       const oy = y + 52 + lines.length * 18 + i * optH;
-      this.fillRound(x + 18, oy, cw - 36, 32, 10, 'rgba(255,255,255,.14)');
-      this.strokeRound(x + 18, oy, cw - 36, 32, 10, 'rgba(255,216,77,.5)', 1.4);
-      this.text(name, x + 30, oy + 8, 13, C.gold, 'left', 'bold');
+      this.fillRound(x + 18, oy, cw - 36, 32, 10, LT ? 'rgba(255,246,241,.98)' : 'rgba(255,255,255,.14)');
+      this.strokeRound(x + 18, oy, cw - 36, 32, 10, LT ? 'rgba(255,150,120,.55)' : 'rgba(255,216,77,.5)', 1.4);
+      this.text(name, x + 30, oy + 8, 13, LT ? U.deep : C.gold, 'left', 'bold');
       const unlocked = this.state && this.state.unlocked && this.state.unlocked.includes(name);
-      this.text(unlocked ? '已解锁' : '点击解锁', x + cw - 30, oy + 10, 10, 'rgba(255,255,255,.6)', 'right');
+      this.text(unlocked ? '已解锁' : '点击解锁', x + cw - 30, oy + 10, 10, LT ? U.muted : 'rgba(255,255,255,.6)', 'right');
       this.hit['pick:' + name] = { x: x + 18, y: oy, w: cw - 36, h: 32 };
     });
     const by = y + ch - 56;
     const two = d.kind !== 'pick' && d.kind !== 'info' && d.cancel !== false;
     const bw = two ? (cw - 52) / 2 : cw - 40;
     if (two) {
-      this.chunkyBtn(x + 20, by, bw, 40, '取消', {
+      this.chunkyBtn(x + 20, by, bw, 40, '取消', LT ? {
+        top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,238,232,.99)', edge: 0, radius: 14, size: 13,
+        color: U.muted, strokeColor: 'rgba(255,180,155,.6)', lw: 1.4, soft: true, textStroke: 0, gloss: false
+      } : {
         top: 'rgba(70,100,138,.98)', bottom: 'rgba(36,58,86,.98)', edge: 5, radius: 14, size: 13,
-        color: C.white, strokeColor: 'rgba(255,255,255,.34)', lw: 1.4
+        color: C.white, strokeColor: 'rgba\(255,255,255,\.34\)', lw: 1.4
       });
       this.hit.dlgCancel = { x: x + 20, y: by, w: bw, h: 40 };
     }
     const okX = two ? x + 32 + bw : x + 20;
     const okLabel = String(d.ok || '确定');
     const okSize = (okLabel.length > 9 ? 10 : (okLabel.length > 7 ? 11 : 13));
-    this.chunkyBtn(okX, by, bw, 40, okLabel, {
+    this.chunkyBtn(okX, by, bw, 40, okLabel, LT ? {
+      top: U.accent, bottom: U.deep, edge: 0, radius: 14, size: okSize,
+      color: U.onAccent, strokeColor: 'rgba(255,255,255,.9)', lw: 1.6, soft: true, textStroke: 0
+    } : {
       top: '#ffe488', bottom: '#efa11f', edge: 5, radius: 14, size: okSize, color: '#2a1a02'
     });
     this.hit.dlgOk = { x: okX, y: by, w: bw, h: 40 };
@@ -2982,12 +3589,13 @@ class Game {
 
   drawItemDock(y) {
     const W = this.W;
+    const U = this.ui();
     const st = this.state;
     if (!st) return;
     const items = [
-      { key: 'hint', icon: '💡', label: '提示', color: 'rgba(255,216,77,.88)' },
-      { key: 'undo', icon: '↩️', label: '反悔', color: 'rgba(122,215,255,.82)' },
-      { key: 'replay', icon: '🔄', label: '重演', color: 'rgba(255,138,199,.86)' }
+      { key: 'hint', icon: '💡', label: '提示', color: U.light ? 'rgba(255,196,74,.95)' : 'rgba(255,216,77,.88)' },
+      { key: 'undo', icon: '↺', label: '反悔', color: U.light ? 'rgba(120,205,255,.92)' : 'rgba(122,215,255,.82)' },
+      { key: 'replay', icon: '⟳', label: '重演', color: U.light ? 'rgba(255,150,190,.92)' : 'rgba(255,138,199,.86)' }
     ];
     const slot = (W - 28) / 3;
     const d = 54;
@@ -2995,16 +3603,17 @@ class Game {
       const x = 14 + i * slot + (slot - d) / 2;
       const n = st.items ? (st.items[it.key] || 0) : 0;
       this.iconBubble(x, y, d, it.icon, {
-        fill: n > 0 ? it.color : 'rgba(255,255,255,.10)',
-        stroke: n > 0 ? 'rgba(255,255,255,.70)' : 'rgba(255,255,255,.22)',
-        iconSize: 22
+        fill: n > 0 ? it.color : (U.light ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.10)'),
+        stroke: n > 0 ? 'rgba(255,255,255,.95)' : (U.light ? 'rgba(255,140,105,.30)' : 'rgba(255,255,255,.22)'),
+        iconSize: 22,
+        color: U.light ? U.text : C.text
       });
-      this.textM(it.label, x + d / 2, y + d - 11, 8, n > 0 ? C.text : C.dim, 'center', 'bold');
+      this.textM(it.label, x + d / 2, y + d - 11, 8, n > 0 ? U.text : U.muted, 'center', 'bold');
       this.pill(x + d - 19, y - 4, 20, 17, String(n), {
-        fill: n > 0 ? C.gold : 'rgba(255,255,255,.18)',
-        color: n > 0 ? C.ink : C.muted,
+        fill: n > 0 ? U.accent : (U.light ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.18)'),
+        color: n > 0 ? U.onAccent : U.muted,
         size: 9,
-        stroke: C.white,
+        stroke: U.light ? 'rgba(255,255,255,.95)' : C.white,
         lw: 1
       });
       if (!this.busy && !this.result) this.hit['item:' + it.key] = { x, y, w: d, h: d };
@@ -3048,7 +3657,7 @@ class Game {
   drawLog(y) {
     const W = this.W;
     this.fillRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.12)');
-    this.strokeRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.26)', 1.5);
+    this.strokeRound(14, y, W - 28, 42, 16, 'rgba(255,255,255,.14)', 1.5);
     this.fillRound(24, y + 9, 26, 26, 13, 'rgba(255,216,77,.22)');
     this.text('🐮', 28, y + 12, 15, C.white);
     const lines = this.wrap(this.log, W - 84, 10).slice(0, 2);
@@ -3057,29 +3666,39 @@ class Game {
 
   drawLoading() {
     const W = this.W, H = this.H;
-    ctx.fillStyle = 'rgba(8,12,24,.78)';
+    const U = this.ui();
+    const LT = U.light;
+    ctx.fillStyle = LT ? 'rgba(255,246,241,.90)' : 'rgba(8,12,24,.78)';
     ctx.fillRect(0, 0, W, H);
-    this.text(this.loadingText, W / 2, H / 2 - 18, 13, C.text, 'center');
-    this.fillRound(W / 2 - 30, H / 2 + 8, 60, 5, 3, 'rgba(255,255,255,.16)');
-    this.fillRound(W / 2 - 22, H / 2 + 8, 24, 5, 3, C.gold);
+    this.text(this.loadingText, W / 2, H / 2 - 18, 13, LT ? U.deep : C.text, 'center', 'bold');
+    this.fillRound(W / 2 - 30, H / 2 + 8, 60, 5, 3, LT ? 'rgba(255,196,174,.55)' : 'rgba(255,255,255,.16)');
+    this.fillRound(W / 2 - 22, H / 2 + 8, 24, 5, 3, LT ? U.accent : C.gold);
   }
 
   drawSidebar() {
     const W = this.W, H = this.H;
     const sb = this.sidebar;
-    ctx.fillStyle = 'rgba(5,8,16,.84)';
+    const U = this.ui();
+    const LT = U.light;
+    ctx.fillStyle = LT ? 'rgba(60,30,22,.42)' : 'rgba(5,8,16,.84)';
     ctx.fillRect(0, 0, W, H);
     const cw = Math.min(W - 36, 340);
     const ch = 358;
     const x = (W - cw) / 2, y = Math.max(28, (H - ch) / 2);
-    const g = ctx.createLinearGradient(0, y, 0, y + ch);
-    g.addColorStop(0, '#18243d'); g.addColorStop(1, '#0c1324');
-    ctx.fillStyle = g;
-    this.roundRect(x, y, cw, ch, 18); ctx.fill();
-    this.strokeRound(x, y, cw, ch, 18, '#35486f', 1);
+    if (LT) {
+      this.fillRound(x, y + 6, cw, ch, 20, 'rgba(217,95,61,.14)');
+      this.fillRound(x, y, cw, ch, 20, 'rgba(255,255,255,.99)');
+      this.strokeRound(x, y, cw, ch, 20, 'rgba(255,205,185,.95)', 2);
+    } else {
+      const g = ctx.createLinearGradient(0, y, 0, y + ch);
+      g.addColorStop(0, '#18243d'); g.addColorStop(1, '#0c1324');
+      ctx.fillStyle = g;
+      this.roundRect(x, y, cw, ch, 18); ctx.fill();
+      this.strokeRound(x, y, cw, ch, 18, '#35486f', 1);
+    }
 
-    this.text('首页侧边栏入口奖励', W / 2, y + 20, 19, C.text, 'center', 'bold');
-    this.text('每天从抖音首页侧边栏进入，领 1 个提示道具', W / 2, y + 48, 11, C.muted, 'center');
+    this.text('首页侧边栏入口奖励', W / 2, y + 22, LT ? 18 : 19, LT ? U.deep : C.text, 'center', 'bold');
+    this.text('每天从抖音首页侧边栏进入，领 1 个提示道具', W / 2, y + 50, 11, U.muted, 'center');
 
     const steps = [
       ['1', '点下方按钮，去抖音首页侧边栏'],
@@ -3088,55 +3707,64 @@ class Game {
     ];
     steps.forEach((s, i) => {
       const sy = y + 82 + i * 38;
-      this.fillRound(x + 22, sy, 22, 22, 11, '#1d2c4a');
-      this.text(s[0], x + 33, sy + 4, 11, '#9fb3ff', 'center', 'bold');
-      this.text(s[1], x + 52, sy + 5, 12, '#c9d6ec');
+      this.fillRound(x + 22, sy, 22, 22, 11, LT ? 'rgba(255,196,174,.55)' : '#1d2c4a');
+      this.text(s[0], x + 33, sy + 4, 11, LT ? U.deep : '#9fb3ff', 'center', 'bold');
+      this.text(s[1], x + 52, sy + 5, 12, LT ? U.text : '#c9d6ec');
     });
 
-    this.fillRound(x + 22, y + 208, cw - 44, 38, 10, '#101a2d');
-    this.strokeRound(x + 22, y + 208, cw - 44, 38, 10, '#263451');
-    this.text('今日奖励', x + 36, y + 218, 10, C.muted);
-    this.text('提示道具 ×1', x + cw - 36, y + 216, 15, C.gold, 'right', 'bold');
+    this.fillRound(x + 22, y + 208, cw - 44, 38, 10, LT ? 'rgba(255,246,241,.98)' : '#101a2d');
+    this.strokeRound(x + 22, y + 208, cw - 44, 38, 10, LT ? 'rgba(255,180,155,.55)' : '#263451');
+    this.text('今日奖励', x + 36, y + 218, 10, U.muted);
+    this.text('提示道具 ×1', x + cw - 36, y + 216, 15, LT ? U.deep : C.gold, 'right', 'bold');
 
     const by = y + 260;
     let label = '去首页侧边栏';
-    let color = C.gold;
-    let textColor = '#1a1400';
+    let colorTop = LT ? U.accent : C.gold;
+    let colorBot = LT ? U.deep : C.gold;
+    let textColor = LT ? U.onAccent : '#1a1400';
     if (sb.claimed) {
       label = '今天已领取';
-      color = '#263451';
-      textColor = '#8a9ab8';
+      colorTop = LT ? 'rgba(255,246,241,.98)' : '#263451';
+      colorBot = colorTop;
+      textColor = LT ? 'rgba(150,110,95,.75)' : '#8a9ab8';
     } else if (sb.fromSidebar) {
       label = sb.busy ? '领取中…' : '立即领奖';
     }
-    this.fillRound(x + 22, by, cw - 44, 44, 12, color);
+    const grd = ctx.createLinearGradient(0, by, 0, by + 44);
+    grd.addColorStop(0, colorTop); grd.addColorStop(1, colorBot);
+    this.fillRound(x + 22, by + (LT ? 3 : 0), cw - 44, 44, 14, LT ? 'rgba(198,108,76,.22)' : colorTop);
+    this.fillRound(x + 22, by, cw - 44, 44, 14, grd);
+    this.strokeRound(x + 22, by, cw - 44, 44, 14, sb.claimed ? 'rgba(255,180,155,.5)' : 'rgba(255,255,255,.9)', 1.6);
     this.text(label, W / 2, by + 11, 15, textColor, 'center', 'bold');
     this.hit.sidebarAction = { x: x + 22, y: by, w: cw - 44, h: 44 };
 
     if (sb.msg) {
-      this.text(sb.msg, W / 2, y + 312, 11, sb.msg.indexOf('失败') >= 0 ? '#ffb3ba' : '#9fb3ff', 'center');
+      this.text(sb.msg, W / 2, y + 312, 11, sb.msg.indexOf('失败') >= 0 ? '#E0574F' : (LT ? U.muted : '#9fb3ff'), 'center');
     }
 
-    this.fillRound(x + cw - 38, y + 12, 26, 26, 8, '#1b2438');
-    this.text('×', x + cw - 25, y + 15, 18, '#8a9ab8', 'center');
-    this.hit.sidebarClose = { x: x + cw - 38, y: y + 12, w: 26, h: 26 };
+    this.fillRound(x + cw - 38, y + 14, 26, 26, 9, LT ? 'rgba(255,246,241,.95)' : '#1b2438');
+    this.strokeRound(x + cw - 38, y + 14, 26, 26, 9, LT ? 'rgba(255,180,155,.5)' : '#1b2438', 1);
+    this.text('×', x + cw - 26, y + 17, 18, LT ? U.muted : '#8a9ab8', 'center');
+    this.hit.sidebarClose = { x: x + cw - 38, y: y + 14, w: 26, h: 26 };
   }
 
   drawResult() {
     const W = this.W, H = this.H;
+    const U = this.ui();
     const r = this.result;
-    ctx.fillStyle = 'rgba(3,7,12,.82)';
+    ctx.fillStyle = U.light ? 'rgba(60,30,22,.42)' : 'rgba(3,7,12,.82)';
     ctx.fillRect(0, 0, W, H);
     if (r.returnPct > 0) {
-      const cols = ['#ffd84d', '#ff8ac7', '#7ad7ff', '#37dda2', '#ff5c7a'];
-      for (let i = 0; i < 26; i++) {
+      const cols = ['#FFD54A', '#FF7FB8', '#7AD7FF', '#37DDA2', '#FF6A85'];
+      for (let i = 0; i < 18; i++) {
         const cx2 = (i * 97 + 30) % W;
-        const cy2 = ((i * 53 + 20) % Math.max(1, H - 140)) + 8;
+        const band = i % 2 === 0 ? 0 : 1;
+        const cy2 = band === 0 ? (12 + (i * 17) % 110) : (H - 132 + (i * 23) % 110);
         ctx.save();
         ctx.translate(cx2, cy2);
         ctx.rotate((i % 7) * 0.4);
         ctx.fillStyle = cols[i % cols.length];
-        ctx.globalAlpha = 0.7;
+        ctx.globalAlpha = U.light ? 0.55 : 0.7;
         ctx.fillRect(-3, -2, 6, 4);
         ctx.restore();
       }
@@ -3144,70 +3772,104 @@ class Game {
     const cw = Math.min(W - 32, 344);
     const ch = 404;
     const x = (W - cw) / 2, y = Math.max(18, (H - ch) / 2);
-    this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.97)', 'rgba(255,255,255,.48)');
+    if (U.light) {
+      this.fillRound(x, y + 6, cw, ch, 24, 'rgba(217,95,61,.14)');
+      this.fillRound(x, y, cw, ch, 24, 'rgba(255,255,255,.99)');
+      this.strokeRound(x, y, cw, ch, 24, 'rgba(255,210,190,.95)', 2);
+    } else {
+      this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.97)', 'rgba(255,255,255,.48)');
+    }
 
     const up = r.returnPct >= 0;
-    this.text(r.earlyExit ? '中途退出 · 已结算' : (up ? '🎉 闯关完成' : '这关亏了'), W / 2, y + 14, 20, C.text, 'center', 'bold');
-    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 42, 10, C.muted, 'center');
+    const titleTxt = r.earlyExit ? '中途退出 · 已结算' : (up ? (U.light ? '闯关完成' : '🎉 闯关完成') : '这关亏了');
+    if (U.light) {
+      this.gameText(titleTxt, W / 2, y + 30, 24, {
+        fillTop: '#FFA783', fillBottom: U.deep, stroke: 5, strokeColor: 'rgba(255,255,255,.98)',
+        shadowColor: 'rgba(217,95,61,.30)', shadowBlur: 4, shadowY: 2, weight: 900
+      });
+    } else {
+      this.text(titleTxt, W / 2, y + 14, 20, C.text, 'center', 'bold');
+    }
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 46, 10, U.muted, 'center');
 
     const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
-    this.text(stars, W / 2, y + 64, 26, C.gold, 'center');
-    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 92, 9, 'rgba(255,255,255,.5)', 'center');
+    this.text(stars, W / 2, y + 66, 26, U.light ? '#FFB020' : C.gold, 'center');
+    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 94, 9, U.muted, 'center');
 
     // 大数字与下面标签拉开行距，避免叠字
-    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 114, 26, up ? C.red : C.green, 'center', 'bold');
-    this.text('本关收益率', W / 2, y + 150, 9, C.muted, 'center');
+    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 116, 26, up ? U.red : U.green, 'center', 'bold');
+    this.text('本关收益率', W / 2, y + 152, 9, U.muted, 'center');
 
     const gap = 8;
     const sw = (cw - 36 - gap * 2) / 3;
     const chips = [
-      { k: '本关盈亏', v: (r.pnl >= 0 ? '+' : '') + fmt(r.pnl), c: r.pnl >= 0 ? C.red : C.green },
-      { k: '总资产', v: fmt(r.equity), c: C.gold },
-      { k: '累计收益', v: (r.totalPct >= 0 ? '+' : '') + fmt(r.totalPct) + '%', c: r.totalPct >= 0 ? C.red : C.green }
+      { k: '本关盈亏', v: (r.pnl >= 0 ? '+' : '') + fmt(r.pnl), c: r.pnl >= 0 ? U.red : U.green },
+      { k: '总资产', v: fmt(r.equity), c: U.deep },
+      { k: '累计收益', v: (r.totalPct >= 0 ? '+' : '') + fmt(r.totalPct) + '%', c: r.totalPct >= 0 ? U.red : U.green }
     ];
     chips.forEach((it, i) => {
       const bx = x + 18 + i * (sw + gap);
-      this.fillRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.09)');
-      this.strokeRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.20)', 1.2);
-      this.text(it.k, bx + sw / 2, y + 175, 9, C.muted, 'center');
+      if (U.light) {
+        this.fillRound(bx, y + 168, sw, 50, 12, 'rgba(255,244,238,.98)');
+        this.strokeRound(bx, y + 168, sw, 50, 12, 'rgba(255,190,165,.55)', 1.2);
+      } else {
+        this.fillRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.09)');
+        this.strokeRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.20)', 1.2);
+      }
+      this.text(it.k, bx + sw / 2, y + 175, 9, U.muted, 'center');
       this.text(it.v, bx + sw / 2, y + 190, 13, it.c, 'center', 'bold');
     });
 
     const note = r.earlyExit
       ? '中途退出，按当前价结算，剩余跳数不计入。'
       : (r.forcedClose ? '结束时仍持股，按最后一根收盘价结算。' : '已按你最后一次卖出结算。');
-    this.text(note + '收益会累加进总资产。', W / 2, y + 226, 9, 'rgba(255,255,255,.5)', 'center');
+    this.text(note + '收益会累加进总资产。', W / 2, y + 226, 9, U.muted, 'center');
 
     // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，文字严格居中
     const halfW = (cw - 44) / 2;
     const by1 = y + 250;
 
-    this.chunkyBtn(x + 16, by1, halfW, 48, '再玩本关', {
+    this.chunkyBtn(x + 16, by1, halfW, 48, '再玩本关', U.light ? {
+      top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,236,228,.99)', edge: 0, radius: 16, size: 16,
+      color: U.deep, strokeColor: 'rgba(255,150,120,.75)', lw: 1.8, gloss: true, soft: true, textStroke: 0
+    } : {
       top: '#4a7fb5', bottom: '#2d5480', edge: 6, radius: 16, size: 16, color: C.white, strokeColor: 'rgba(255,255,255,.55)'
     });
     this.hit.again = { x: x + 16, y: by1, w: halfW, h: 48 };
 
     const nx = x + 28 + halfW;
-    this.chunkyBtn(nx, by1, halfW, 48, this.levelIndex + 1 < this.levels.length ? '下一关 ▶' : '全部通关 ▶', {
+    this.chunkyBtn(nx, by1, halfW, 48, this.levelIndex + 1 < this.levels.length ? '下一关 ▶' : '全部通关 ▶', U.light ? {
+      top: U.accent, bottom: U.deep, edge: 0, radius: 16, size: 17,
+      color: U.onAccent, strokeColor: 'rgba(255,255,255,.85)', lw: 1.8, gloss: true, soft: true, textStroke: 0
+    } : {
       top: '#ffe488', bottom: '#efa11f', edge: 6, radius: 16, size: 17, color: '#2a1a02'
     });
     this.hit.next = { x: nx, y: by1, w: halfW, h: 48 };
 
     const by2 = y + 306;
     const sx1 = x + 16, sx2 = x + 28 + halfW;
-    this.chunkyBtn(sx1, by2, halfW, 42, '分享战绩图', {
+    this.chunkyBtn(sx1, by2, halfW, 42, '分享战绩图', U.light ? {
+      top: '#FFFFFF', bottom: '#FFE1EC', edge: 0, radius: 15, size: 14, color: '#C2406A',
+      strokeColor: 'rgba(255,140,175,.65)', lw: 1.6, gloss: true, soft: true, textStroke: 0
+    } : {
       top: '#ffb3d2', bottom: '#ee5f97', edge: 5, radius: 15, size: 14, color: '#3d0b22', strokeColor: 'rgba(255,255,255,.72)'
     });
     this.hit.sharePic = { x: sx1, y: by2, w: halfW, h: 42 };
 
-    this.chunkyBtn(sx2, by2, halfW, 42, this.videoPath ? '分享录屏' : (this.recording ? '录制中…' : '分享录屏'), {
+    this.chunkyBtn(sx2, by2, halfW, 42, this.videoPath ? '分享录屏' : (this.recording ? '录制中…' : '分享录屏'), U.light ? {
+      top: '#FFFFFF', bottom: '#DFF1FF', edge: 0, radius: 15, size: 14, color: '#2C6E96',
+      strokeColor: 'rgba(120,190,235,.65)', lw: 1.6, gloss: true, soft: true, textStroke: 0
+    } : {
       top: '#9fe4ff', bottom: '#3fa3da', edge: 5, radius: 15, size: 14, color: '#062a3a', strokeColor: 'rgba(255,255,255,.72)'
     });
     this.hit.shareVideo = { x: sx2, y: by2, w: halfW, h: 42 };
 
-    this.chunkyBtn(x + cw / 2 - 54, y + 358, 108, 32, '返回选关', {
+    this.chunkyBtn(x + cw / 2 - 54, y + 358, 108, 32, '返回选关', U.light ? {
+      top: 'rgba(255,255,255,.9)', bottom: 'rgba(255,238,232,.9)', edge: 0, radius: 14, size: 11,
+      color: U.muted, strokeColor: 'rgba(255,180,155,.55)', lw: 1.2, soft: true, textStroke: 0, gloss: false
+    } : {
       top: 'rgba(60,88,124,.95)', bottom: 'rgba(30,50,76,.95)', edge: 4, radius: 14, size: 11,
-      color: 'rgba(255,255,255,.85)', strokeColor: 'rgba(255,255,255,.26)', lw: 1.2
+      color: 'rgba(255,255,255,.85)', strokeColor: 'rgba(255,255,255,.14)', lw: 1.2
     });
     this.hit.toSelect = { x: x + cw / 2 - 54, y: y + 358, w: 108, h: 32 };
 
