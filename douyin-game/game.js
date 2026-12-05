@@ -1362,15 +1362,74 @@ class Game {
       this.fillRound(x + 3, y + 3, d - 6, d * 0.44, Math.max(4, r - 3), gg);
     }
     this.strokeRound(x, y, d, d, r, opt.stroke || 'rgba(255,255,255,.8)', opt.lw || 2);
-    this.gameText(glyph, x + d / 2, y + d / 2 - 1, opt.size || Math.round(d * 0.44), {
-      color: opt.color || C.ink,
-      weight: 900,
-      stroke: Math.max(0, (opt.size || Math.round(d * 0.44)) * 0.12),
-      strokeColor: 'rgba(255,255,255,.5)',
-      shadowColor: 'rgba(20,10,0,.35)',
-      shadowBlur: 2,
-      shadowY: 1
-    });
+    if (typeof opt.icon === 'function') {
+      opt.icon(x + d / 2, y + d / 2, d * 0.50, opt.color || C.ink);
+    } else {
+      this.gameText(glyph, x + d / 2, y + d / 2 - 1, opt.size || Math.round(d * 0.44), {
+        color: opt.color || C.ink,
+        weight: 900,
+        stroke: Math.max(0, (opt.size || Math.round(d * 0.44)) * 0.12),
+        strokeColor: 'rgba(255,255,255,.5)',
+        shadowColor: 'rgba(20,10,0,.35)',
+        shadowBlur: 2,
+        shadowY: 1
+      });
+    }
+  }
+
+  // 三个功能钮的手绘图标（不用文字，字太小认不出）
+  drawToolIcon(kind, cx, cy, s, col) {
+    ctx.save();
+    ctx.fillStyle = col;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = Math.max(1.8, s * 0.16);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (kind === 'podium') {
+      // 领奖台：三根高低柱 + 顶部一颗星
+      const bw = s * 0.26, gapx = s * 0.10;
+      const baseY = cy + s * 0.42;
+      const hs = [s * 0.42, s * 0.66, s * 0.54];
+      for (let k = 0; k < 3; k++) {
+        const bx = cx - (bw * 1.5 + gapx) + k * (bw + gapx);
+        this.fillRound(bx, baseY - hs[k], bw, hs[k], bw * 0.32, col);
+      }
+      // 星
+      const sy = cy - s * 0.50, r1 = s * 0.20, r2 = s * 0.09;
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const ang = -Math.PI / 2 + k * Math.PI / 5;
+        const rr = k % 2 === 0 ? r1 : r2;
+        const px = cx + Math.cos(ang) * rr, py = sy + Math.sin(ang) * rr;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'note') {
+      // 抖音音符：一个带符尾的八分音符
+      const headX = cx - s * 0.16, headY = cy + s * 0.26;
+      ctx.beginPath();
+      ctx.ellipse(headX, headY, s * 0.21, s * 0.16, -0.35, 0, Math.PI * 2);
+      ctx.fill();
+      this.fillRound(cx + s * 0.02, cy - s * 0.44, s * 0.11, s * 0.72, s * 0.05, col);
+      ctx.beginPath();
+      ctx.moveTo(cx + s * 0.10, cy - s * 0.44);
+      ctx.quadraticCurveTo(cx + s * 0.52, cy - s * 0.30, cx + s * 0.34, cy + s * 0.02);
+      ctx.quadraticCurveTo(cx + s * 0.34, cy - s * 0.18, cx + s * 0.10, cy - s * 0.20);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'home') {
+      // 桌面：房子轮廓 + 门
+      const w2 = s * 0.40, hh = s * 0.34;
+      ctx.beginPath();
+      ctx.moveTo(cx - w2 - s * 0.06, cy + s * 0.04);
+      ctx.lineTo(cx, cy - s * 0.44);
+      ctx.lineTo(cx + w2 + s * 0.06, cy + s * 0.04);
+      ctx.stroke();
+      this.strokeRound(cx - w2, cy + s * 0.02, w2 * 2, hh + s * 0.16, s * 0.10, col, Math.max(1.8, s * 0.16));
+      this.fillRound(cx - s * 0.10, cy + s * 0.20, s * 0.20, hh * 0.62, s * 0.05, col);
+    }
+    ctx.restore();
   }
 
   ellipsis(str, maxWidth, size) {
@@ -1582,20 +1641,33 @@ class Game {
       isCur ? 'rgba(255,255,255,.92)' : (done ? 'rgba(140,185,255,.34)' : 'rgba(255,255,255,.10)'),
       isCur ? 2 : 1.3);
 
-    // 关号：不要圆圈也不要宋体，用超粗无衬线斜体数字（Arial Black 系），描边 + 金色渐变 + 投影
-    const ns = Math.round(Math.min(face * 0.56, 44));
-    const numCx = x + 33, numCy = y + face * 0.47;
+    // 文字块：关名 + 星级，行距收紧；关号的字面高度与这一整块等高，上下沿对齐
+    const nameSize = 13, starSize = 9.5;
+    const nameCy = y + face * 0.36;
+    const starCy = y + face * 0.57;
+    const blockTop = nameCy - nameSize * 0.36;
+    const blockBottom = starCy + starSize * 0.36;
+    const numCy = (blockTop + blockBottom) / 2;
+
+    // 关号：超粗无衬线斜体数字，右侧对齐预留 3 位数的槽位（399 也放得下）
+    const slotL = x + 12, slotR = x + 58;
+    let ns = Math.round((blockBottom - blockTop) / 0.86); // 0.72 字面高 + 描边外扩
     if (locked) {
-      this.textM('🔒', numCx, numCy, 15, 'rgba(255,255,255,.40)', 'center', 'normal', 0.5);
+      this.textM('🔒', (slotL + slotR) / 2, numCy, 15, 'rgba(255,255,255,.40)', 'center', 'normal', 0.5);
     } else {
+      const numStr = String(i + 1);
+      ctx.font = '900 ' + ns + 'px "Arial Black","Arial Bold",Impact,sans-serif';
+      let nw = ctx.measureText(numStr).width * 1.02;
+      const slotW = slotR - slotL;
+      if (nw > slotW) { ns = Math.max(18, Math.floor(ns * slotW / nw)); nw = ctx.measureText(numStr).width; }
       ctx.save();
-      ctx.translate(numCx, numCy);
+      ctx.translate(slotR - nw / 2, numCy);
       ctx.transform(1, 0, -0.14, 1, 0, 0); // 轻微倾斜，更有动感
-      this.gameText(String(i + 1), 0, -4, ns, {
+      this.gameText(numStr, 0, 0, ns, {
         italic: false,
         weight: 900,
         family: '"Arial Black","Arial Bold",Impact,"PingFang SC","Microsoft YaHei",sans-serif',
-        stroke: Math.max(2.5, ns * 0.13),
+        stroke: Math.max(2.2, ns * 0.13),
         strokeColor: isCur ? 'rgba(255,250,232,.75)' : 'rgba(9,18,32,.85)',
         color: null,
         fillTop: isCur ? '#7a4700' : '#fffdf0',
@@ -1608,18 +1680,18 @@ class Game {
       ctx.restore();
     }
 
-    const tx = x + 62;
+    const tx = x + 64;
     const nameCol = locked ? 'rgba(255,255,255,.42)' : (isCur ? '#3a1f00' : C.text);
     const name = this.ellipsis(l.name || ('第 ' + (i + 1) + ' 关'), w - (tx - x) - 14, 12.5);
-    this.gameText(name, tx, y + face * 0.30, 13, { align: 'left', color: nameCol, weight: 900, stroke: 0.9, strokeColor: isCur ? 'rgba(255,247,214,.5)' : 'rgba(8,18,32,.55)', shadowBlur: 2, shadowY: 1 });
+    this.gameText(name, tx, nameCy, nameSize, { align: 'left', color: nameCol, weight: 900, stroke: 0.9, strokeColor: isCur ? 'rgba(255,247,214,.5)' : 'rgba(8,18,32,.55)', shadowBlur: 2, shadowY: 1 });
     // 先挂命中区：未解锁的关卡也要能点，点开是「看 3 次广告解锁」
     this.hit['lv:' + l.id] = { x, y, w, h };
 
-    const sy = y + face * 0.58;
+    const sy = starCy;
     let sx = tx;
     for (let k = 0; k < 5; k++) {
-      this.textM(k < stars ? '★' : '☆', sx, sy, 9.5, k < stars ? (isCur ? '#7a4a00' : C.gold) : 'rgba(255,255,255,.20)', 'left', 'bold');
-      sx += 11;
+      this.textM(k < stars ? '★' : '☆', sx, sy, starSize, k < stars ? (isCur ? '#7a4a00' : C.gold) : 'rgba(255,255,255,.20)', 'left', 'bold');
+      sx += 10.5;
     }
 
     // 底部：左边首次收益/解锁条件，右边状态胶囊
@@ -1737,17 +1809,20 @@ class Game {
       this.drawLevelRow(cx, ry, colW, cardH, l, i, cur);
     });
 
-    // 三个功能钮：排行榜 / 关注抖音 / 添加到桌面（渐变球 + 顶部高光，字严格居中）
+    // 三个功能钮：排行榜 / 关注抖音 / 添加到桌面（渐变球 + 手绘图标，下方小字说明）
     const tools = [
-      { id: 'board', top: '榜', label: '排行榜', f1: '#ffe488', f2: '#e9a52c', tc: '#3a2506' },
-      { id: 'follow', top: '关', label: '关注抖音', f1: '#ffb3d2', f2: '#f0629b', tc: '#4a0f2a' },
-      { id: 'shortcut', top: '桌', label: '添加到桌面', f1: '#9fe4ff', f2: '#45a9de', tc: '#062a3a' }
+      { id: 'board', icon: 'podium', label: '排行榜', f1: '#ffe488', f2: '#e9a52c', tc: '#3a2506' },
+      { id: 'follow', icon: 'note', label: '关注抖音', f1: '#ffb3d2', f2: '#f0629b', tc: '#4a0f2a' },
+      { id: 'shortcut', icon: 'home', label: '添加到桌面', f1: '#9fe4ff', f2: '#45a9de', tc: '#062a3a' }
     ];
     const d = 46, tgap = 12;
     const tw = tools.length * d + (tools.length - 1) * tgap;
     let txx = W - 22 - tw;
     tools.forEach(t => {
-      this.glyphBtn(txx, toolY, d, t.top, { f1: t.f1, f2: t.f2, color: t.tc, size: 20 });
+      this.glyphBtn(txx, toolY, d, '', {
+        f1: t.f1, f2: t.f2, color: t.tc,
+        icon: (cx, cy, s, col) => this.drawToolIcon(t.icon, cx, cy, s, col)
+      });
       this.textM(t.label, txx + d / 2, toolY + d + 11, 7, 'rgba(255,255,255,.78)', 'center', 'bold');
       this.hit[t.id] = { x: txx - 5, y: toolY - 5, w: d + 10, h: d + 22 };
       txx += d + tgap;
