@@ -1866,6 +1866,55 @@ class Game {
     return lines;
   }
 
+  // 正文里的道具名单独上色，避免玩家看漏“会扣道具”这件事
+  richKeys() {
+    return ['历史重演道具', '重演道具', '提示道具', '看视频获取', '道具'];
+  }
+
+  richWrap(str, maxWidth, size) {
+    ctx.font = 'normal ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    const keys = this.richKeys().sort((a, b) => b.length - a.length);
+    const chars = Array.from(String(str || ''));
+    const tokens = [];
+    for (let i = 0; i < chars.length;) {
+      let hit = null;
+      if (chars[i] !== '\n') {
+        for (const k of keys) {
+          if (chars.slice(i, i + k.length).join('') === k) { hit = k; break; }
+        }
+      }
+      if (hit) { tokens.push({ t: hit, hl: true }); i += hit.length; }
+      else { tokens.push({ t: chars[i], hl: false }); i += 1; }
+    }
+    const lines = [];
+    let line = [], lw = 0;
+    const push = () => { if (line.length) lines.push(line); line = []; lw = 0; };
+    for (const tk of tokens) {
+      if (tk.t === '\n') { push(); continue; }
+      const parts = tk.hl ? [tk.t] : Array.from(tk.t);
+      for (const p of parts) {
+        const w = ctx.measureText(p).width;
+        if (lw + w > maxWidth && line.length) push();
+        const last = line[line.length - 1];
+        if (last && last.hl === tk.hl) last.t += p; else line.push({ t: p, hl: tk.hl });
+        lw += w;
+      }
+    }
+    push();
+    return lines;
+  }
+
+  richLine(segs, x, y, size, color, hlColor) {
+    let cx = x;
+    for (const seg of segs) {
+      const wt = seg.hl ? 'bold' : 'normal';
+      ctx.font = wt + ' ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+      const w = ctx.measureText(seg.t).width;
+      this.text(seg.t, cx, y, size, seg.hl ? hlColor : color, 'left', wt);
+      cx += w;
+    }
+  }
+
   cartoonPanel(x, y, w, h, r, fill, stroke) {
     ctx.save();
     ctx.shadowColor = 'rgba(9,4,28,.45)';
@@ -2323,9 +2372,13 @@ class Game {
     this.fillRound(26, y + 8, 60, 14, 7, T.light ? 'rgba(232,64,44,.10)' : 'rgba(255,255,255,.12)');
     this.textM('总资产', 56, y + 15, 8, T.light ? T.accentText : inkTxt, 'center', 'bold');
     this.textM(fmt(cash), 26, y + 34, 23, T.light ? T.text : C.gold, 'left', 'bold');
-    this.fillRound(26, y + 48, 92, 14, 7, T.light ? 'rgba(232,64,44,.08)' : 'rgba(255,216,77,.14)');
-    this.textM('★', 38, y + 55, 8.5, '#FFC24D', 'center', 'bold');
-    this.textM('累计星级 ' + stars, 46, y + 55, 8, T.light ? T.accentText : 'rgba(255,216,77,.95)', 'left', 'bold');
+    this.fillRound(26, y + 45, 112, 18, 9, T.light ? 'rgba(232,64,44,.08)' : 'rgba(255,216,77,.14)');
+    const starTxt = '累计星级 ' + stars;
+    ctx.font = 'bold 10px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    const starTxtW = ctx.measureText(starTxt).width;
+    const starX = 26 + Math.max(7, (112 - starTxtW - 13) / 2);
+    this.textM(starTxt, starX, y + 54, 10, T.light ? T.accentText : 'rgba(255,216,77,.95)', 'left', 'bold');
+    this.textM('★', starX + starTxtW + 1, y + 54, 12, '#FFB300', 'left', 'bold');
     this.textM((pct >= 0 ? '+' : '') + fmt(pct) + '%', W - 26, y + 24, 21,
       T.light ? (pct >= 0 ? '#E0574F' : '#2E93CC') : (pct >= 0 ? C.red : C.green), 'right', 'bold');
     this.textM('累计收益率', W - 26, y + 42, 7.5, T.muted, 'right');
@@ -3569,7 +3622,7 @@ class Game {
     // 统一留白：内边距 24，标题下 16，正文行高 19，正文到按钮 20，按钮到底 24
     const pad = 24;
     const cw = Math.min(W - 24, 330);
-    const lines = this.wrap(d.text || '', cw - pad * 2, 12).slice(0, 6);
+    const lines = this.richWrap(d.text || '', cw - pad * 2, 12).slice(0, 6);
     const opts = d.kind === 'pick' ? (d.options || []) : [];
     const optH = 40;
     const titleH = 24, btnH = 40, lineH = 19, gapTitle = 16, gapBtn = 20;
@@ -3585,11 +3638,11 @@ class Game {
         fillTop: '#FF7A66', fillBottom: U.deep, stroke: 4.4, strokeColor: 'rgba(255,255,255,.98)',
         shadowColor: 'rgba(217,95,61,.26)', shadowBlur: 3, shadowY: 2
       });
-      lines.forEach((l, i) => this.text(l, x + pad, textTop + i * lineH, 12, U.text));
+      lines.forEach((l, i) => this.richLine(l, x + pad, textTop + i * lineH, 12, U.text, U.accent));
     } else {
       this.cartoonPanel(x, y, cw, ch, 22, 'rgba(16,27,46,.98)', 'rgba(255,255,255,.46)');
       this.gameText(d.title || '', W / 2, y + pad + 8, 16, { fillTop: '#ffffff', fillBottom: '#ffe9a8', stroke: 3.4, strokeColor: 'rgba(8,20,36,.9)' });
-      lines.forEach((l, i) => this.text(l, x + pad, textTop + i * lineH, 12, '#e8dffb'));
+      lines.forEach((l, i) => this.richLine(l, x + pad, textTop + i * lineH, 12, '#e8dffb', '#ffd85a'));
     }
     const optTop = textTop + lines.length * lineH + 16;
     opts.forEach((name, i) => {

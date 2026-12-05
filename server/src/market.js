@@ -92,7 +92,10 @@ function sliceWindow(candles, start, end, before, stepBars) {
   return { a, b, beforeN: before, play, history: candles.slice(a - before, a), stepBars: bars, totalBars: play.length };
 }
 
-function sliceWindowInside(candles, start, end, stepBars, historyBars = 20) {
+// 前置展示根数不再写死：窗口总根数 - 每跳根数之和 = 前置展示根数
+const MIN_BEFORE = 5;
+
+function sliceWindowInside(candles, start, end, stepBars, historyBars) {
   const a = candles.findIndex(c => c.date >= start);
   if (a < 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
   let b = -1;
@@ -102,17 +105,30 @@ function sliceWindowInside(candles, start, end, stepBars, historyBars = 20) {
   }
   if (b < a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
   const windowBars = b - a + 1;
-  const beforeN = Math.min(Math.max(1, Math.floor(Number(historyBars) || 20)), windowBars - 1);
-  if (windowBars <= beforeN) {
-    throw Object.assign(new Error(`时间范围太短，至少需要 ${beforeN + 1} 根 K 线`), { status: 400 });
+  const hasSteps = typeof stepBars === 'string'
+    ? stepBars.trim().length > 0
+    : (Array.isArray(stepBars) ? stepBars.length > 0 : (Number.isInteger(stepBars) && stepBars > 0));
+
+  let bars;
+  let beforeN;
+  if (hasSteps) {
+    bars = normalizeStepBars(stepBars, windowBars);
+    if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
+    const total = bars.reduce((x, y) => x + y, 0);
+    beforeN = windowBars - total;
+    if (beforeN < MIN_BEFORE) {
+      throw Object.assign(new Error(`每跳 K 线根数之和 ${total} 根几乎占满窗口（总 ${windowBars} 根），至少要留 ${MIN_BEFORE} 根做前置展示`), { status: 400 });
+    }
+  } else {
+    const want = Number(historyBars) > 0 ? Math.floor(Number(historyBars)) : Math.round(windowBars * 0.6);
+    beforeN = Math.min(Math.max(MIN_BEFORE, want), Math.max(MIN_BEFORE, windowBars - MIN_BEFORE));
+    bars = defaultStepBars(windowBars - beforeN, 5);
   }
   const history = candles.slice(a, a + beforeN);
   const play = candles.slice(a + beforeN, b + 1);
-  const bars = normalizeStepBars(stepBars, play.length);
-  if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
   const total = bars.reduce((x, y) => x + y, 0);
   if (total !== play.length) {
-    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}（总 ${windowBars} 根 - 默认展示 ${beforeN} 根），当前 ${total}`), { status: 400 });
+    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}（总 ${windowBars} 根 - 前置展示 ${beforeN} 根），当前 ${total}`), { status: 400 });
   }
   return { a, b, beforeN, windowBars, play, history, stepBars: bars, totalBars: play.length };
 }
@@ -174,7 +190,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
   const parsed = parseRows(raw.rows, code, raw.name);
   validate(parsed.candles);
   const win = inside
-    ? sliceWindowInside(parsed.candles, start, end, stepBars, 20)
+    ? sliceWindowInside(parsed.candles, start, end, stepBars)
     : sliceWindow(parsed.candles, start, end, beforeN, stepBars);
   const allIndicators = indicators.computeAll(parsed.candles);
   const snap = indicators.snapshot(parsed.candles.slice(0, win.b + 1));

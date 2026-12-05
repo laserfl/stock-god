@@ -110,7 +110,7 @@
         <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2024-02-29"></div>
         <div><label>提示次数（免费）</label><input id="fHints" type="number" min="0" max="10" value="1"><div class="hint">默认 1 次；第 2 次起消耗“提示道具”。</div></div>
 
-        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">时间窗口内总 K 线数，先扣掉默认展示的 20 根，剩下的才由每跳根数之和占用。</div></div>
+        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">前置展示根数不写死：默认展示根数 = 窗口总 K 线数 − 每跳根数之和，填完根数后自动适配（至少留 5 根前置）。留空则按窗口总量的 60% 展示、剩余平均分 5 跳。</div></div>
         <div class="span2"><label>可选指标（默认 K/VOL/MA 免费）</label><div class="indchecks" id="indChecks"></div><div class="hint">勾选的是玩家可花提示解锁的指标；第 1 次免费，第 2 次起用提示道具。</div></div>
 
         <div class="span4"><label>关卡故事（前台最下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么，导致后面这段趋势。例：2019 年四季度，公司三季报后回调，年末渠道改革预期升温，股价重拾升势。"></textarea></div>
