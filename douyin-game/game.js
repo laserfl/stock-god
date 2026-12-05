@@ -1395,7 +1395,7 @@ class Game {
         this.fillRound(bx, baseY - hs[k], bw, hs[k], bw * 0.32, col);
       }
       // 星
-      const sy = cy - s * 0.50, r1 = s * 0.20, r2 = s * 0.09;
+      const sy = cy - s * 0.44, r1 = s * 0.18, r2 = s * 0.08;
       ctx.beginPath();
       for (let k = 0; k < 10; k++) {
         const ang = -Math.PI / 2 + k * Math.PI / 5;
@@ -1406,28 +1406,34 @@ class Game {
       ctx.closePath();
       ctx.fill();
     } else if (kind === 'note') {
-      // 抖音音符：一个带符尾的八分音符
-      const headX = cx - s * 0.16, headY = cy + s * 0.26;
-      ctx.beginPath();
-      ctx.ellipse(headX, headY, s * 0.21, s * 0.16, -0.35, 0, Math.PI * 2);
-      ctx.fill();
-      this.fillRound(cx + s * 0.02, cy - s * 0.44, s * 0.11, s * 0.72, s * 0.05, col);
-      ctx.beginPath();
-      ctx.moveTo(cx + s * 0.10, cy - s * 0.44);
-      ctx.quadraticCurveTo(cx + s * 0.52, cy - s * 0.30, cx + s * 0.34, cy + s * 0.02);
-      ctx.quadraticCurveTo(cx + s * 0.34, cy - s * 0.18, cx + s * 0.10, cy - s * 0.20);
-      ctx.closePath();
-      ctx.fill();
+      // 抖音 logo：音符做青/洋红错位，再压一层白，近似官方标的双色重影
+      const drawNote = (dx, dy, fill) => {
+        ctx.save();
+        ctx.translate(dx, dy);
+        ctx.fillStyle = fill;
+        const headX = cx - s * 0.16, headY = cy + s * 0.26;
+        ctx.beginPath();
+        ctx.ellipse(headX, headY, s * 0.21, s * 0.16, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        this.fillRound(cx + s * 0.02, cy - s * 0.44, s * 0.11, s * 0.72, s * 0.05, fill);
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 0.10, cy - s * 0.44);
+        ctx.quadraticCurveTo(cx + s * 0.52, cy - s * 0.30, cx + s * 0.34, cy + s * 0.02);
+        ctx.quadraticCurveTo(cx + s * 0.34, cy - s * 0.18, cx + s * 0.10, cy - s * 0.20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+      drawNote(-s * 0.11, -s * 0.08, '#25F4EE');
+      drawNote(s * 0.11, s * 0.08, '#FE2C55');
+      drawNote(0, 0, '#ffffff');
     } else if (kind === 'home') {
-      // 桌面：房子轮廓 + 门
-      const w2 = s * 0.40, hh = s * 0.34;
-      ctx.beginPath();
-      ctx.moveTo(cx - w2 - s * 0.06, cy + s * 0.04);
-      ctx.lineTo(cx, cy - s * 0.44);
-      ctx.lineTo(cx + w2 + s * 0.06, cy + s * 0.04);
-      ctx.stroke();
-      this.strokeRound(cx - w2, cy + s * 0.02, w2 * 2, hh + s * 0.16, s * 0.10, col, Math.max(1.8, s * 0.16));
-      this.fillRound(cx - s * 0.10, cy + s * 0.20, s * 0.20, hh * 0.62, s * 0.05, col);
+      // 桌面：显示器轮廓 + 支架
+      const mw = s * 0.94, mh = s * 0.64;
+      const mx = cx - mw / 2, my = cy - s * 0.42;
+      this.strokeRound(mx, my, mw, mh, s * 0.11, col, Math.max(2, s * 0.15));
+      this.fillRound(cx - s * 0.05, my + mh, s * 0.10, s * 0.16, s * 0.03, col);
+      this.fillRound(cx - s * 0.24, my + mh + s * 0.15, s * 0.48, s * 0.09, s * 0.045, col);
     }
     ctx.restore();
   }
