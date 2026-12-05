@@ -1942,7 +1942,7 @@ class Game {
     this.fillRound(x, y + 3, d, d, d / 2, 'rgba(16,7,42,.42)');
     this.fillRound(x, y, d, d, d / 2, o.fill || 'rgba(255,255,255,.14)');
     this.strokeRound(x, y, d, d, d / 2, o.stroke || 'rgba\(255,255,255,\.34\)', 2);
-    this.textM(icon, x + d / 2, y + d / 2, o.iconSize || 18, o.color || C.text, 'center', 'bold', 0.5);
+    this.textM(icon, x + d / 2, y + d / 2 + (o.dy || 0), o.iconSize || 18, o.color || C.text, 'center', 'bold', 0.5);
   }
 
   // 背景：深色行情屏，虚化的 K 线剪影 + 均线光带，不再是紫色底
@@ -3808,20 +3808,25 @@ class Game {
     const items = [
       { key: 'hint', icon: '💡', label: '提示', color: U.light ? 'rgba(255,196,74,.95)' : 'rgba(255,216,77,.88)' },
       { key: 'undo', icon: '↺', label: '反悔', color: U.light ? 'rgba(120,205,255,.92)' : 'rgba(122,215,255,.82)' },
-      { key: 'replay', icon: '⟳', label: '重演', color: U.light ? 'rgba(255,150,190,.92)' : 'rgba(255,138,199,.86)' }
+      { key: 'replay', icon: '⟳', label: '重演', color: U.light ? 'rgba(244,114,94,.95)' : 'rgba(255,138,199,.86)' }
     ];
     const slot = (W - 28) / 3;
     const d = 54;
+    // 图标 + 文字当成一个整体，在圆里做真正的垂直居中
+    const iconSize = 18, labelSize = 8, gapY = 7;
+    const blockH = iconSize + gapY + labelSize;
+    const topY = y + (d - blockH) / 2;
     items.forEach((it, i) => {
       const x = 14 + i * slot + (slot - d) / 2;
       const n = st.items ? (st.items[it.key] || 0) : 0;
       this.iconBubble(x, y, d, it.icon, {
         fill: n > 0 ? it.color : (U.light ? 'rgba(255,255,255,.7)' : 'rgba(255,255,255,.10)'),
         stroke: n > 0 ? 'rgba(255,255,255,.95)' : (U.light ? 'rgba(232,64,44,.22)' : 'rgba(255,255,255,.22)'),
-        iconSize: 22,
+        iconSize,
+        dy: (topY + iconSize / 2) - (y + d / 2),
         color: U.light ? U.text : C.text
       });
-      this.textM(it.label, x + d / 2, y + d - 11, 8, n > 0 ? U.text : U.muted, 'center', 'bold');
+      this.textM(it.label, x + d / 2, topY + iconSize + gapY + labelSize / 2, labelSize, n > 0 ? U.text : U.muted, 'center', 'bold');
       this.pill(x + d - 19, y - 4, 20, 17, String(n), {
         fill: n > 0 ? U.accent : (U.light ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.18)'),
         color: n > 0 ? U.onAccent : U.muted,
