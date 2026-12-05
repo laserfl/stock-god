@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.13';
+const VERSION = '0.9.14';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -290,6 +290,13 @@ function createApp(options = {}) {
     }
     if (!Array.isArray(level.indicators)) {
       throw Object.assign(new Error('indicators 必须是数组'), { status: 400 });
+    }
+    if (level.indicators.length < 1 || level.indicators.length > 5) {
+      throw Object.assign(new Error('每关可选 1~5 个指标'), { status: 400 });
+    }
+    const unknownInd = level.indicators.filter(id => !indicators.meta(id));
+    if (unknownInd.length) {
+      throw Object.assign(new Error(`未知指标：${unknownInd.join('、')}`), { status: 400 });
     }
     if (Number(level.hints) < 0 || Number(level.hints) > 10) {
       throw Object.assign(new Error('提示次数必须在 0~10'), { status: 400 });
@@ -695,10 +702,16 @@ function createApp(options = {}) {
           end: body.end,
           before: body.before,
           stepBars: body.stepBars,
+          indicators: body.indicators,
           layout: body.layout,
           dataDir: store.dataDir
         });
         return send(res, 200, data);
+      }
+
+      // 指标库：后台勾选列表与客户端 Tab 都读这一份元数据
+      if (req.method === 'GET' && path === '/api/admin/indicators') {
+        return send(res, 200, { indicators: indicators.list(), max: 5 });
       }
 
       if (req.method === 'GET' && path.startsWith('/api/admin/levels/')) {
@@ -706,9 +719,16 @@ function createApp(options = {}) {
         const level = store.getLevel(id);
         if (!level) return send(res, 404, { error: '关卡不存在' });
         const win = engine.sliceLevel(level);
+        const picked = (level.indicators || []).filter(id => indicators.meta(id)).slice(0, 5);
         return send(res, 200, {
           level,
           indicators: indicators.computeAll(level.candles),
+          picked,
+          pickedMeta: picked.map(id => indicators.meta(id)),
+          ind: indicators.computeFor(level.candles, picked),
+          indStart: level.layout === 'inside'
+            ? level.candles.findIndex(c => c.date >= level.start)
+            : Math.max(0, level.candles.findIndex(c => c.date >= level.start) - Number(level.before || 0)),
           snapshot: indicators.snapshot(level.candles),
           play: win.play
         });

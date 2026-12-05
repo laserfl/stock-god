@@ -974,6 +974,9 @@ class Game {
         unlocked: r.unlocked || [],
         activeIndicator: '',
         optional: (r.level && r.level.indicators) || [],
+        indMeta: (r.level && r.level.indicatorMeta) || [],
+        ind: r.ind || null,
+        indStart: r.indStart || 0,
         portfolio: r.portfolio,
         result: null
       };
@@ -3110,7 +3113,12 @@ class Game {
     const n = cs.length;
     const histN = st.historyN || 0;
     const active = st.activeIndicator || '';
-    const hasPane = ['MACD', 'KDJ', 'RSI'].includes(active);
+    const indMap = (st.ind && typeof st.ind === 'object') ? st.ind : null;
+    const indOff = (st && st.indStart) || 0;
+    const activeDef = (indMap && active) ? indMap[active] : null;
+    const overlayDef = (activeDef && activeDef.type === 'overlay') ? activeDef : null;
+    const vs = arr => (arr ? arr.slice(indOff, indOff + n) : []);
+    const hasPane = activeDef ? activeDef.type === 'pane' : ['MACD', 'KDJ', 'RSI'].includes(active);
     const topH = 16;
     const innerTop = y + 4 + topH;
     const innerH = h - (innerTop - y) - 6;
@@ -3159,15 +3167,15 @@ class Game {
     this.fillRound(x + 8, y + 3, cw2 - 14, topH - 1, 6, CP.head);
     this.text('日线', x + 14, y + 4, 9, CP.headText, 'left', 'bold');
     const lastVal = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
-    let legend = [
-      ['MA5', all.ma5, CP.ma5],
-      ['MA10', all.ma10, CP.ma10],
-      ['MA20', all.ma20, CP.ma20]
-    ];
-    if (active === 'BOLL') {
+    let legend;
+    if (activeDef) {
+      legend = activeDef.keys.map(k => [k.n, vs(activeDef.series[k.k]), k.c]);
+    } else if (active === 'BOLL') {
       legend = [['UP', all.boll.up, CP.ma5], ['MID', all.boll.mid, CP.ma10], ['LOW', all.boll.low, CP.ma5]];
     } else if (active === 'EXPMA') {
       legend = [['EMA12', all.ema12, '#E5853C'], ['EMA26', all.ema26, '#3C9EA8']];
+    } else {
+      legend = [['MA5', all.ma5, CP.ma5], ['MA10', all.ma10, CP.ma10], ['MA20', all.ma20, CP.ma20]];
     }
     // 指标数值：解锁后在图例上直接给当前值，不再只有一条线
     let lx2 = x + 40;
@@ -3177,7 +3185,7 @@ class Game {
       ctx.textAlign = 'left';
       ctx.textBaseline = 'top';
       ctx.fillStyle = color;
-      const txt = label + (v == null ? '' : ' ' + Number(v).toFixed(2));
+      const txt = label + (v == null ? '' : ' ' + this.fmtIndNum(v));
       ctx.fillText(txt, lx2, y + 5);
       lx2 += ctx.measureText(txt).width + 7;
     });
@@ -3192,7 +3200,16 @@ class Game {
       hi = Math.max(hi, c.high); lo = Math.min(lo, c.low);
       vmax = Math.max(vmax, c.volume || 0);
     }
-    if (active === 'BOLL') {
+    if (overlayDef) {
+      overlayDef.keys.forEach(k => {
+        const arr = overlayDef.series[k.k] || [];
+        for (let i = indOff; i < indOff + n && i < arr.length; i++) {
+          const v = arr[i];
+          if (v == null) continue;
+          hi = Math.max(hi, v); lo = Math.min(lo, v);
+        }
+      });
+    } else if (active === 'BOLL') {
       for (const v of all.boll.up.concat(all.boll.low)) {
         if (v == null) continue;
         hi = Math.max(hi, v); lo = Math.min(lo, v);
@@ -3221,7 +3238,7 @@ class Game {
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(chartX + padL, yy); ctx.lineTo(chartX + padL + pw, yy); ctx.stroke();
       ctx.fillStyle = CP.axis;
-      ctx.fillText(v.toFixed(1), chartX + padL - 4, yy);
+      ctx.fillText(v.toFixed(1), chartX + padL - 4, Math.max(mainTop + 7, Math.min(mainBot - 8, yy)));
     }
     ctx.textAlign = 'left';
 
@@ -3278,10 +3295,12 @@ class Game {
       ctx.restore();
     }
 
-    // MA 默认免费；BOLL / EXPMA 只看一个，避免线条压在一起
-    const series = (vals, color, width) => {
+    // 指标线：服务端算好整段序列，这里按可见区间切片直接画
+    const series = (vals, color, width, dash) => {
+      ctx.save();
       ctx.strokeStyle = color;
       ctx.lineWidth = width || 1.1;
+      if (dash && ctx.setLineDash) ctx.setLineDash(dash);
       ctx.beginPath();
       let started = false;
       for (let i = 0; i < vals.length; i++) {
@@ -3290,20 +3309,44 @@ class Game {
         if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
       }
       ctx.stroke();
+      ctx.restore();
     };
-    if (active !== 'BOLL' && active !== 'EXPMA') {
-      series(all.ma5, CP.ma5, 1.35);
-      series(all.ma10, CP.ma10, 1.25);
-      series(all.ma20, CP.ma20, 1.15);
-    }
-    if (active === 'EXPMA') {
-      series(all.ema12, '#E5853C', 1.35);
-      series(all.ema26, '#3C9EA8', 1.25);
-    }
-    if (active === 'BOLL') {
-      series(all.boll.up, CP.ma5, 1.2);
-      series(all.boll.mid, CP.ma10, 1.25);
-      series(all.boll.low, CP.ma5, 1.2);
+    const dots = (vals, color, r) => {
+      ctx.fillStyle = color;
+      for (let i = 0; i < vals.length; i++) {
+        if (vals[i] == null) continue;
+        ctx.beginPath();
+        ctx.arc(px(i), py(vals[i]), r || 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
+
+    if (activeDef && activeDef.type === 'overlay') {
+      activeDef.keys.forEach(k => {
+        const arr = vs(activeDef.series[k.k]);
+        if (k.kind === 'dot') dots(arr, k.c, 1.5);
+        else series(arr, k.c, 1.3);
+      });
+    } else if (!activeDef) {
+      // 老数据兜底：没有指标包时仍按老的 MA/BOLL/EXPMA 画
+      if (active !== 'BOLL' && active !== 'EXPMA') {
+        series(all.ma5, CP.ma5, 1.35);
+        series(all.ma10, CP.ma10, 1.25);
+        series(all.ma20, CP.ma20, 1.15);
+      }
+      if (active === 'EXPMA') {
+        series(all.ema12, '#E5853C', 1.35);
+        series(all.ema26, '#3C9EA8', 1.25);
+      }
+      if (active === 'BOLL') {
+        series(all.boll.up, CP.ma5, 1.2);
+        series(all.boll.mid, CP.ma10, 1.25);
+        series(all.boll.low, CP.ma5, 1.2);
+      }
+    } else {
+      // 选中副图指标时，主图保留 MA 作为参考
+      series(all.ma5, CP.ma5, 1.2);
+      series(all.ma10, CP.ma10, 1.1);
     }
 
     // 指标副图
@@ -3313,9 +3356,10 @@ class Game {
       ctx.strokeStyle = CP.grid;
       ctx.beginPath(); ctx.moveTo(chartX + padL, paneTop); ctx.lineTo(chartX + padL + pw, paneTop); ctx.stroke();
     }
-    if (active === 'MACD') this.drawMacdPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px, cw);
-    if (active === 'KDJ') this.drawKdjPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px);
-    if (active === 'RSI') this.drawRsiPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px);
+    if (activeDef && activeDef.type === 'pane') this.drawIndPane(chartX + padL, paneTop + 1, pw, paneH - 2, activeDef, vs, px, cw);
+    else if (!activeDef && active === 'MACD') this.drawMacdPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px, cw);
+    else if (!activeDef && active === 'KDJ') this.drawKdjPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px);
+    else if (!activeDef && active === 'RSI') this.drawRsiPane(chartX + padL, paneTop + 1, pw, paneH - 2, all, px);
 
     // 成交量
     ctx.fillStyle = LT ? 'rgba(247,248,250,.94)' : 'rgba(9,15,27,.65)';
@@ -3448,6 +3492,77 @@ class Game {
     this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 16, 9, up ? '#E0574F' : '#2E93CC', 'right', 'bold');
   }
 
+  // 通用副图：按指标元数据画线/柱，自动缩放（固定区间的指标用元数据 range）
+  fmtIndNum(v) {
+    const a = Math.abs(v);
+    if (a >= 1e8) return (v / 1e8).toFixed(2) + '亿';
+    if (a >= 1e4) return (v / 1e4).toFixed(2) + '万';
+    if (a >= 1000) return v.toFixed(0);
+    return Number(v).toFixed(2);
+  }
+
+  drawIndPane(x, y, w, h, def, vs, px, cw) {
+    const P = this._chartPal || {};
+    const LT = this.ui().light;
+    const vals = {};
+    def.keys.forEach(k => { vals[k.k] = vs(def.series[k.k]); });
+    let a = Infinity, b = -Infinity;
+    def.keys.forEach(k => {
+      for (const v of vals[k.k]) {
+        if (v == null) continue;
+        if (v < a) a = v;
+        if (v > b) b = v;
+      }
+    });
+    // 固定区间（KDJ/RSI 等 0~100）只作为基准：真实值越界时自动撑开，别把 J 值削掉
+    if (def.range && isFinite(a) && isFinite(b)) { a = Math.min(def.range[0], a); b = Math.max(def.range[1], b); }
+    else if (def.range) { a = def.range[0]; b = def.range[1]; }
+    else if (def.zero) { a = Math.min(a, 0); b = Math.max(b, 0); }
+    if (!isFinite(a) || !isFinite(b) || a === b) { a = (isFinite(a) ? a : 0) - 1; b = (isFinite(b) ? b : 0) + 1; }
+    const pad = 4;
+    const py = v => y + h - pad - (v - a) / (b - a) * (h - pad * 2);
+    const zeroY = def.zero && a < 0 && b > 0 ? py(0) : null;
+    if (zeroY != null) {
+      ctx.strokeStyle = P.grid || 'rgba(255,255,255,.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, zeroY); ctx.lineTo(x + w, zeroY); ctx.stroke();
+    }
+    def.keys.forEach(k => {
+      if (k.kind === 'bar') {
+        const base = zeroY == null ? y + h - pad : zeroY;
+        for (let i = 0; i < vals[k.k].length; i++) {
+          const v = vals[k.k][i];
+          if (v == null) continue;
+          const yy = py(v);
+          ctx.fillStyle = v >= 0
+            ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.72)')
+            : (LT ? 'rgba(46,147,204,.6)' : 'rgba(32,201,151,.72)');
+          ctx.fillRect(px(i) - cw / 2, Math.min(yy, base), Math.max(2, cw), Math.max(1, Math.abs(base - yy)));
+        }
+      } else {
+        ctx.strokeStyle = k.c; ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < vals[k.k].length; i++) {
+          const v = vals[k.k][i];
+          if (v == null) continue;
+          const xx = px(i), yy = py(v);
+          if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+    });
+    // 区间上下界小字
+    ctx.fillStyle = P.axis || 'rgba(255,255,255,.5)';
+    ctx.font = '7px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(this.fmtIndNum(b), x - 3, y + pad + 6);
+    ctx.fillText(this.fmtIndNum(a), x - 3, y + h - pad - 6);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+  }
+
   drawMacdPane(x, y, w, h, all, px, cw) {
     const P = this._chartPal || {};
     const LT = this.ui().light;
@@ -3539,6 +3654,24 @@ class Game {
     if (last != null) this.text('RSI14 ' + last.toFixed(1), x + w, y + 1, 8, P.dim || 'rgba(180,195,220,.75)', 'right');
   }
 
+  // 指标 Tab 文字按真实字宽收窄：先缩字号，仍超宽就截断加省略号
+  fitTabLabel(label, maxW, size) {
+    const s = String(label == null ? '' : label);
+    const font = px => 'bold ' + px + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.font = font(size);
+    if (ctx.measureText(s).width <= maxW) return s;
+    let px = size - 0.5;
+    while (px >= 7.5) {
+      ctx.font = font(px);
+      if (ctx.measureText(s).width <= maxW) return s;
+      px -= 0.5;
+    }
+    ctx.font = font(8);
+    let out = s;
+    while (out.length > 1 && ctx.measureText(out + '…').width > maxW) out = out.slice(0, -1);
+    return out + '…';
+  }
+
   drawIndicatorBar(y) {
     const W = this.W;
     const U = this.ui();
@@ -3546,6 +3679,7 @@ class Game {
     if (!st) return;
     const names = st.optional || [];
     if (!names.length) return;
+    const metaOf = id => (st.indMeta || []).find(m => m.id === id) || null;
     const gap = 5;
     const cw = (W - 28 - gap * (names.length - 1)) / Math.max(1, names.length);
     let x = 14;
@@ -3553,11 +3687,14 @@ class Game {
     names.forEach(name => {
       const active = st.activeIndicator === name;
       const unlocked = st.unlocked.includes(name);
+      const meta = metaOf(name);
+      const label = meta ? (meta.short || meta.name || name) : name;
       this.fillRound(x, y, cw, h, 9, active ? U.accent
         : (unlocked ? (U.light ? 'rgba(255,255,255,.99)' : 'rgba(255,255,255,.16)') : (U.light ? 'rgba(255,255,255,.62)' : 'rgba(7,13,24,.55)')));
       this.strokeRound(x, y, cw, h, 9, active ? 'rgba(255,255,255,.95)'
         : (U.light ? (unlocked ? 'rgba(232,64,44,.30)' : 'rgba(217,95,61,.20)') : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.13)')), 1.4);
-      this.text(name, x + cw / 2, y + 5, 10, active ? U.onAccent : (unlocked ? (U.light ? U.text : C.text) : (U.light ? 'rgba(140,100,84,.60)' : C.dim)), 'center', 'bold');
+      const fitLabel = this.fitTabLabel(label, cw - 8, 10);
+      this.text(fitLabel, x + cw / 2, y + 5, 10, active ? U.onAccent : (unlocked ? (U.light ? U.text : C.text) : (U.light ? 'rgba(140,100,84,.60)' : C.dim)), 'center', 'bold');
       this.hit['ind:' + name] = { x, y, w: cw, h };
       x += cw + gap;
     });

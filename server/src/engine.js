@@ -3,36 +3,23 @@ const indicators = require('./indicators');
 
 const indCache = new WeakMap();
 
-// 用整段关卡行情（含关卡前的真实历史）算指标，再把每根 K 线对应那一行挂到 candle.ind 上，
-// 客户端直接展示即可，不会因为“只看到 20 根”而让 MACD / BOLL 前段失真。
-function indicatorMap(level) {
-  if (!level || !Array.isArray(level.candles)) return null;
+// 关卡选中的指标（最多 5 个）在服务端算一次，随开局数据一起下发。
+// 客户端只负责画，不再自己算指标，保证后台预览和真机完全一致。
+function levelIndicators(level) {
+  if (!level || !Array.isArray(level.candles)) return {};
   const hit = indCache.get(level);
   if (hit) return hit;
-  const all = indicators.computeAll(level.candles);
-  const map = new Map();
-  level.candles.forEach((c, i) => {
-    map.set(c.date, {
-      ma5: all.ma5[i], ma10: all.ma10[i], ma20: all.ma20[i],
-      ema12: all.ema12[i], ema26: all.ema26[i],
-      macd: { dif: all.macd.dif[i], dea: all.macd.dea[i], hist: all.macd.hist[i] },
-      kdj: { k: all.kdj.k[i], d: all.kdj.d[i], j: all.kdj.j[i] },
-      rsi14: all.rsi14[i],
-      boll: { mid: all.boll.mid[i], up: all.boll.up[i], low: all.boll.low[i] },
-      volMa5: all.volMa5[i], volMa10: all.volMa10[i]
-    });
-  });
-  indCache.set(level, map);
-  return map;
+  const pack = indicators.computeFor(level.candles, level.indicators);
+  indCache.set(level, pack);
+  return pack;
 }
 
 function avgPrice(c) {
   return (c.high + c.low + c.close) / 3;
 }
 
-function publicCandle(c, level) {
-  const map = level ? indicatorMap(level) : null;
-  const out = {
+function publicCandle(c) {
+  return {
     date: c.date,
     open: round(c.open, 2),
     close: round(c.close, 2),
@@ -40,8 +27,6 @@ function publicCandle(c, level) {
     low: round(c.low, 2),
     volume: c.volume
   };
-  if (map) out.ind = map.get(c.date) || null;
-  return out;
 }
 
 function normalizeStepBars(level, totalBars) {
@@ -94,8 +79,7 @@ function sliceLevel(level) {
   if (total !== play.length) {
     throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);
   }
-  // 指标预热：取可见区间之前的一段真实 K 线，只用于客户端计算 MA20/BOLL/MACD 等预热值，
-  // 不参与展示、不进入收益计算，避免“第 1 根 K 线看不到均线/布林带”。
+  // 指标预热：取可见区间之前的一段真实 K 线，仅作为老客户端本地算指标的兜底
   const histStart = level.layout === 'inside' ? a : a - before;
   const warmup = candles.slice(Math.max(0, histStart - 80), histStart);
   return {
@@ -103,6 +87,7 @@ function sliceLevel(level) {
     play,
     warmup,
     before,
+    offset: histStart,
     stepBars,
     stepStarts: stepStarts(stepBars),
     totalBars: play.length
@@ -142,7 +127,7 @@ function portfolio(state) {
 }
 
 function createRun(level, openid, startCash) {
-  const { history, play, warmup, before, stepBars, stepStarts, totalBars } = sliceLevel(level);
+  const { history, play, warmup, before, offset, stepBars, stepStarts, totalBars } = sliceLevel(level);
   const cash = Number(startCash) > 0 ? Number(startCash) : BASE_CASH;
   return {
     id: randomId(9),
@@ -155,6 +140,7 @@ function createRun(level, openid, startCash) {
     play,
     warmup,
     before,
+    offset,
     stepBars,
     stepStarts,
     totalBars,
@@ -184,7 +170,8 @@ function startPayload(run, level) {
       before: run.history.length,
       stepBars: run.stepBars,
       totalBars: run.totalBars,
-      indicators: level.indicators || []
+      indicators: level.indicators || [],
+      indicatorMeta: (level.indicators || []).map(id => indicators.meta(id)).filter(Boolean)
     },
     totalFrames: run.stepBars.length,
     totalBars: run.totalBars,
@@ -192,10 +179,12 @@ function startPayload(run, level) {
     stepBars: run.stepBars,
     hints: run.hints,
     unlocked: run.unlocked,
-    history: run.history.map(c => publicCandle(c, level)),
-    warmup: (run.warmup || []).map(c => publicCandle(c, level)),
-    group: group.map(c => publicCandle(c, level)),
-    candle: group.length ? publicCandle(group[0], level) : null,
+    ind: levelIndicators(level),
+    indStart: run.offset || 0,
+    history: run.history.map(c => publicCandle(c)),
+    warmup: (run.warmup || []).map(c => publicCandle(c)),
+    group: group.map(c => publicCandle(c)),
+    candle: group.length ? publicCandle(group[0]) : null,
     portfolio: portfolio(run),
     steps: []
   };
@@ -357,7 +346,7 @@ function resultPayload(result, level, run) {
     pnl: result.pnl,
     equity: round(run.cash, 2),
     totalPct: result.totalPct,
-    play: run.play.map(c => publicCandle(c, level)),
+    play: run.play.map(c => publicCandle(c)),
     stepBars: run.stepBars,
     week: result.week
   };

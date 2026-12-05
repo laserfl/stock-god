@@ -173,7 +173,7 @@ async function fetchRaw(code, start, end, before, inside) {
   return { symbol, name, rows };
 }
 
-async function preview({ code, start, end, before = 20, frames = 5, stepBars, dataDir, layout = 'legacy' }) {
+async function preview({ code, start, end, before = 20, frames = 5, stepBars, indicators: picked, dataDir, layout = 'legacy' }) {
   if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('股票代码必须是 6 位数字'), { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Object.assign(new Error('日期格式必须是 YYYY-MM-DD'), { status: 400 });
   if (start > end) throw Object.assign(new Error('start 不能晚于 end'), { status: 400 });
@@ -195,6 +195,12 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
   const allIndicators = indicators.computeAll(parsed.candles);
   const snap = indicators.snapshot(parsed.candles.slice(0, win.b + 1));
   const pattern = guessPattern(win.play);
+  const pickedIds = (Array.isArray(picked) && picked.length ? picked : ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'])
+    .map(x => String(x || '').toUpperCase())
+    .filter((id, i, arr) => indicators.meta(id) && arr.indexOf(id) === i)
+    .slice(0, 5);
+  const indPack = indicators.computeFor(parsed.candles, pickedIds);
+  const indStart = inside ? win.a : win.a - win.beforeN;
 
   if (dataDir) {
     const dir = path.join(dataDir, 'market');
@@ -232,6 +238,10 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, da
     suggestedName: pattern.name,
     suggestedPattern: pattern.pattern,
     indicators: allIndicators,
+    picked: pickedIds,
+    pickedMeta: pickedIds.map(id => indicators.meta(id)).filter(Boolean),
+    ind: indPack,
+    indStart,
     snapshot: snap
   };
 }
