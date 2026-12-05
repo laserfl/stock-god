@@ -1459,97 +1459,110 @@ class Game {
     const done = Number(l.plays || 0) > 0;
     const isCur = i === cur && !done;
     const stars = Number(l.bestStars || 0);
-    const edge = Math.max(3, Math.round(h * 0.10));
+    const edge = 5;
     const face = h - edge;
     const cy = y + face / 2;
-    const r = 16;
+    const r = 15;
 
-    // 立体底座 + 面色 + 高光 + 描边
+    // 立体底座 + 面色 + 高光 + 描边（蓝金两色系，不用绿色）
     this.fillRound(x, y + edge, w, face, r, 'rgba(3,8,16,.55)');
     const g = ctx.createLinearGradient(x, y, x, y + face);
     if (isCur) {
-      g.addColorStop(0, '#ffe07a');
-      g.addColorStop(1, '#f0a52a');
+      g.addColorStop(0, '#ffdf8e');
+      g.addColorStop(.55, '#ffc74f');
+      g.addColorStop(1, '#ee9a1c');
     } else if (done) {
-      g.addColorStop(0, '#1b5648');
-      g.addColorStop(1, '#0e3229');
+      g.addColorStop(0, '#3e5683');
+      g.addColorStop(1, '#1d2b46');
     } else if (locked) {
-      g.addColorStop(0, '#1b2740');
-      g.addColorStop(1, '#121b2c');
+      g.addColorStop(0, '#2b3443');
+      g.addColorStop(1, '#171d27');
     } else {
-      g.addColorStop(0, '#22405e');
-      g.addColorStop(1, '#152a40');
+      g.addColorStop(0, '#2f4a6d');
+      g.addColorStop(1, '#182d45');
     }
     this.fillRound(x, y, w, face, r, g);
-    const gh = Math.max(6, face * 0.46);
+    const gh = Math.max(8, face * 0.44);
     const gg = ctx.createLinearGradient(x, y, x, y + gh);
-    gg.addColorStop(0, isCur ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.16)');
+    gg.addColorStop(0, isCur ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.14)');
     gg.addColorStop(1, 'rgba(255,255,255,0)');
-    this.fillRound(x + 4, y + 3, w - 8, gh, Math.max(6, r - 4), gg);
+    this.fillRound(x + 3, y + 3, w - 6, gh, Math.max(6, r - 4), gg);
     this.strokeRound(x, y, w, face, r,
-      isCur ? 'rgba(255,255,255,.95)' : (done ? 'rgba(95,227,191,.45)' : 'rgba(255,255,255,.14)'),
-      isCur ? 2 : 1.4);
+      isCur ? 'rgba(255,255,255,.92)' : (done ? 'rgba(140,185,255,.34)' : 'rgba(255,255,255,.10)'),
+      isCur ? 2 : 1.3);
 
-    // 关号圆：渐变球 + 居中数字
-    const d = Math.min(Math.round(face * 0.66), 42);
-    const nx = x + 12, ny = cy - d / 2;
-    const ng = ctx.createLinearGradient(nx, ny, nx, ny + d);
-    if (locked) { ng.addColorStop(0, 'rgba(255,255,255,.10)'); ng.addColorStop(1, 'rgba(255,255,255,.05)'); }
-    else if (isCur) { ng.addColorStop(0, '#123a2c'); ng.addColorStop(1, '#0a2419'); }
-    else { ng.addColorStop(0, '#ffe488'); ng.addColorStop(1, '#e9a52c'); }
-    this.fillRound(nx, ny, d, d, d / 2, ng);
-    this.strokeRound(nx, ny, d, d, d / 2,
-      isCur ? 'rgba(255,255,255,.9)' : (locked ? 'rgba(255,255,255,.18)' : 'rgba(255,255,255,.55)'), 1.6);
-    this.textM(locked ? '🔒' : String(i + 1), nx + d / 2, ny + d / 2, locked ? 13 : Math.round(d * 0.44),
-      locked ? 'rgba(255,255,255,.55)' : (isCur ? C.gold : '#3a2506'), 'center', 'bold');
+    // 关号：不要圆圈，直接一个斜粗衬线大数字（花体感），描边 + 金色渐变
+    const ns = Math.round(Math.min(face * 0.58, 46));
+    const numCx = x + 33, numCy = y + face * 0.47;
+    if (locked) {
+      this.textM('🔒', numCx, numCy, 15, 'rgba(255,255,255,.40)', 'center', 'normal', 0.5);
+    } else {
+      const ng = ctx.createLinearGradient(0, numCy - ns * 0.5, 0, numCy + ns * 0.5);
+      if (isCur) {
+        ng.addColorStop(0, '#6b3d00');
+        ng.addColorStop(.55, '#9a5c05');
+        ng.addColorStop(1, '#7a4802');
+      } else {
+        ng.addColorStop(0, '#fff9d9');
+        ng.addColorStop(.45, '#ffd75e');
+        ng.addColorStop(1, '#cf8106');
+      }
+      ctx.save();
+      ctx.font = 'italic 900 ' + ns + 'px Georgia,"Times New Roman",serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(2.5, ns * 0.10);
+      ctx.strokeStyle = isCur ? 'rgba(255,247,214,.55)' : 'rgba(10,20,34,.75)';
+      // 数字视觉重心比中文略高，再压 3px 才落在格子正中
+      const ny = numCy + ns * 0.36 - 4;
+      ctx.strokeText(String(i + 1), numCx, ny);
+      ctx.fillStyle = ng;
+      ctx.fillText(String(i + 1), numCx, ny);
+      ctx.restore();
+    }
 
-    const tx = nx + d + 11;
-    const nameCol = locked ? 'rgba(255,255,255,.42)' : (isCur ? '#2a1a02' : C.text);
-    const name = this.ellipsis(l.name || ('第 ' + (i + 1) + ' 关'), w - (tx - x) - 76, 13.5);
-    const twoLine = face >= 56;
-    this.textM(name, tx, twoLine ? cy - 11 : cy, 13.5, nameCol, 'left', 'bold');
+    const tx = x + 62;
+    const nameCol = locked ? 'rgba(255,255,255,.42)' : (isCur ? '#3a1f00' : C.text);
+    const name = this.ellipsis(l.name || ('第 ' + (i + 1) + ' 关'), w - (tx - x) - 14, 12.5);
+    this.textM(name, tx, y + face * 0.30, 12.5, nameCol, 'left', 'bold');
     // 先挂命中区：未解锁的关卡也要能点，点开是「看 3 次广告解锁」
     this.hit['lv:' + l.id] = { x, y, w, h };
 
-    const sub = twoLine ? cy + 11 : cy;
+    const sy = y + face * 0.58;
+    let sx = tx;
+    for (let k = 0; k < 5; k++) {
+      this.textM(k < stars ? '★' : '☆', sx, sy, 9.5, k < stars ? (isCur ? '#7a4a00' : C.gold) : 'rgba(255,255,255,.20)', 'left', 'bold');
+      sx += 11;
+    }
+
+    // 底部：左边首次收益/解锁条件，右边状态胶囊
+    const chipW = 46, chipH = 18;
+    const chipX = x + w - 10 - chipW, chipY = y + face - 10 - chipH;
+    const label = locked ? '未解锁' : (done ? '已通关' : '开始');
+    const by = chipY + chipH / 2;
+
     if (locked) {
-      // 窄行不再叠一行提示，避免和关名压在一起
-      if (twoLine) this.textM('通关第 ' + i + ' 关后解锁', tx, sub, 8.5, 'rgba(255,255,255,.34)', 'left');
-    } else if (twoLine) {
-      let sx = tx;
-      for (let k = 0; k < 5; k++) {
-        this.textM(k < stars ? '★' : '☆', sx, sub, 10, k < stars ? (isCur ? '#6a4300' : C.gold) : 'rgba(255,255,255,.22)', 'left', 'bold');
-        sx += 12;
-      }
+      this.textM('通关第 ' + i + ' 关解锁', x + 12, by, 8, 'rgba(255,255,255,.32)', 'left');
+    } else {
       const first = l.firstReturn;
       if (first != null) {
-        this.textM((first >= 0 ? '+' : '') + fmt(first) + '%', sx + 8, sub, 8.5,
-          isCur ? 'rgba(58,34,0,.75)' : (first >= 0 ? 'rgba(255,139,150,.95)' : 'rgba(95,227,191,.95)'), 'left', 'bold');
-      }
-    } else {
-      // 窄行：星级右对齐到状态胶囊左边，避免信息丢失
-      let sx = x + w - 12 - 56 - 8 - 5 * 10;
-      for (let k = 0; k < 5; k++) {
-        this.textM(k < stars ? '★' : '☆', sx, cy, 9, k < stars ? (isCur ? '#6a4300' : C.gold) : 'rgba(255,255,255,.22)', 'left', 'bold');
-        sx += 10;
+        this.textM('首次 ' + (first >= 0 ? '+' : '') + fmt(first) + '%', x + 12, by, 8.5,
+          isCur ? 'rgba(70,40,0,.80)' : (first >= 0 ? 'rgba(255,139,150,.92)' : 'rgba(120,200,255,.92)'), 'left', 'bold');
       }
     }
 
-    // 右侧状态胶囊
-    const chipW = 56, chipH = 22;
-    const chipX = x + w - 12 - chipW, chipY = cy - chipH / 2;
-    const label = locked ? '未解锁' : (done ? '已通关' : '开始');
     if (isCur) {
-      this.fillRound(chipX, chipY, chipW, chipH, chipH / 2, '#123a2c');
-      this.textM(label, chipX + chipW / 2, chipY + chipH / 2, 9.5, '#ffe07a', 'center', 'bold');
+      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(46,24,0,.86)');
+      this.textM(label, chipX + chipW / 2, by, 9, '#ffdf85', 'center', 'bold');
     } else if (done) {
-      this.fillRound(chipX, chipY, chipW, chipH, chipH / 2, 'rgba(95,227,191,.18)');
-      this.strokeRound(chipX, chipY, chipW, chipH, chipH / 2, 'rgba(95,227,191,.55)', 1.2);
-      this.textM(label, chipX + chipW / 2, chipY + chipH / 2, 9.5, 'rgba(150,245,215,.95)', 'center', 'bold');
+      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(150,190,255,.16)');
+      this.strokeRound(chipX, chipY, chipW, chipH, 9, 'rgba(150,190,255,.45)', 1.1);
+      this.textM(label, chipX + chipW / 2, by, 9, 'rgba(198,222,255,.95)', 'center', 'bold');
     } else {
-      this.fillRound(chipX, chipY, chipW, chipH, chipH / 2, 'rgba(255,255,255,.10)');
-      this.strokeRound(chipX, chipY, chipW, chipH, chipH / 2, 'rgba(255,255,255,.20)', 1.2);
-      this.textM(label, chipX + chipW / 2, chipY + chipH / 2, 9.5, 'rgba(255,255,255,.55)', 'center', 'bold');
+      this.fillRound(chipX, chipY, chipW, chipH, 9, 'rgba(255,255,255,.08)');
+      this.strokeRound(chipX, chipY, chipW, chipH, 9, 'rgba(255,255,255,.16)', 1.1);
+      this.textM(label, chipX + chipW / 2, by, 9, 'rgba(255,255,255,.50)', 'center', 'bold');
     }
   }
 
@@ -1604,7 +1617,7 @@ class Game {
     this.textM('进度 ' + doneCount + '/' + total, 16, y + jh / 2, 9, 'rgba(255,255,255,.62)', 'left', 'bold');
     const pbX = 16 + 58, pbW = Math.max(30, barW - 58);
     this.fillRound(pbX, y + jh / 2 - 4, pbW, 8, 4, 'rgba(255,255,255,.12)');
-    if (total > 0) this.fillRound(pbX, y + jh / 2 - 4, Math.max(6, pbW * (doneCount / total)), 8, 4, 'rgba(95,227,191,.9)');
+    if (total > 0) this.fillRound(pbX, y + jh / 2 - 4, Math.max(6, pbW * (doneCount / total)), 8, 4, '#f6c14a');
     this.chunkyBtn(W - 14 - jw, y, jw, jh, '当前关卡 ' + (cur + 1) + ' >', {
       top: '#ffe27a', bottom: '#f0a52a', edge: 3, radius: 13, size: 9, color: '#2a1a02', lw: 1.4
     });
@@ -1624,27 +1637,18 @@ class Game {
     const listTop = y;
     const listBottom = toolY - 10;
     const gap = 8;
-    const rows = Math.max(1, pageLevels.length);
-    const rowH = clamp(Math.floor((listBottom - listTop - (rows - 1) * gap) / rows), 40, 92);
+    const colW = (W - 28 - gap) / 2;
+    const rowCount = Math.max(1, Math.ceil(pageLevels.length / 2));
+    const cardH = clamp(Math.floor((listBottom - listTop - (rowCount - 1) * gap) / rowCount), 64, 108);
     const topOff = 0;
 
     pageLevels.forEach((l, k) => {
       const i = start + k;
-      const ry = listTop + topOff + k * (rowH + gap);
-      // 阶梯连线
-      if (k > 0) {
-        const ee = Math.max(3, Math.round(rowH * 0.10));
-        const dd = Math.min(Math.round((rowH - ee) * 0.66), 42);
-        ctx.strokeStyle = 'rgba(255,216,77,.22)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([3, 4]);
-        ctx.beginPath();
-        ctx.moveTo(14 + 12 + dd / 2, ry - gap + 2);
-        ctx.lineTo(14 + 12 + dd / 2, ry + 1);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
-      this.drawLevelRow(14, ry, W - 28, rowH, l, i, cur);
+      const col = k % 2;
+      const row = Math.floor(k / 2);
+      const cx = 14 + col * (colW + gap);
+      const ry = listTop + topOff + row * (cardH + gap);
+      this.drawLevelRow(cx, ry, colW, cardH, l, i, cur);
     });
 
     // 三个功能钮：排行榜 / 关注抖音 / 添加到桌面（渐变球 + 顶部高光，字严格居中）
