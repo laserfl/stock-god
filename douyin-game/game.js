@@ -3026,19 +3026,11 @@ class Game {
       this.text('总资产 ¥' + fmt(cash) + ' · 累计 ' + (allPct >= 0 ? '+' : '') + fmt(allPct) + '%', titleX, t + 28, 8, T.light ? T.muted : 'rgba(255,255,255,.55)');
     }
 
-    const hints = this.state ? this.state.hints : 1;
     const bw = 36;
     let bx = W - 10 - bw;
     // 齿轮：线稿图标，颜色跟随主题
     this.drawToolIcon('gear', bx + bw / 2, t + bw / 2 - 1, 21, T.light ? T.text : C.text);
     this.hit.settings = { x: bx - 2, y: t, w: bw + 4, h: bw };
-
-    if (!inSelect) {
-      bx -= bw + 2;
-      this.textM('💡', bx + bw / 2, t + bw / 2, 19, C.text, 'center', 'normal', 0.5);
-      this.pill(bx + bw - 17, t, 18, 15, String(hints), { fill: C.gold, size: 9, stroke: C.white, lw: 1 });
-      this.hit.hints = { x: bx, y: t, w: bw, h: bw };
-    }
 
     if (this.sidebar && this.sidebar.available) {
       bx -= 62;
@@ -4198,7 +4190,6 @@ class Game {
       this.draw();
       return;
     }
-    if (this.inside(this.hit.hints, x, y)) return this.useHintItem();
     if (this.sidebar && this.sidebar.show) {
       if (this.inside(this.hit.sidebarClose, x, y)) {
         this.sidebar.show = false;
