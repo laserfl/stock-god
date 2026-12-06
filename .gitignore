@@ -23,3 +23,11 @@ Thumbs.db
 
 .tos-test/
 dist/
+
+# 本地验收截图/无头浏览器 profile/临时脚本
+.tools/
+docs/ui-preview-*/
+docs/logo/
+docs/audio-src/
+docs/soft-copyright/
+docs/soft-copyright-src/
