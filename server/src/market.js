@@ -10,6 +10,7 @@ const HEADERS = {
 };
 
 const API_TENCENT = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
+const API_TENCENT_PROXY = 'https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get';
 const API_EASTMONEY = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
 const API_SINA = 'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData';
 
@@ -190,6 +191,20 @@ async function fromTencent(symbol, beg, end, count) {
   return { symbol, name: (node.qt && node.qt[symbol] && node.qt[symbol][1]) || '' , rows };
 }
 
+// 腾讯备用域名：与主域名同一套数据（param 格式一致，返回 day 不复权），
+// 主域名在抖音云被网关 501 时走这里
+async function fromTencentProxy(symbol, beg, end, count) {
+  const url = `${API_TENCENT_PROXY}?param=${symbol},day,${beg},${end},${count},`;
+  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+  const body = await resp.text();
+  if (!resp.ok) throw upstream('腾讯备用', resp.status, body);
+  const data = JSON.parse(body);
+  const node = data && data.data && data.data[symbol];
+  const rows = (node && (node.day || node.qfqday)) || [];
+  if (!rows.length) throw upstream('腾讯备用', 200, body, '无 day 数据');
+  return { symbol, name: (node.qt && node.qt[symbol] && node.qt[symbol][1]) || '', rows };
+}
+
 // 东方财富：返回 klines 字符串，按 日期,开,收,高,低,量,...
 async function fromEastmoney(symbol, beg, end) {
   const code = symbol.slice(2);
@@ -256,9 +271,17 @@ async function fetchRaw(code, start, end, before, inside) {
     }
   };
   let hit = await tryOne('腾讯行情', () => fromTencent(symbol, beg, end, count));
+  if (!hit) hit = await tryOne('腾讯备用', () => fromTencentProxy(symbol, beg, end, count));
   if (!hit) hit = await tryOne('东方财富', () => fromEastmoney(symbol, beg, end));
   if (!hit) hit = await tryOne('新浪财经', () => fromSina(symbol, beg, end));
   if (!hit) {
+    // 有源能连上、只是该区间没有数据（其余源可能网络不通），本质是该股当时还没上市/长期停牌
+    const emptyRe = /返回空数据|无 day 数据|无 klines 数据|无 K 线数据|该区间无数据/;
+    if (attempts.some(a => emptyRe.test(a.error))) {
+      const m = attempts.map(a => String(a.error).match(/最早只回溯到 (\d{4}-\d{2}-\d{2})/)).find(Boolean);
+      const tail = m ? `（该股数据最早只回溯到 ${m[1]}）` : '（该股当时可能还没上市或长期停牌）';
+      throw Object.assign(new Error(`所选日期区间内没有交易日${tail}，请换日期或换股票`), { status: 400, attempts });
+    }
     const detail = attempts.map(a => `${a.label}: ${a.error}`).join(' ； ');
     throw Object.assign(new Error(`所有行情源都失败（${detail}）`), { status: 502, attempts });
   }
@@ -270,6 +293,7 @@ async function ping(code = '600519') {
   const symbol = symbolOf(code);
   const probes = [
     ['腾讯行情', () => fromTencent(symbol, '2024-01-02', '2024-01-31', 40)],
+    ['腾讯备用', () => fromTencentProxy(symbol, '2024-01-02', '2024-01-31', 40)],
     ['东方财富', () => fromEastmoney(symbol, '2024-01-02', '2024-01-31')],
     ['新浪财经', () => fromSina(symbol, '2024-01-02', '2024-01-31')]
   ];
@@ -298,6 +322,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
   try {
     raw = await fetchRaw(code, start, end, beforeN, inside);
   } catch (e) {
+    if (e.status === 400) throw e;
     throw Object.assign(new Error(`抓取失败：${e.message}`), { status: 502 });
   }
   const parsed = parseRows(raw.rows, code, raw.name);
