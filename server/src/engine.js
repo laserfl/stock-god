@@ -73,6 +73,7 @@ function sliceLevel(level) {
   let play;
   let before;
   let stepBars;
+  let histStart;
   if (level.layout === 'inside') {
     // 闯关区根数由每跳配置决定，前置展示根数 = 窗口总根数 − 每跳合计（自适应，不写死）
     stepBars = normalizeStepBars(level, end);
@@ -81,10 +82,15 @@ function sliceLevel(level) {
     if (end < need) {
       throw new Error(`关卡 ${level.id} 时间窗口只有 ${end} 根 K 线，少于闯关区需要的 ${need} 根（每跳合计），请拉长窗口`);
     }
-    const inside = end - need;
-    history = inside > 0 ? candles.slice(a, a + inside) : [];
-    play = candles.slice(b + 1 - need, b + 1);
-    before = inside;
+    const playStartIdx = b + 1 - need;
+    // 窗口本身够宽就按窗口留背景；窗口太窄（只够闯关区）时向前借 8 根，保证图表有上下文
+    let wantBefore = end - need;
+    if (wantBefore < 8) wantBefore = Math.max(8, Number(level.before) || 0);
+    const bAbs = Math.max(0, Math.min(wantBefore, playStartIdx));
+    history = candles.slice(playStartIdx - bAbs, playStartIdx);
+    play = candles.slice(playStartIdx, b + 1);
+    before = bAbs;
+    histStart = playStartIdx - bAbs;
   } else {
     play = candles.slice(a, b + 1);
     before = Math.min(Number(level.before || 20), a);
@@ -100,13 +106,13 @@ function sliceLevel(level) {
       before += extra;
       play = play.slice(extra);
     }
+    histStart = a - before;
   }
   const total = stepBars.reduce((x, y) => x + y, 0);
   if (total > play.length) {
     throw new Error(`关卡 ${level.id} 每跳合计 ${total} 根，超过时间窗口的 ${play.length} 根 K 线`);
   }
   // 指标预热：取可见区间之前的一段真实 K 线，仅作为老客户端本地算指标的兜底
-  const histStart = level.layout === 'inside' ? a : a - before;
   const warmup = candles.slice(Math.max(0, histStart - 80), histStart);
   return {
     history,

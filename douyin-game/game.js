@@ -348,6 +348,16 @@ function setStorage(key, value) {
 
 function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
 function fmt(n, d) { return Number(n || 0).toFixed(d === undefined ? 2 : d); }
+// 资产类数字自动换单位：万 / 亿 / 万亿，避免百万级数字把格子撑破
+function fmtMoney(n) {
+  const v = Number(n) || 0;
+  const a = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (a >= 1e12) return sign + (a / 1e12).toFixed(2) + '万亿';
+  if (a >= 1e8) return sign + (a / 1e8).toFixed(2) + '亿';
+  if (a >= 1e4) return sign + (a / 1e4).toFixed(2) + '万';
+  return sign + a.toFixed(2);
+}
 function localDayKey() {
   const d = new Date();
   const p = n => String(n).padStart(2, '0');
@@ -1047,6 +1057,10 @@ class Game {
     this.stopRecording();
     this.idleTip = false;
     if (this.idleTimer) clearTimeout(this.idleTimer);
+    // 星星逐颗点亮：结算那一刻起，每颗星间隔 0.12s 弹出
+    this.starAnimStart = Date.now();
+    this.starAnimOn = true;
+    this.runStarAnim();
     // 0.00% 不放失败音，避免刚进关就响一次
     if (r.result.returnPct > 0) this.playSfx('win');
     else if (r.result.returnPct < 0) this.playSfx('lose');
@@ -4096,9 +4110,10 @@ class Game {
     const expanded = Boolean(this.kStoryExpand);
     // 有故事解读时卡片加高并把内容直接排在结算页里；展开态按文字长度收放，最长铺到整屏
     const storyLines = hasKStory ? this.wrap(storyText, cw - 40, 10) : [];
-    const expandedNeed = 262 + storyLines.length * 13 + 196;
+    const expandedNeed = 464 + storyLines.length * 13;
+    const collapsedNeed = 484 + Math.min(storyLines.length, 5) * 14;
     const ch = hasKStory
-      ? (expanded ? Math.min(Math.max(530, expandedNeed), Math.min(H - 24, 820)) : 530)
+      ? (expanded ? Math.min(Math.max(530, expandedNeed), Math.min(H - 24, 820)) : Math.min(collapsedNeed, 566))
       : 404;
     const x = (W - cw) / 2, y = Math.max(18, (H - ch) / 2);
     if (U.light) {
@@ -4121,38 +4136,38 @@ class Game {
     }
     this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 12), W / 2, y + 46, 12, U.muted, 'center');
 
-    const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
-    this.text(stars, W / 2, y + 68, 26, U.light ? '#FFB020' : C.gold, 'center');
-    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 98, 11, U.muted, 'center');
+    this.drawResultStars(W / 2, y + 78);
 
-    // 大数字与下面标签拉开行距，避免叠字
-    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 118, 30, up ? U.red : U.green, 'center', 'bold');
-    this.text('本关收益率', W / 2, y + 158, 11, U.muted, 'center');
+    // 两行结构：第一行「本关收益率」左、理论最大右，大数字居中；第二行三格资产，数字自动换算万/亿
+    this.text('本关收益率', x + 22, y + 120, 10, U.muted, 'left');
+    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段无可盈利买点', x + cw - 22, y + 120, 10, U.muted, 'right');
+    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 133, 25, up ? U.red : U.green, 'center', 'bold');
 
     const gap = 8;
     const sw = (cw - 36 - gap * 2) / 3;
     const chips = [
-      { k: '本关盈亏', v: (r.pnl >= 0 ? '+' : '') + fmt(r.pnl), c: r.pnl >= 0 ? U.red : U.green },
-      { k: '总资产', v: fmt(r.equity), c: U.deep },
+      { k: '本关盈亏', v: (r.pnl >= 0 ? '+' : '') + fmtMoney(r.pnl), c: r.pnl >= 0 ? U.red : U.green },
+      { k: '总资产', v: fmtMoney(r.equity), c: U.deep },
       { k: '累计收益', v: (r.totalPct >= 0 ? '+' : '') + fmt(r.totalPct) + '%', c: r.totalPct >= 0 ? U.red : U.green }
     ];
     chips.forEach((it, i) => {
       const bx = x + 18 + i * (sw + gap);
       if (U.light) {
-        this.fillRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.96)');
-        this.strokeRound(bx, y + 172, sw, 52, 12, 'rgba(255,190,165,.55)', 1.2);
+        this.fillRound(bx, y + 170, sw, 52, 12, 'rgba(255,255,255,.96)');
+        this.strokeRound(bx, y + 170, sw, 52, 12, 'rgba(255,190,165,.55)', 1.2);
       } else {
-        this.fillRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.09)');
-        this.strokeRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.20)', 1.2);
+        this.fillRound(bx, y + 170, sw, 52, 12, 'rgba(255,255,255,.09)');
+        this.strokeRound(bx, y + 170, sw, 52, 12, 'rgba(255,255,255,.20)', 1.2);
       }
-      this.text(it.k, bx + sw / 2, y + 180, 10, U.muted, 'center');
-      this.text(it.v, bx + sw / 2, y + 196, 15, it.c, 'center', 'bold');
+      this.text(it.k, bx + sw / 2, y + 178, 10, U.muted, 'center');
+      const vs = String(it.v).replace(/[+\-]/g, '').length > 7 ? 12 : 15;
+      this.text(it.v, bx + sw / 2, y + (vs === 12 ? 195 : 194), vs, it.c, 'center', 'bold');
     });
 
     const note = r.earlyExit
       ? '中途退出，按当前价结算，剩余跳数不计入。'
       : (r.forcedClose ? '结束时仍持股，按最后一根收盘价结算。' : '已按你最后一次卖出结算。');
-    this.text(note + '收益会累加进总资产。', W / 2, y + 232, 10, U.muted, 'center');
+    this.text(note + '收益会累加进总资产。', W / 2, y + 228, 10, U.muted, 'center');
 
     // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，图标+文字整体居中；统一从卡片底部往上钉住
     const halfW = (cw - 44) / 2;
@@ -4206,7 +4221,7 @@ class Game {
 
     // K 线故事解读：直接排在结算卡里（不弹窗），默认 3 行摘要，可原地展开全文
     if (hasKStory) {
-      const stLabelY = y + 262;
+      const stLabelY = y + 258;
       this.text('K 线故事解读', x + 20, stLabelY, 11, U.light ? U.deep : C.text, 'left', 'bold');
       // 标题上方一条细线，和结算数字分开
       ctx.save();
@@ -4223,7 +4238,7 @@ class Game {
       const lineH = expanded ? 13 : 14;
       const lines = storyLines;
       const cap = Math.max(1, Math.floor((lineBottom - lineTop) / lineH));
-      const showN = expanded ? Math.min(lines.length, cap) : Math.min(lines.length, 3);
+      const showN = expanded ? Math.min(lines.length, cap) : Math.min(lines.length, 5);
       const truncated = showN < lines.length;
       for (let i = 0; i < showN; i++) {
         let ln = lines[i];
@@ -4251,6 +4266,116 @@ class Game {
     if (this.shareMsg) {
       this.text(this.shareMsg, W / 2, y + ch - 12, 8, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
     }
+  }
+
+  // ---------- 结算页星星 ----------
+  starPath(cx, cy, rO, rI) {
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + i * Math.PI / 5;
+      const r = i % 2 === 0 ? rO : rI;
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+  }
+
+  // 立体金星：底部投影 + 斜向金色渐变 + 玻璃高光 + 下半压暗，做出厚度；空星是内凹浅槽
+  drawStar(cx, cy, r, filled, light) {
+    if (r <= 0.4) return;
+    const ri = r * 0.46;
+    if (filled) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(140,72,0,.36)';
+      ctx.shadowBlur = r * 0.55;
+      ctx.shadowOffsetY = r * 0.22;
+      this.starPath(cx, cy, r, ri);
+      ctx.fillStyle = '#FFC02E';
+      ctx.fill();
+      ctx.restore();
+
+      const g = ctx.createLinearGradient(cx - r * 0.5, cy - r, cx + r * 0.35, cy + r);
+      g.addColorStop(0, '#FFFCE8');
+      g.addColorStop(0.30, '#FFE071');
+      g.addColorStop(0.62, '#FFC020');
+      g.addColorStop(1, '#D97B00');
+      this.starPath(cx, cy, r, ri);
+      ctx.fillStyle = g;
+      ctx.fill();
+
+      ctx.save();
+      this.starPath(cx, cy, r, ri);
+      ctx.clip();
+      const gh = ctx.createLinearGradient(cx, cy - r, cx, cy + r * 0.1);
+      gh.addColorStop(0, 'rgba(255,255,255,.88)');
+      gh.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = gh;
+      ctx.beginPath();
+      ctx.ellipse(cx - r * 0.1, cy - r * 0.42, r * 0.6, r * 0.33, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      const gd = ctx.createLinearGradient(cx, cy, cx, cy + r);
+      gd.addColorStop(0, 'rgba(120,60,0,0)');
+      gd.addColorStop(1, 'rgba(150,72,0,.34)');
+      ctx.fillStyle = gd;
+      ctx.fillRect(cx - r, cy, r * 2, r);
+      ctx.restore();
+
+      this.starPath(cx, cy, r, ri);
+      ctx.lineWidth = Math.max(1, r * 0.10);
+      ctx.strokeStyle = 'rgba(150,80,4,.92)';
+      ctx.stroke();
+    } else {
+      this.starPath(cx, cy, r, ri);
+      ctx.fillStyle = light ? '#EFDCD3' : 'rgba(255,255,255,.10)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, r * 0.1);
+      ctx.strokeStyle = light ? 'rgba(198,136,108,.66)' : 'rgba(255,255,255,.28)';
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(0, r * 0.10);
+      this.starPath(cx, cy, r * 0.84, ri * 0.84);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = light ? 'rgba(198,136,108,.40)' : 'rgba(255,255,255,.16)';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  drawResultStars(cx, cy) {
+    const r = this.result || {};
+    const stars = Math.max(0, Math.min(5, Number(r.stars) || 0));
+    const U = this.ui();
+    const size = 25, gap = 6;
+    const totalW = size * 5 + gap * 4;
+    const sx = cx - totalW / 2;
+    const t = this.starAnimOn ? (Date.now() - this.starAnimStart) / 1000 : 9;
+    for (let k = 0; k < 5; k++) {
+      const scx = sx + k * (size + gap) + size / 2;
+      this.drawStar(scx, cy, size / 2, false, U.light);
+      if (k < stars) {
+        const p = clamp((t - k * 0.13) / 0.3, 0, 1);
+        if (p > 0) {
+          // easeOutBack 的轻微回弹，点亮时有“啵”一下的手感
+          const e = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+          this.drawStar(scx, cy, (size / 2) * Math.max(0.05, e), true, U.light);
+        }
+      }
+    }
+  }
+
+  runStarAnim() {
+    const raf = typeof requestAnimationFrame === 'function'
+      ? requestAnimationFrame
+      : (fn) => setTimeout(fn, 16);
+    const tick = () => {
+      if (!this.result || this.kStoryExpand) { this.starAnimOn = false; return; }
+      const t = Date.now() - this.starAnimStart;
+      this.draw();
+      if (t < 1300) raf(tick);
+      else { this.starAnimOn = false; this.draw(); }
+    };
+    raf(tick);
   }
 
   drawError() {

@@ -5,6 +5,6 @@ module.exports = {
   API_BASE: (typeof process !== 'undefined' && process.env && process.env.STOCK_GOD_API_BASE) ||
     'https://1mm5kxg6nteyy-env-zF8VQr0GXl.service.douyincloud.run',
   GAME_NAME: '牛熊闯关',
-  VERSION: '0.9.22'
+  VERSION: '0.9.23'
 };
 

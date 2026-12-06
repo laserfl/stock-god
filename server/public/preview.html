@@ -192,6 +192,18 @@
           if (!gg.busy) gg.act('skip');
           await wait(450);
         }
+        // ?stars=N 覆盖星级（验收空星/半星）；?storytxt=... 覆盖故事文本（验收 5 行 + 展开）
+        const fs = Number(q.get('stars') || 0);
+        if (fs > 0 && gg.result) { gg.result.stars = Math.min(5, fs); gg.draw(); }
+        const stx = q.get('storytxt');
+        if (stx && gg.result) { gg.result.kStory = stx; gg.draw(); }
+        // ?starat=毫秒 冻结在星星动效的某一帧（验收逐颗点亮）
+        const sa = Number(q.get('starat') || -1);
+        if (sa >= 0 && gg.result) {
+          const keep = () => { gg.starAnimStart = Date.now() - sa; gg.starAnimOn = true; };
+          keep();
+          setInterval(keep, 30);
+        }
         // ?kstory=1 展开结算页里的「K 线故事解读」全文
         const ks = Number(q.get('kstory') || 0);
         if (ks > 0 && gg.result) {

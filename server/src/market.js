@@ -47,7 +47,7 @@ function parseRows(rows, code, name) {
 }
 
 function validate(candles) {
-  if (!Array.isArray(candles) || candles.length < 10) throw Object.assign(new Error('日期区间内的交易日不足 10 根，请把日期范围拉长'), { status: 400 });
+  if (!Array.isArray(candles) || candles.length < 2) throw Object.assign(new Error('这个区间没有取到足够的行情数据，请把日期范围拉长，或确认股票代码'), { status: 400 });
   let prev = null;
   for (const c of candles) {
     if (c.high < Math.max(c.open, c.close) || c.low > Math.min(c.open, c.close)) {
@@ -82,13 +82,13 @@ function normalizeStepBars(stepBars, totalBars) {
 
 function sliceWindow(candles, start, end, before, stepBars) {
   const a = candles.findIndex(c => c.date >= start);
-  if (a < 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  if (a < 0) throw Object.assign(new Error('开始日期晚于取到的最后一根 K 线，请把日期往前挪'), { status: 400 });
   let b = -1;
   for (let i = a; i < candles.length; i++) {
     if (candles[i].date <= end) b = i;
     else break;
   }
-  if (b < a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
+  if (b < a) throw Object.assign(new Error('所选日期区间内没有交易日（该股当时可能还没上市或长期停牌），请换日期或换股票'), { status: 400 });
   const play = candles.slice(a, b + 1);
   const bars = normalizeStepBars(stepBars, play.length);
   if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
@@ -109,17 +109,17 @@ function sliceWindow(candles, start, end, before, stepBars) {
 }
 
 // 前置展示根数不再写死：窗口总根数 - 每跳根数之和 = 前置展示根数
-const MIN_BEFORE = 5;
+const MIN_BEFORE = 8;
 
 function sliceWindowInside(candles, start, end, stepBars, historyBars) {
   const a = candles.findIndex(c => c.date >= start);
-  if (a < 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  if (a < 0) throw Object.assign(new Error('开始日期晚于取到的最后一根 K 线，请把日期往前挪'), { status: 400 });
   let b = -1;
   for (let i = a; i < candles.length; i++) {
     if (candles[i].date <= end) b = i;
     else break;
   }
-  if (b < a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
+  if (b < a) throw Object.assign(new Error('所选日期区间内没有交易日（该股当时可能还没上市或长期停牌），请换日期或换股票'), { status: 400 });
   const windowBars = b - a + 1;
   const hasSteps = typeof stepBars === 'string'
     ? stepBars.trim().length > 0
@@ -143,7 +143,9 @@ function sliceWindowInside(candles, start, end, stepBars, historyBars) {
   }
   const total = bars.reduce((x, y) => x + y, 0);
   const playStart = b + 1 - total;
-  const nBefore = Math.min(Math.max(0, beforeN), playStart - a);
+  // 窗口只够闯关区时向前借 MIN_BEFORE 根做背景，保证图表有上下文
+  const wantBefore = Math.max(beforeN, MIN_BEFORE);
+  const nBefore = Math.min(Math.max(0, wantBefore), playStart);
   return {
     a: playStart, b, beforeN: nBefore, windowBars,
     play: candles.slice(playStart, b + 1),
@@ -232,9 +234,9 @@ function upstream(label, status, body, extra) {
 async function fetchRaw(code, start, end, before, inside) {
   const symbol = symbolOf(code);
   const extra = Math.round(before * 1.6) + 40;
-  const beg = inside ? start : daysBefore(start, extra);
+  const beg = inside ? daysBefore(start, 150) : daysBefore(start, extra);
   const span = Math.max(1, Math.ceil((Date.parse(end) - Date.parse(start)) / 86400000) + 40);
-  const count = inside ? Math.max(80, span) : before + 40;
+  const count = inside ? Math.max(160, span + 120) : before + 40;
   const attempts = [];
   const tryOne = async (label, run) => {
     const t0 = Date.now();
