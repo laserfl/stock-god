@@ -1394,8 +1394,7 @@ class Game {
   chooseLevel(id) {
     const i = this.levels.findIndex(l => l.id === id);
     if (i < 0) return;
-    this.kStoryOpen = false;
-    this.kStoryPage = 0;
+    this.kStoryExpand = false;
     const lv = this.levels[i];
     this.levelIndex = i;
     if (!this.levelUnlocked(i)) return this.askUnlockAll(i);
@@ -2259,7 +2258,6 @@ class Game {
     }
     if (this.error) this.drawError();
     if (this.busy && !this.state && !this.error) this.drawLoading();
-    if (this.kStoryOpen) this.drawKStoryOverlay();
     if (this.sidebar && this.sidebar.show) this.drawSidebar();
     if (this.settings) this.drawSettings();
     if (this.dialog) this.drawDialog();
@@ -4093,8 +4091,15 @@ class Game {
       }
     }
     const cw = Math.min(W - 32, 344);
-    const hasKStory = Boolean(String(r.kStory || '').trim());
-    const ch = hasKStory ? 434 : 404;
+    const storyText = String(r.kStory || '').trim();
+    const hasKStory = Boolean(storyText);
+    const expanded = Boolean(this.kStoryExpand);
+    // 有故事解读时卡片加高并把内容直接排在结算页里；展开态按文字长度收放，最长铺到整屏
+    const storyLines = hasKStory ? this.wrap(storyText, cw - 40, 10) : [];
+    const expandedNeed = 262 + storyLines.length * 13 + 196;
+    const ch = hasKStory
+      ? (expanded ? Math.min(Math.max(530, expandedNeed), Math.min(H - 24, 820)) : 530)
+      : 404;
     const x = (W - cw) / 2, y = Math.max(18, (H - ch) / 2);
     if (U.light) {
       this.fillRound(x, y + 6, cw, ch, 24, 'rgba(217,95,61,.14)');
@@ -4149,9 +4154,9 @@ class Game {
       : (r.forcedClose ? '结束时仍持股，按最后一根收盘价结算。' : '已按你最后一次卖出结算。');
     this.text(note + '收益会累加进总资产。', W / 2, y + 232, 10, U.muted, 'center');
 
-    // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，图标+文字整体居中
+    // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，图标+文字整体居中；统一从卡片底部往上钉住
     const halfW = (cw - 44) / 2;
-    const by1 = y + 254;
+    const by1 = y + ch - 156;
 
     this.chunkyBtn(x + 16, by1, halfW, 48, '再玩本关', U.light ? {
       icon: 'replay', top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,236,228,.99)', edge: 0, radius: 16, size: 16,
@@ -4171,7 +4176,7 @@ class Game {
     });
     this.hit.next = { x: nx, y: by1, w: halfW, h: 48 };
 
-    const by2 = y + 308;
+    const by2 = y + ch - 100;
     const sx1 = x + 16, sx2 = x + 28 + halfW;
     this.chunkyBtn(sx1, by2, halfW, 42, '分享战绩图', U.light ? {
       icon: 'image', top: '#FFFFFF', bottom: '#FFE7E1', edge: 0, radius: 15, size: 15, color: '#B6251A',
@@ -4189,95 +4194,63 @@ class Game {
     });
     this.hit.shareVideo = { x: sx2, y: by2, w: halfW, h: 42 };
 
-    this.chunkyBtn(x + cw / 2 - 54, y + 358, 108, 32, '返回选关', U.light ? {
+    const backY = y + ch - 44;
+    this.chunkyBtn(x + cw / 2 - 54, backY, 108, 32, '返回选关', U.light ? {
       icon: 'back', iconScale: 1.02, top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,244,241,.9)', edge: 0, radius: 14, size: 13,
       color: U.muted, strokeColor: 'rgba(232,64,44,.32)', lw: 1.2, soft: true, textStroke: 0, gloss: false
     } : {
       icon: 'back', iconScale: 1.02, top: 'rgba(60,88,124,.95)', bottom: 'rgba(30,50,76,.95)', edge: 4, radius: 14, size: 13,
       color: 'rgba(255,255,255,.85)', strokeColor: 'rgba(255,255,255,.14)', lw: 1.2
     });
-    this.hit.toSelect = { x: x + cw / 2 - 54, y: y + 358, w: 108, h: 32 };
+    this.hit.toSelect = { x: x + cw / 2 - 54, y: backY, w: 108, h: 32 };
 
-    // K 线故事解读入口：只在这一关配了解读文案时出现
+    // K 线故事解读：直接排在结算卡里（不弹窗），默认 3 行摘要，可原地展开全文
     if (hasKStory) {
-      const lw = Math.min(cw - 40, 236);
-      const lx = x + (cw - lw) / 2;
-      const cy = y + 408;
-      if (U.light) {
-        this.fillRound(lx, y + 396, lw, 24, 12, 'rgba(232,64,44,.10)');
-        this.strokeRound(lx, y + 396, lw, 24, 12, 'rgba(232,64,44,.28)', 1.2);
-      } else {
-        this.fillRound(lx, y + 396, lw, 24, 12, 'rgba(255,255,255,.10)');
-        this.strokeRound(lx, y + 396, lw, 24, 12, 'rgba(255,255,255,.24)', 1.2);
-      }
-      const label = '看这段行情怎么走的';
-      const tw = this.measureGame(label, 10);
-      const chevW = 6;
-      const gx = x + cw / 2 - (tw + 6 + chevW) / 2;
-      this.text(label, gx, cy - 5, 10, U.light ? U.deep : 'rgba(255,255,255,.92)', 'left', 'bold');
-      // 右侧小箭头，表示可展开
-      const cxh = gx + tw + 6;
+      const stLabelY = y + 262;
+      this.text('K 线故事解读', x + 20, stLabelY, 11, U.light ? U.deep : C.text, 'left', 'bold');
+      // 标题上方一条细线，和结算数字分开
       ctx.save();
-      ctx.strokeStyle = U.light ? U.deep : 'rgba(255,255,255,.92)';
-      ctx.lineWidth = 1.4;
-      ctx.lineCap = 'round';
+      ctx.strokeStyle = U.light ? 'rgba(232,64,44,.22)' : 'rgba(255,255,255,.18)';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.moveTo(cxh, cy - 3.2);
-      ctx.lineTo(cxh + 4.2, cy);
-      ctx.lineTo(cxh, cy + 3.2);
+      ctx.moveTo(x + 20, stLabelY - 10);
+      ctx.lineTo(x + cw - 20, stLabelY - 10);
       ctx.stroke();
       ctx.restore();
-      this.hit.kStory = { x: lx, y: y + 396, w: lw, h: 24 };
+
+      const lineTop = stLabelY + 22;
+      const lineBottom = y + ch - 168;
+      const lineH = expanded ? 13 : 14;
+      const lines = storyLines;
+      const cap = Math.max(1, Math.floor((lineBottom - lineTop) / lineH));
+      const showN = expanded ? Math.min(lines.length, cap) : Math.min(lines.length, 3);
+      const truncated = showN < lines.length;
+      for (let i = 0; i < showN; i++) {
+        let ln = lines[i];
+        if (i === showN - 1 && truncated) ln = ln.slice(0, Math.max(1, ln.length - 1)) + '…';
+        this.text(ln, x + 20, lineTop + i * lineH, 10, U.light ? U.text : 'rgba(232,240,252,.92)');
+      }
+
+      if (truncated || expanded) {
+        const pillW = 84, pillH = 20;
+        const px = x + (cw - pillW) / 2;
+        const py = lineTop + showN * lineH + 4;
+        if (U.light) {
+          this.fillRound(px, py, pillW, pillH, 10, 'rgba(232,64,44,.10)');
+          this.strokeRound(px, py, pillW, pillH, 10, 'rgba(232,64,44,.30)', 1.1);
+        } else {
+          this.fillRound(px, py, pillW, pillH, 10, 'rgba(255,255,255,.10)');
+          this.strokeRound(px, py, pillW, pillH, 10, 'rgba(255,255,255,.24)', 1.1);
+        }
+        const plabel = expanded ? '收起' : '展开全文';
+        this.text(plabel, x + cw / 2, py + 4, 10, U.light ? U.deep : 'rgba(255,255,255,.92)', 'center', 'bold');
+        this.hit.kStory = { x: px, y: py, w: pillW, h: pillH };
+      }
     }
 
     if (this.shareMsg) {
-      this.text(this.shareMsg, W / 2, y + (hasKStory ? ch - 10 : 386), 8, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
+      this.text(this.shareMsg, W / 2, y + ch - 12, 8, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
     }
-  }
-
-  // K 线故事解读：一段形态与后续走势的完整说明，分页展示，点任意处翻页/关闭
-  drawKStoryOverlay() {
-    const W = this.W, H = this.H;
-    const U = this.ui();
-    const r = this.result || {};
-    const text = String(r.kStory || '');
-    ctx.fillStyle = 'rgba(6,10,18,.88)';
-    ctx.fillRect(0, 0, W, H);
-    const cw = Math.min(W - 28, 352);
-    const lineH = 18;
-    const maxCh = Math.min(H - 48, 566);
-    const lines = this.wrap(text, cw - 40, 11);
-    const perPage = Math.max(4, Math.floor((maxCh - 106) / lineH));
-    const pages = Math.max(1, Math.ceil(lines.length / perPage));
-    this.kStoryPages = pages;
-    this.kStoryPage = Math.min(this.kStoryPage || 0, pages - 1);
-    // 单页时按内容收高，避免大片留白；多页时用满高度
-    const showLines = Math.min(lines.length, perPage);
-    const ch = pages > 1 ? maxCh : Math.min(maxCh, 120 + showLines * lineH);
-    const x = (W - cw) / 2, y = (H - ch) / 2;
-    this.fillRound(x, y + 5, cw, ch, 20, 'rgba(0,0,0,.25)');
-    this.fillRound(x, y, cw, ch, 20, U.light ? 'rgba(255,255,255,.99)' : 'rgba(16,27,46,.99)');
-    this.strokeRound(x, y, cw, ch, 20, U.light ? 'rgba(232,64,44,.30)' : 'rgba(255,255,255,.28)', 1.6);
-    this.text('K 线故事解读', W / 2, y + 16, 17, U.light ? U.deep : C.text, 'center', 'bold');
-    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 60, 11), W / 2, y + 40, 10, U.muted, 'center');
-
-    const top = y + 64;
-    const slice = lines.slice(this.kStoryPage * perPage, (this.kStoryPage + 1) * perPage);
-    slice.forEach((ln, i) => {
-      this.text(ln, x + 20, top + i * lineH, 11, U.light ? U.text : 'rgba(232,240,252,.94)');
-    });
-
-    const last = this.kStoryPage + 1 >= pages;
-    const bw = 132, bh = 32;
-    const bx = x + (cw - bw) / 2, by = y + ch - 58;
-    this.chunkyBtn(bx, by, bw, bh, last ? '收起' : '继续', U.light ? {
-      top: U.accent, bottom: U.deep, edge: 0, radius: 14, size: 13, color: U.onAccent,
-      strokeColor: 'rgba(255,255,255,.85)', lw: 1.4, gloss: true, soft: true, textStroke: 0
-    } : {
-      top: '#ffe488', bottom: '#efa11f', edge: 4, radius: 14, size: 13, color: '#2a1a02'
-    });
-    this.hit.kStoryNext = { x: bx, y: by, w: bw, h: bh };
-    this.text(last ? '点任意处关闭' : '点任意处翻下一页', W / 2, y + ch - 20, 9, U.muted, 'center');
   }
 
   drawError() {
@@ -4313,17 +4286,6 @@ class Game {
       this.draw();
     }
     this.resetIdle();
-    // K 线故事解读浮层：整屏吃掉点击，点任意处翻页，最后一页再点关闭
-    if (this.kStoryOpen) {
-      if ((this.kStoryPage || 0) + 1 >= (this.kStoryPages || 1)) {
-        this.kStoryOpen = false;
-        this.kStoryPage = 0;
-      } else {
-        this.kStoryPage = (this.kStoryPage || 0) + 1;
-      }
-      this.draw();
-      return;
-    }
     // 设置浮层优先吃掉点击
     if (this.settings) {
       if (this.inside(this.hit.setClose, x, y)) { this.settings = false; this.draw(); return; }
@@ -4441,8 +4403,8 @@ class Game {
         }
         this.shareResult('video');
       } else if (this.hit.kStory && this.inside(this.hit.kStory, x, y)) {
-        this.kStoryOpen = true;
-        this.kStoryPage = 0;
+        // 就地展开/收起故事全文，仍然是同一张结算卡
+        this.kStoryExpand = !this.kStoryExpand;
         this.draw();
       }
       return;

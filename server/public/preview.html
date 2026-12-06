@@ -192,11 +192,10 @@
           if (!gg.busy) gg.act('skip');
           await wait(450);
         }
-        // ?kstory=1 直接打开「K 线故事解读」浮层；?kstory=2 翻到第二页
+        // ?kstory=1 展开结算页里的「K 线故事解读」全文
         const ks = Number(q.get('kstory') || 0);
         if (ks > 0 && gg.result) {
-          gg.kStoryOpen = true;
-          gg.kStoryPage = ks - 1;
+          gg.kStoryExpand = true;
           gg.draw();
         }
       } else {
