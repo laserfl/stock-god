@@ -61,20 +61,27 @@ function sliceLevel(level) {
   let history;
   let play;
   let before;
+  let stepBars;
   if (level.layout === 'inside') {
-    const inside = Math.max(1, Math.floor(Number(level.before || 20)));
-    if (inside >= end) throw new Error(`关卡 ${level.id} 默认展示根数不能超过时间窗口`);
+    // 闯关区根数由每跳配置决定，前置展示根数 = 窗口总根数 − 每跳合计（自适应，不写死）
+    stepBars = normalizeStepBars(level, end);
+    if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
+    const need = stepBars.reduce((x, y) => x + y, 0);
+    if (end <= need) {
+      throw new Error(`关卡 ${level.id} 时间窗口只有 ${end} 根 K 线，少于闯关区需要的 ${need} 根（每跳合计），请拉长窗口`);
+    }
+    const inside = end - need;
     history = candles.slice(a, a + inside);
     play = candles.slice(a + inside, b + 1);
     before = inside;
   } else {
     play = candles.slice(a, b + 1);
-    before = Number(level.before || 20);
-    if (a < before) throw new Error(`关卡 ${level.id} 历史背景不足 ${before} 根`);
+    before = Math.min(Number(level.before || 20), a);
+    if (before < 1) throw new Error(`关卡 ${level.id} 历史背景不足，请把 start 往后挪`);
     history = candles.slice(a - before, a);
+    stepBars = normalizeStepBars(level, play.length);
+    if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
   }
-  const stepBars = normalizeStepBars(level, play.length);
-  if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
   const total = stepBars.reduce((x, y) => x + y, 0);
   if (total !== play.length) {
     throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);

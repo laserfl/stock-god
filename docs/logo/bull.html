@@ -1,0 +1,136 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#EC3E2C}canvas{display:block}</style></head>
+<body>
+<canvas id="c" width="1024" height="1024"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const S=1024;
+const L={line:'#4A1008', ink:'#3A0C05', cream:'#FFF6EA', cream2:'#FFE3C8', gold:'#FFC24B', gold2:'#F0982A', red:'#E8402C', red2:'#A81C10'};
+function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+ctx.translate(S/2,S/2);
+// 底：正红渐变 + 左上高光
+const bg=ctx.createLinearGradient(-512,-512,512,512);
+bg.addColorStop(0,'#FF9B7E'); bg.addColorStop(0.45,'#EC3E2C'); bg.addColorStop(1,'#9E190C');
+ctx.fillStyle=bg; ctx.fillRect(-512,-512,1024,1024);
+const gl=ctx.createRadialGradient(-260,-330,10,-260,-330,760);
+gl.addColorStop(0,'rgba(255,255,255,.55)'); gl.addColorStop(.6,'rgba(255,255,255,.10)'); gl.addColorStop(1,'rgba(255,255,255,0)');
+ctx.fillStyle=gl; ctx.fillRect(-512,-512,1024,1024);
+// 背景淡淡一根上冲 K 线
+ctx.globalAlpha=.16; ctx.strokeStyle='#fff'; ctx.lineWidth=26; ctx.lineCap='round'; ctx.lineJoin='round';
+ctx.beginPath(); ctx.moveTo(250,330); ctx.lineTo(330,220); ctx.lineTo(392,262); ctx.lineTo(452,120); ctx.stroke();
+ctx.globalAlpha=1;
+
+ctx.lineJoin='round'; ctx.lineCap='round';
+// ===== 牛头 =====
+const O=L.line, W=34;
+const creamGrad=ctx.createLinearGradient(0,-380,0,360);
+creamGrad.addColorStop(0,'#FFFFFF'); creamGrad.addColorStop(.55,L.cream); creamGrad.addColorStop(1,L.cream2);
+
+// 角：由颅顶向后上方猛挑，尖端金色
+function horn(side){
+  ctx.save(); ctx.scale(side,1);
+  ctx.beginPath();
+  ctx.moveTo(-232,-286);
+  ctx.bezierCurveTo(-300,-360,-372,-432,-430,-486); // 上缘
+  ctx.bezierCurveTo(-452,-508,-486,-502,-492,-476); // 尖
+  ctx.bezierCurveTo(-470,-424,-404,-352,-332,-286); // 下缘回来
+  ctx.closePath();
+  ctx.fillStyle=L.cream; ctx.fill();
+  ctx.strokeStyle=O; ctx.lineWidth=W; ctx.stroke();
+  // 角内金色渐变块
+  ctx.save(); ctx.clip();
+  const hg=ctx.createLinearGradient(-430,-470,-300,-290);
+  hg.addColorStop(0,L.gold); hg.addColorStop(1,'rgba(255,194,75,.15)');
+  ctx.fillStyle=hg; ctx.fillRect(-520,-520,520,520);
+  ctx.restore();
+  ctx.beginPath(); ctx.moveTo(-300,-300); ctx.quadraticCurveTo(-380,-390,-430,-470);
+  ctx.strokeStyle='rgba(74,16,8,.55)'; ctx.lineWidth=10; ctx.stroke();
+  ctx.restore();
+}
+horn(-1); horn(1);
+
+// 耳：小而尖，向外下方
+function ear(side){
+  ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.moveTo(-286,-40);
+  ctx.quadraticCurveTo(-386,-96,-404,-10);
+  ctx.quadraticCurveTo(-404,58,-296,74);
+  ctx.closePath();
+  ctx.fillStyle=L.cream; ctx.fill(); ctx.strokeStyle=O; ctx.lineWidth=W; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-330,-14); ctx.quadraticCurveTo(-368,10,-330,34);
+  ctx.strokeStyle='rgba(74,16,8,.35)'; ctx.lineWidth=12; ctx.stroke();
+  ctx.restore();
+}
+ear(-1); ear(1);
+
+// 颅 + 面：上宽下窄的方脸
+ctx.beginPath();
+ctx.moveTo(-300,-190);
+ctx.bezierCurveTo(-300,-320,-220,-372,-96,-382);
+ctx.bezierCurveTo(-30,-387,30,-387,96,-382);
+ctx.bezierCurveTo(220,-372,300,-320,300,-190);
+ctx.bezierCurveTo(300,40,286,196,215,262);
+ctx.bezierCurveTo(150,322,60,344,0,344);
+ctx.bezierCurveTo(-60,344,-150,322,-215,262);
+ctx.bezierCurveTo(-286,196,-300,40,-300,-190);
+ctx.closePath();
+ctx.fillStyle=creamGrad; ctx.fill();
+ctx.strokeStyle=O; ctx.lineWidth=W; ctx.stroke();
+
+// 眉：压得很低，怒气
+ctx.save();
+ctx.beginPath(); ctx.moveTo(-196,-146); ctx.lineTo(-64,-104);
+ctx.lineWidth=30; ctx.strokeStyle=O; ctx.stroke();
+ctx.beginPath(); ctx.moveTo(196,-146); ctx.lineTo(64,-104);
+ctx.stroke();
+ctx.restore();
+// 眼：杏仁形，靠近眉
+function eye(side){
+  ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.moveTo(-176,-74);
+  ctx.quadraticCurveTo(-118,-104,-64,-78);
+  ctx.quadraticCurveTo(-116,-40,-176,-74);
+  ctx.closePath();
+  ctx.fillStyle=L.ink; ctx.fill();
+  ctx.beginPath(); ctx.arc(-140,-76,9,0,7); ctx.fillStyle='#fff'; ctx.fill();
+  ctx.restore();
+}
+eye(-1); eye(1);
+
+// 鼻梁：一条竖向浅色高光 + 两侧阴影
+ctx.beginPath(); ctx.moveTo(0,-40); ctx.lineTo(0,150);
+ctx.strokeStyle='rgba(74,16,8,.18)'; ctx.lineWidth=12; ctx.stroke();
+
+// 口鼻：宽梯形
+ctx.save();
+ctx.beginPath();
+ctx.moveTo(-176,96);
+ctx.bezierCurveTo(-176,42,-96,20,0,20);
+ctx.bezierCurveTo(96,20,176,42,176,96);
+ctx.bezierCurveTo(176,206,104,268,0,268);
+ctx.bezierCurveTo(-104,268,-176,206,-176,96);
+ctx.closePath();
+const mg=ctx.createLinearGradient(0,20,0,268);
+mg.addColorStop(0,'#FFEFDC'); mg.addColorStop(1,'#FFD9B4');
+ctx.fillStyle=mg; ctx.fill();
+ctx.strokeStyle=O; ctx.lineWidth=30; ctx.stroke();
+ctx.restore();
+// 鼻孔
+function nostril(side){
+  ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.ellipse(-76,136,26,34,-0.25,0,7); ctx.fillStyle=L.ink; ctx.fill();
+  ctx.restore();
+}
+nostril(-1); nostril(1);
+// 嘴：微下压的弧，倔
+ctx.beginPath(); ctx.moveTo(-64,214); ctx.quadraticCurveTo(0,244,64,214);
+ctx.strokeStyle=O; ctx.lineWidth=22; ctx.stroke();
+
+// 鼻梁处的金色小闪电，暗示行情
+ctx.beginPath();
+ctx.moveTo(6,-6); ctx.lineTo(-30,52); ctx.lineTo(2,52); ctx.lineTo(-16,104);
+ctx.strokeStyle='rgba(255,194,75,.9)'; ctx.lineWidth=14; ctx.stroke();
+
+window.__ready=true;
+</script>
+</body></html>

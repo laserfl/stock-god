@@ -1,0 +1,795 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>牛熊闯关 · 管理后台</title>
+<style>
+  :root{--bg:#080c18;--panel:#101828;--panel2:#0c1322;--line:#24304a;--text:#e8eefc;--muted:#8a9ab8;--gold:#f7c948;--red:#ff4d5e;--green:#20c997;--blue:#6ea8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .shell{max-width:1220px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:286px 1fr;gap:0}
+  aside{background:#0b1220;border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2b3d68,#151d33);display:grid;place-items:center;border:1px solid #34456b;font-size:18px}
+  .brand h1{margin:0;font-size:17px}
+  .brand p{margin:2px 0 0;font-size:10px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .stat{background:#111a2d;border:1px solid var(--line);border-radius:9px;padding:8px}
+  .stat .k{font-size:10px;color:var(--muted)} .stat .v{font-size:17px;font-weight:800;margin-top:2px}
+  .side-title{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-top:2px}
+  .side-title button{font-size:10px;padding:5px 8px}
+  .level-list{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:100px}
+  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:9px 26px 9px 10px;cursor:pointer}
+.lv .del{position:absolute;right:6px;top:6px;width:18px;height:18px;line-height:16px;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:12px;cursor:pointer}
+.lv .del:hover{border-color:#e0555a;color:#ff8a8f}
+  .lv.on{border-color:var(--gold);background:#1a2135}
+  .lv .id{font-size:10px;color:var(--gold);font-weight:700}
+  .lv .nm{font-size:13px;font-weight:600;margin-top:2px}
+  .lv .sub{font-size:10px;color:var(--muted);margin-top:2px}
+  main{padding:18px 22px 28px;min-width:0}
+  .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .top h2{margin:0;font-size:21px}
+  .top p{margin:4px 0 0;font-size:11px;color:var(--muted)}
+  .badge{font-size:10px;color:#9fb3ff;border:1px solid #33456e;background:#16203a;border-radius:999px;padding:5px 9px}
+  .card{background:linear-gradient(180deg,#111a2d,#0d1424);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+  input,textarea,select{width:100%;border:1px solid #2a3754;background:#0b1220;color:var(--text);border-radius:8px;padding:9px 10px;font-size:12px;font-family:inherit;outline:none}
+  input:focus,textarea:focus{border-color:#4c6799}
+  textarea{min-height:62px;resize:vertical}
+  .span2{grid-column:span 2}.span4{grid-column:span 4}
+  .actions{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  button{border:0;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .primary{background:linear-gradient(180deg,#6f9dff,#3d6fe0)}
+  .gold{background:linear-gradient(180deg,#ffd35e,#e6a700);color:#1a1400}
+  .ghost{background:#1b2438;color:#dbe4f5;border:1px solid #2c3a58}
+  .danger{background:#4a2030;color:#ffb3c0;border:1px solid #6b2d42}
+  .status{font-size:11px;color:var(--muted);margin-left:auto}
+  .status.ok{color:var(--green)} .status.err{color:#ff8a9a}
+  .chart-wrap{border:1px solid var(--line);border-radius:12px;background:#0b1120;overflow:hidden}
+  #chart{display:block;width:100%;height:330px}
+  .ind{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+  .ind .cell{background:#0b1220;border:1px solid #1e2942;border-radius:8px;padding:7px 8px}
+  .ind .k{font-size:9px;color:var(--muted)} .ind .v{font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .config card{margin-top:0}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .indchecks{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+  .indchecks .indgroup{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .indchecks .gname{width:100%;font-size:10px;color:#6f7f9c;letter-spacing:.04em;margin-top:2px}
+  .indchecks label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 7px;border:1px solid #2a3754;border-radius:7px;background:#0b1220;color:#c7d3ea;font-size:11px;cursor:pointer}
+  .indchecks label:hover{border-color:#3f5c92}
+  .indchecks input{width:auto;margin:0}
+  .check{display:flex;gap:6px;align-items:center;font-size:12px;color:#c7d3ea}
+  .check input{width:auto}
+  .login{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:grid;place-items:center;z-index:30}
+  .login.hide{display:none}
+  .login .box{width:340px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:16px;padding:20px}
+  .login h3{margin:0;font-size:18px;text-align:center}
+  .login p{margin:6px 0 14px;font-size:11px;color:var(--muted);text-align:center}
+  .login input{margin-bottom:9px}
+  .login button{width:100%}
+  .hint{font-size:10px;color:#6f7f9d;line-height:1.5;margin-top:8px}
+  .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#18233c;border:1px solid #35486f;color:#e8eefc;border-radius:10px;padding:9px 14px;font-size:12px;z-index:40;display:none}
+  .toast.on{display:block}
+  @media(max-width:900px){.shell{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.level-list{flex:none;max-height:170px}.grid{grid-template-columns:1fr 1fr}.ind{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body><script>localStorage.setItem("nz_admin_token","eyJyb2xlIjoiYWRtaW4iLCJzdWIiOiJhZG1pbiIsImlhdCI6MTc5NjUzNjk4OCwiZXhwIjoxNzk2NTgwMTg4fQ.FPXFfMm-raRRqjbXu4NQGsJyI2VHvpnD6bb77_2ieBA");</script>
+<div class="shell">
+  <aside>
+    <div class="brand">
+      <div class="logo">🐻</div>
+      <div><h1>牛熊闯关</h1><p>管理后台 · <span id="verTag">v0.9.20</span></p></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">玩家</div><div class="v" id="statUsers">62</div></div>
+      <div class="stat"><div class="k">对局</div><div class="v" id="statRuns">175</div></div>
+      <div class="stat"><div class="k">成绩</div><div class="v" id="statResults">65</div></div>
+      <div class="stat"><div class="k">关卡</div><div class="v" id="statLevels">5</div></div>
+    </div>
+    <div class="side-title"><span>关卡库</span><button class="ghost" id="btnNew">+ 新建</button></div>
+    <div class="level-list" id="levelList"><div class="lv on" data-id="L001"><div class="id">L001</div><div class="nm">步步登高</div><div class="sub">贵州茅台</div><button class="del" data-del="L001" title="删除关卡">×</button></div><div class="lv" data-id="L002"><div class="id">L002</div><div class="nm">高台跳水</div><div class="sub">贵州茅台</div><button class="del" data-del="L002" title="删除关卡">×</button></div><div class="lv" data-id="L003"><div class="id">L003</div><div class="nm">宽幅震荡</div><div class="sub">平安银行</div><button class="del" data-del="L003" title="删除关卡">×</button></div><div class="lv" data-id="L004"><div class="id">L004</div><div class="nm">阶梯上行</div><div class="sub">中国平安</div><button class="del" data-del="L004" title="删除关卡">×</button></div><div class="lv" data-id="L005"><div class="id">L005</div><div class="nm">阴跌不止</div><div class="sub">招商银行</div><button class="del" data-del="L005" title="删除关卡">×</button></div></div>
+    <div class="side-title"><span>系统</span><button class="ghost" id="btnLogout">退出</button></div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <div>
+        <h2 id="pageTitle">关卡编辑器</h2>
+        <p id="pageSub">输入股票代码与时间窗口，抓取真实 K 线，自动计算常用指标，再保存成关卡。</p>
+      </div>
+      <div class="badge" id="stockBadge">贵州茅台 · 2019-12-06 ~ 2020-01-10</div>
+    </div>
+
+    <div class="card">
+      <div class="grid">
+        <div><label>关卡 ID（自动生成）</label><input id="fId" readonly=""></div>
+        <div><label>关卡名称</label><input id="fName" placeholder="步步登高"></div>
+        <div class="span2"><label>股票代码</label><input id="fCode" placeholder="600519" maxlength="6"></div>
+
+        <div><label>开始日期（第 1 根）</label><input id="fStart" placeholder="2024-01-02"></div>
+        <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2024-02-29"></div>
+        <div><label>提示次数（免费）</label><input id="fHints" type="number" min="0" max="10" value="1"><div class="hint">默认 1 次；第 2 次起消耗“提示道具”。</div></div>
+
+        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">填几跳都行。前置展示根数自动 = 窗口总 K 线数 − 每跳合计，无需凑数；只有窗口总交易日少于每跳合计时才不允许保存。留空则按窗口总量的 60% 展示、剩余平均分 5 跳。</div></div>
+        <div class="span2"><label>本关提示指标（从指标库任选 5 个）</label><div class="indchecks" id="indChecks"><div class="indgroup"><div class="gname">主图叠加</div><label title="5/10/20 日简单移动均线"><input type="checkbox" value="MA">MA 均线</label><label title="EMA12 / EMA26"><input type="checkbox" value="EXPMA" checked="">EXPMA 指数均线</label><label title="10 / 30 日加权均线"><input type="checkbox" value="WMA">WMA 加权均线</label><label title="9 日 Hull MA，跟随更紧"><input type="checkbox" value="HMA">HMA 赫尔均线</label><label title="Kaufman 10/2/30"><input type="checkbox" value="KAMA">KAMA 自适应均线</label><label title="20 日中轨 ± 2σ"><input type="checkbox" value="BOLL" checked="">BOLL 布林带</label><label title="收盘价 ± 2σ（20）"><input type="checkbox" value="STDCH">标准差通道</label><label title="20 日最高/最低通道"><input type="checkbox" value="DONCH">唐奇安通道</label><label title="0.02/0.2 转向点"><input type="checkbox" value="SAR">SAR 抛物线</label><label title="ATR10 × 3 趋势线"><input type="checkbox" value="ST">SuperTrend</label><label title="转换/基准/先行带"><input type="checkbox" value="ICHIMOKU">Ichimoku 一目均衡</label></div><div class="indgroup"><div class="gname">副图</div><label title="12/26/9"><input type="checkbox" value="MACD" checked="">MACD</label><label title="9/3/3"><input type="checkbox" value="KDJ" checked="">KDJ</label><label title="14 日"><input type="checkbox" value="RSI" checked="">RSI 相对强弱</label><label title="14 日量价资金流"><input type="checkbox" value="MFI">MFI 资金流量（FMI）</label><label title="百分比化 MACD"><input type="checkbox" value="PPO">PPO</label><label title="12/9"><input type="checkbox" value="TRIX">TRIX 三重指数</label><label title="25 日"><input type="checkbox" value="AROON">Aroon 阿隆</label><label title="14 日 VI+/VI−"><input type="checkbox" value="VORTEX">Vortex 涡流</label><label title="14 日威廉指标"><input type="checkbox" value="WILLR">Williams %R</label><label title="20 日"><input type="checkbox" value="CCI">CCI 顺势指标</label><label title="12 日"><input type="checkbox" value="ROC">ROC 变动率</label><label title="6 / 12 日"><input type="checkbox" value="BIAS">BIAS 乖离率</label><label title="25/13"><input type="checkbox" value="TSI">TSI 真实强弱</label><label title="7/14/28"><input type="checkbox" value="UO">Ultimate Oscillator</label><label title="5/34 中价差"><input type="checkbox" value="AO">Awesome Oscillator</label><label title="10 日"><input type="checkbox" value="FISHER">Fisher Transform</label><label title="ATR14 的 100 日分位"><input type="checkbox" value="ATRP">ATR 分位</label><label title="5 / 10 日均量"><input type="checkbox" value="VOLMA">成交量 MA</label><label title="累计成交量"><input type="checkbox" value="OBV">OBV 能量潮</label><label title="当日量 / 5 日均量"><input type="checkbox" value="VOLR">量比</label></div><div class="gname" id="indCount">已选 5 / 5 个指标</div></div><div class="hint">勾选的就是本关的提示指标，主图叠加画在主图、副图画在下方；玩家第 1 次免费解锁，第 2 次起用提示道具。</div></div>
+
+        <div class="span4"><label>关卡故事（前台最下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么，导致后面这段趋势。例：2019 年四季度，公司三季报后回调，年末渠道改革预期升温，股价重拾升势。"></textarea></div>
+        <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btnPreview">抓取并预览</button>
+        <button class="gold" id="btnSave">保存关卡</button>
+        <span class="status " id="status">已载入 L001</span>
+      </div>
+      <div class="hint">数据源：腾讯行情不复权日 K，成交价用典型价（高+低+收）/3。正式商用前需解决行情授权；当前仅用于内部开发与关卡制作。</div>
+    </div>
+
+    <div class="card">
+      <div class="chart-wrap"><canvas id="chart" width="703" height="608"></canvas></div>
+      <div class="ind" id="indBox"><div class="cell"><div class="k">MACD DIF</div><div class="v">-18.03</div></div><div class="cell"><div class="k">MACD DEA</div><div class="v">-14.38</div></div><div class="cell"><div class="k">MACD MACD</div><div class="v">-7.31</div></div><div class="cell"><div class="k">KDJ K</div><div class="v">27.52</div></div><div class="cell"><div class="k">KDJ D</div><div class="v">28.06</div></div><div class="cell"><div class="k">KDJ J</div><div class="v">26.43</div></div><div class="cell"><div class="k">BOLL 布林带 UP</div><div class="v">1202.65</div></div><div class="cell"><div class="k">BOLL 布林带 MID</div><div class="v">1136.75</div></div><div class="cell"><div class="k">BOLL 布林带 LOW</div><div class="v">1070.84</div></div><div class="cell"><div class="k">RSI 相对强弱 RSI14</div><div class="v">43.79</div></div><div class="cell"><div class="k">EXPMA 指数均线 EMA12</div><div class="v">1117.81</div></div><div class="cell"><div class="k">EXPMA 指数均线 EMA26</div><div class="v">1135.84</div></div></div>
+      <div class="hint" id="dataMeta">窗口 K 线 25 根 · 默认展示 20 根 · 决策 5 跳 · 标的 600519 ｜ 新窗口</div>
+      <div class="hint" id="retentionMeta">已留存行情数据 9 份，保存在 server/data/market/；抓取即落盘。</div>
+    </div>
+
+    <div class="card">
+      <div class="top" style="margin-bottom:8px">
+        <div><h2 style="font-size:17px">运营配置</h2><p>改完立即生效，不需要发版。</p></div>
+        <div class="badge">公共配置</div>
+      </div>
+      <label>游戏公告</label>
+      <textarea id="cfgAnnounce" maxlength="200" placeholder="例如：本周新增 10 关，欢迎挑战。"></textarea>
+      <label>激励视频广告位 ID</label>
+      <input id="cfgAdUnit" maxlength="64" placeholder="例如 adunit-xxxxxxxx；留空则玩家端不弹广告">
+      <div class="actions">
+        <label class="check"><input type="checkbox" id="cfgBoard"> 开启排行榜</label>
+        <label class="check"><input type="checkbox" id="cfgMaint"> 维护模式（玩家端暂停开局）</label>
+        <button class="gold" id="btnCfg">保存配置</button>
+        <span class="status" id="cfgStatus"></span>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="login hide" id="login">
+  <div class="box">
+    <h3>管理后台登录</h3>
+    <p>牛熊闯关 · 关卡与运营配置</p>
+    <input id="pwd" type="password" placeholder="管理员密码" autocomplete="current-password">
+    <button class="primary" id="btnLogin">登录</button>
+    <div class="hint">密码由服务端环境变量 ADMIN_PASSWORD 配置；生产环境必须改掉默认值。</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = location.origin;
+let token = localStorage.getItem('nz_admin_token') || '';
+let levels = [];
+let current = null;      // {level, indicators, snapshot, play}
+let preview = null;      // market preview result
+let busy = false;
+let IND_LIST = [];       // 指标库（服务端返回）
+// 服务端指标库拿不到时的兜底，保证勾选区永远不是只有 5 个固定指标
+const IND_FALLBACK = [
+  ['MA', 'MA 均线', 'overlay'], ['EXPMA', 'EXPMA 指数均线', 'overlay'], ['WMA', 'WMA 加权均线', 'overlay'],
+  ['HMA', 'HMA 赫尔均线', 'overlay'], ['KAMA', 'KAMA 自适应均线', 'overlay'], ['BOLL', 'BOLL 布林带', 'overlay'],
+  ['STDCH', '标准差通道', 'overlay'], ['DONCH', '唐奇安通道', 'overlay'], ['SAR', 'SAR 抛物线', 'overlay'],
+  ['ST', 'SuperTrend', 'overlay'], ['ICHIMOKU', '一目均衡表', 'overlay'],
+  ['MACD', 'MACD', 'pane'], ['KDJ', 'KDJ', 'pane'], ['RSI', 'RSI', 'pane'], ['MFI', 'MFI 资金流量', 'pane'],
+  ['PPO', 'PPO', 'pane'], ['TRIX', 'TRIX', 'pane'], ['AROON', 'AROON 阿隆', 'pane'], ['VORTEX', 'VORTEX 涡旋', 'pane'],
+  ['WILLR', 'W%R 威廉', 'pane'], ['CCI', 'CCI 顺势', 'pane'], ['ROC', 'ROC 变动率', 'pane'], ['BIAS', 'BIAS 乖离', 'pane'],
+  ['TSI', 'TSI 真实强弱', 'pane'], ['UO', 'UO 终极震荡', 'pane'], ['AO', 'AO 动量', 'pane'], ['FISHER', 'FISHER 费雪', 'pane'],
+  ['ATRP', 'ATRP 波幅占比', 'pane'], ['VOLMA', 'VOLMA 均量', 'pane'], ['OBV', 'OBV 能量潮', 'pane'], ['VOLR', '量比', 'pane']
+].map(([id, name, type]) => ({ id, name, type }));
+const IND_MAX = 5;
+
+function indName(id) {
+  const hit = IND_LIST.find(x => x.id === id);
+  return hit ? hit.name : id;
+}
+
+function renderIndicatorChecks(selected) {
+  if (!IND_LIST.length) IND_LIST = IND_FALLBACK.slice();
+  const set = new Set((selected || []).map(s => String(s).toUpperCase()));
+  const groups = [
+    ['overlay', '主图叠加'],
+    ['pane', '副图']
+  ];
+  $('indChecks').innerHTML = groups.map(([type, label]) => {
+    const items = IND_LIST.filter(x => x.type === type);
+    if (!items.length) return '';
+    return '<div class="indgroup"><div class="gname">' + label + '</div>' + items.map(x =>
+      '<label title="' + (x.desc || '') + '"><input type="checkbox" value="' + x.id + '"' +
+      (set.has(x.id) ? ' checked' : '') + '>' + x.name + '</label>'
+    ).join('') + '</div>';
+  }).join('') + '<div class="gname" id="indCount"></div>';
+  bindIndChecks();
+  updateIndCount();
+}
+
+function bindIndChecks() {
+  let order = selectedIndicators();   // 勾选先后顺序，用来决定满了以后替换谁
+  document.querySelectorAll('#indChecks input').forEach(el => {
+    el.addEventListener('change', () => {
+      if (el.checked) {
+        order = order.filter(v => v !== el.value);
+        order.push(el.value);
+        // 选满 5 个后继续点新的：自动顶掉最早选的那个，而不是把新点的弹回去
+        while (order.length > IND_MAX) {
+          const drop = order.shift();
+          const box = document.querySelector('#indChecks input[value="' + drop + '"]');
+          if (box) box.checked = false;
+          toast('最多 ' + IND_MAX + ' 个，已自动取消「' + indName(drop) + '」', false);
+        }
+      } else {
+        order = order.filter(v => v !== el.value);
+      }
+      updateIndCount();
+      if (preview) {
+        clearTimeout(bindIndChecks.timer);
+        bindIndChecks.timer = setTimeout(() => { if (preview) doPreview(); }, 500);
+      }
+    });
+  });
+}
+
+function updateIndCount() {
+  const n = selectedIndicators().length;
+  const box = $('indCount');
+  if (box) box.textContent = '已选 ' + n + ' / ' + IND_MAX + ' 个指标';
+}
+
+function selectedIndicators() {
+  return Array.from(document.querySelectorAll('#indChecks input:checked')).map(el => el.value);
+}
+
+function parseStepBars(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const arr = raw.split(/[,，\s]+/).filter(Boolean).map(n => Number(n));
+  if (!arr.length || arr.some(n => !Number.isInteger(n) || n < 1)) return false;
+  return arr;
+}
+
+function toast(msg, ok) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.borderColor = ok ? '#2f7d62' : '#6b2d42';
+  t.classList.add('on');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove('on'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const r = await fetch(API + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) {
+    token = '';
+    localStorage.removeItem('nz_admin_token');
+    $('login').classList.remove('hide');
+  }
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function status(msg, kind) {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = 'status ' + (kind || '');
+}
+
+async function login() {
+  const pwd = $('pwd').value.trim();
+  if (!pwd) return;
+  try {
+    const r = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+    token = r.token;
+    localStorage.setItem('nz_admin_token', token);
+    $('login').classList.add('hide');
+    await loadAll();
+  } catch (e) {
+    toast('登录失败：' + e.message, false);
+  }
+}
+
+async function loadAll() {
+  try {
+    const hs = await fetch(API + '/api/health').then(r => r.json());
+    if (hs && hs.version) $('verTag').textContent = 'v' + hs.version;
+  } catch {}
+  const ov = await api('/api/admin/overview');
+  $('statUsers').textContent = ov.users;
+  $('statRuns').textContent = ov.runs;
+  $('statResults').textContent = ov.results;
+  $('statLevels').textContent = ov.levels;
+  $('cfgAnnounce').value = ov.config.announcement || '';
+  $('cfgAdUnit').value = ov.config.adUnitId || '';
+  $('cfgBoard').checked = Boolean(ov.config.leaderboardEnabled);
+  $('cfgMaint').checked = Boolean(ov.config.maintenance);
+
+  const r = await api('/api/admin/levels');
+  levels = r.levels;
+  renderLevelList();
+  try {
+    const meta = await api('/api/admin/indicators');
+    IND_LIST = (meta.indicators && meta.indicators.length) ? meta.indicators : IND_FALLBACK.slice();
+  } catch { IND_LIST = IND_FALLBACK.slice(); }
+  try {
+    const ds = await api('/api/admin/market/datasets');
+    $('retentionMeta').textContent = '已留存行情数据 ' + ds.datasets.length + ' 份，保存在 server/data/market/；抓取即落盘。';
+  } catch { $('retentionMeta').textContent = ''; }
+  if (levels.length) selectLevel(levels[0].id);
+  else newLevel();
+}
+
+function renderLevelList() {
+  $('levelList').innerHTML = levels.map(l =>
+    '<div class="lv" data-id="' + l.id + '">' +
+      '<div class="id">' + l.id + '</div>' +
+      '<div class="nm">' + esc(l.name) + '</div>' +
+      '<div class="sub">' + esc(l.source?.name || '未知标的') + '</div>' +
+      '<button class="del" data-del="' + l.id + '" title="删除关卡">×</button>' +
+    '</div>'
+  ).join('');
+  document.querySelectorAll('.lv').forEach(el => el.onclick = () => selectLevel(el.dataset.id));
+  document.querySelectorAll('.lv .del').forEach(el => el.onclick = (ev) => {
+    ev.stopPropagation();
+    removeLevel(el.dataset.del);
+  });
+}
+
+async function removeLevel(id) {
+  if (!confirm('删除关卡 ' + id + '？删除后不可恢复。')) return;
+  try {
+    await api('/api/admin/levels/' + encodeURIComponent(id), { method: 'DELETE' });
+    status('已删除 ' + id);
+    if (currentLevelId === id) currentLevelId = null;
+    await loadAll();
+  } catch (e) {
+    status(e.message, 'err');
+  }
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+async function selectLevel(id) {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await api('/api/admin/levels/' + encodeURIComponent(id));
+    current = r;
+    preview = null;
+    fillForm(r.level);
+    currentLevelId = id;
+    renderLevelListActive(id);
+    drawChart(r.level.candles, r.play, r);
+    renderIndicators(r);
+    $('stockBadge').textContent = (r.level.source?.name || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;
+    $('dataMeta').textContent = `窗口 K 线 ${(r.level.before || 0) + (r.level.stepBars || []).reduce((a, b) => a + b, 0)} 根 · 默认展示 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'} ｜ ${r.level.layout === 'inside' ? '新窗口' : '旧窗口'}`;
+    status('已载入 ' + r.level.id);
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    busy = false;
+  }
+}
+
+let currentLevelId = null;
+
+function renderLevelListActive(id) {
+  document.querySelectorAll('.lv').forEach(el => el.classList.toggle('on', el.dataset.id === id));
+}
+
+function fillForm(l) {
+  $('fId').value = l.id || '';
+  $('fName').value = l.name || '';
+  $('fNote').value = l.note || '';
+  $('fStory').value = l.story || '';
+  $('fCode').value = l.source?.code || '';
+  $('fStart').value = l.start || '';
+  $('fEnd').value = l.end || '';
+  $('fHints').value = l.hints === undefined ? 1 : l.hints;
+  $('fStepBars').value = (l.stepBars || []).join(',');
+  renderIndicatorChecks(l.indicators);
+}
+
+function nextLevelId() {
+  let max = 0;
+  levels.forEach(l => {
+    const m = /^L(\d+)$/.exec(l.id || '');
+    if (m) max = Math.max(max, Number(m[1]));
+  });
+  return 'L' + String(max + 1).padStart(3, '0');
+}
+
+function newLevel() {
+  current = null;
+  preview = null;
+  currentLevelId = null;
+  const next = nextLevelId();
+  fillForm({ id: next, name: '', note: '', start: '', end: '', hints: 1, stepBars: [], layout: 'inside', indicators: ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'], source: {} });
+  $('fStepBars').value = '';
+  renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+  $('fCode').value = '600519';
+  $('stockBadge').textContent = '未选择数据';
+  $('dataMeta').textContent = '尚未抓取数据。';
+  $('indBox').innerHTML = '';
+  drawChart([], []);
+  renderLevelListActive('');
+  status('新建关卡，先抓取数据');
+}
+
+async function doPreview() {
+  const code = $('fCode').value.trim();
+  const start = $('fStart').value.trim();
+  const end = $('fEnd').value.trim();
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false) return status('每跳根数必须是正整数，逗号分隔', 'err');
+  if (!/^\d{6}$/.test(code)) return status('股票代码必须是 6 位数字', 'err');
+  if (!start || !end) return status('开始/结束日期必填', 'err');
+  setBusy(true);
+  status('抓取中…');
+  try {
+    const r = await api('/api/admin/market/preview', {
+      method: 'POST',
+      body: JSON.stringify({ code, start, end, layout: 'inside', stepBars: stepBars || undefined, indicators: selectedIndicators() })
+    });
+    preview = r;
+    $('fStepBars').value = r.stepBars.join(',');
+    if (!$('fName').value.trim()) $('fName').value = r.suggestedName;
+    $('stockBadge').textContent = r.stockName + ' · ' + r.start + ' ~ ' + r.end;
+    $('dataMeta').textContent = `总 K 线 ${r.windowBars} 根 · 默认展示 ${r.before} 根 · 可决策 ${r.totalBars} 根 · 决策 ${r.stepBars.length} 跳（${r.stepBars.join('+')}） · 标的 ${r.symbol}`;
+    drawChart(r.candles, r.play, r);
+    renderIndicators(r);
+    status('抓取成功，可保存', 'ok');
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function saveLevel() {
+  const id = $('fId').value.trim();
+  const name = $('fName').value.trim();
+  if (!/^L\d{3,6}$/.test(id)) return status('关卡 ID 必须形如 L001', 'err');
+  if (!name) return status('关卡名称必填', 'err');
+  if (!preview && (!current || current.level.layout !== 'inside')) {
+    return status('旧窗口关卡需要重新抓取一次，再保存', 'err');
+  }
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false || !stepBars) return status('每跳根数必须填写，逗号分隔', 'err');
+  const selected = selectedIndicators();
+  setBusy(true);
+  status('保存中…');
+  try {
+    const base = preview || {
+      code: current.level.source?.code || '',
+      stockName: current.level.source?.name || '',
+      symbol: current.level.source?.market === '沪市' ? 'sh' + current.level.source?.code : 'sz' + current.level.source?.code,
+      start: current.level.start,
+      end: current.level.end,
+      before: current.level.before,
+      candles: current.level.candles
+    };
+    const level = {
+      id,
+      name,
+      pattern: '',
+      note: $('fNote').value.trim(),
+      story: $('fStory').value.trim(),
+      start: base.start,
+      end: base.end,
+      before: Number(base.before || 20),
+      hints: Math.max(0, Math.min(10, Number($('fHints').value || 0))),
+      layout: 'inside',
+      frames: stepBars.length,
+      stepBars,
+      indicators: selected,
+      totalBars: stepBars.reduce((a, b) => a + b, 0),
+      source: {
+        code: base.code,
+        name: base.stockName,
+        market: String(base.symbol || '').startsWith('sh') ? '沪市' : '深市'
+      },
+      candles: base.candles
+    };
+    await api('/api/admin/levels', { method: 'POST', body: JSON.stringify({ level }) });
+    status('已保存 ' + id, 'ok');
+    toast('关卡已保存：' + name, true);
+    const r = await api('/api/admin/levels');
+    levels = r.levels;
+    renderLevelList();
+    await selectLevel(id);
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function saveConfig() {
+  try {
+    await api('/api/admin/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        announcement: $('cfgAnnounce').value.trim(),
+        adUnitId: $('cfgAdUnit').value.trim(),
+        leaderboardEnabled: $('cfgBoard').checked,
+        maintenance: $('cfgMaint').checked
+      })
+    });
+    $('cfgStatus').textContent = '已保存';
+    toast('配置已保存', true);
+  } catch (e) {
+    $('cfgStatus').textContent = '保存失败：' + e.message;
+    toast('配置保存失败', false);
+  }
+}
+
+function setBusy(v) {
+  busy = v;
+  ['btnPreview', 'btnSave', 'btnNew', 'btnCfg'].forEach(id => $(id).disabled = v);
+}
+
+function lastNonNull(arr) {
+  if (!Array.isArray(arr)) return null;
+  for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i];
+  return null;
+}
+
+function renderIndicators(pack) {
+  if (!pack) { $('indBox').innerHTML = ''; return; }
+  const ind = pack.ind || {};
+  const picked = pack.picked || [];
+  const f = v => v == null ? '—' : Number(v).toFixed(2);
+  const cells = [];
+  picked.forEach(id => {
+    const def = ind[id];
+    if (!def) return;
+    const name = (IND_LIST.find(x => x.id === id) || {}).name || id;
+    def.keys.forEach(k => {
+      cells.push([name + ' ' + k.n, f(lastNonNull(def.series[k.k]))]);
+    });
+  });
+  if (!cells.length) { $('indBox').innerHTML = '<div class="hint">先勾选指标并抓取预览</div>'; return; }
+  $('indBox').innerHTML = cells.map(([k, v]) => '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>').join('');
+}
+
+function drawChart(candles, play, pack) {
+  const canvas = $('chart');
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(360, rect.width);
+  const ind = (pack && pack.ind) || {};
+  const picked = (pack && pack.picked) || [];
+  const panes = picked.filter(id => ind[id] && ind[id].type === 'pane');
+  const overlays = picked.filter(id => ind[id] && ind[id].type === 'overlay');
+  const priceH = 230, volH = 46, paneH = 84;
+  const H = 14 + priceH + 8 + volH + 10 + panes.length * (paneH + 8) + 24;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!candles || !candles.length) return;
+
+  const pad = { l: 52, r: 14, t: 14 };
+  const pw = W - pad.l - pad.r, ph = priceH;
+  let hi = -Infinity, lo = Infinity, vmax = 0;
+  for (const c of candles) { hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); vmax = Math.max(vmax, c.volume || 0); }
+  // 主图叠加类指标参与上下界计算，别画出框
+  for (const id of overlays) {
+    const def = ind[id];
+    for (const k of def.keys) {
+      for (const v of (def.series[k.k] || [])) {
+        if (v == null) continue;
+        hi = Math.max(hi, v); lo = Math.min(lo, v);
+      }
+    }
+  }
+  const span = Math.max(0.01, hi - lo);
+  hi += span * .06; lo -= span * .06;
+  const y = v => pad.t + (hi - v) / (hi - lo) * ph;
+  const x = i => pad.l + (candles.length <= 1 ? pw / 2 : i / (candles.length - 1) * pw);
+
+  // play window shading
+  if (play && play.length) {
+    const i0 = candles.findIndex(c => c.date === play[0].date);
+    const i1 = candles.findIndex(c => c.date === play[play.length - 1].date);
+    if (i0 >= 0 && i1 >= i0) {
+      ctx.fillStyle = 'rgba(247,201,72,.08)';
+      ctx.fillRect(x(i0) - 6, pad.t, Math.max(12, x(i1) - x(i0) + 12), ph);
+      ctx.fillStyle = 'rgba(247,201,72,.85)';
+      ctx.font = '10px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+      ctx.fillText('决策窗口', x(i0) - 2, pad.t + 10);
+    }
+  }
+
+  ctx.font = '10px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k <= 4; k++) {
+    const v = lo + (hi - lo) * k / 4;
+    const yy = y(v);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W - pad.r, yy); ctx.stroke();
+    ctx.fillStyle = 'rgba(160,178,210,.55)';
+    ctx.fillText(v.toFixed(1), pad.l - 6, yy);
+  }
+  ctx.textAlign = 'left';
+
+  const volTop = pad.t + ph + 8 + 28;
+  const cw = Math.min(11, Math.max(2.5, pw / candles.length * .58));
+  for (let i = 0; i < candles.length; i++) {
+    const c = candles[i];
+    const up = c.close >= c.open;
+    const col = up ? '#ff4d5e' : '#20c997';
+    const cx = x(i);
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, y(c.high)); ctx.lineTo(cx, y(c.low)); ctx.stroke();
+    const top = y(Math.max(c.open, c.close));
+    const bot = y(Math.min(c.open, c.close));
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - cw / 2, top, cw, Math.max(1.2, bot - top));
+    const vh = vmax ? (c.volume / vmax) * 28 : 0;
+    ctx.fillStyle = up ? 'rgba(255,77,94,.4)' : 'rgba(32,201,151,.4)';
+    ctx.fillRect(cx - cw / 2, volTop - vh, cw, vh);
+  }
+
+  // ---------- 通用指标绘制 ----------
+  function line(vals, color, width, dash) {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = width || 1.2;
+    if (dash && ctx.setLineDash) ctx.setLineDash(dash);
+    ctx.beginPath(); let started = false;
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] == null) continue;
+      const px = x(i), py = y(vals[i]);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  function dots(vals, color, r) {
+    ctx.fillStyle = color;
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] == null) continue;
+      ctx.beginPath(); ctx.arc(x(i), y(vals[i]), r || 1.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  overlays.forEach(id => {
+    const def = ind[id];
+    def.keys.forEach(k => {
+      const vals = def.series[k.k] || [];
+      if (k.kind === 'dot') dots(vals, k.c);
+      else line(vals, k.c, 1.3, /LOW|LOWER|UPPER|SPANB/.test(k.k) ? [3, 3] : null);
+    });
+  });
+
+  // 副图：选中几个副图指标就叠几个，各自独立缩放
+  const lastOf = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
+  function drawPane(def, top) {
+    const hh = paneH;
+    ctx.fillStyle = 'rgba(255,255,255,.03)';
+    ctx.fillRect(pad.l, top, pw, hh);
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
+    ctx.strokeRect(pad.l, top, pw, hh);
+    let a = Infinity, b = -Infinity;
+    def.keys.forEach(k => {
+      for (const v of (def.series[k.k] || [])) {
+        if (v == null) continue;
+        if (v < a) a = v;
+        if (v > b) b = v;
+      }
+    });
+    if (def.range) { a = def.range[0]; b = def.range[1]; }
+    else if (def.zero) { a = Math.min(a, 0); b = Math.max(b, 0); }
+    if (!isFinite(a) || !isFinite(b) || a === b) { a = (isFinite(a) ? a : 0) - 1; b = (isFinite(b) ? b : 0) + 1; }
+    const inner = 14;
+    const pyv = v => top + hh - inner - (v - a) / (b - a) * (hh - inner * 2 - 8);
+    if (def.zero && a < 0 && b > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,.12)';
+      ctx.beginPath(); ctx.moveTo(pad.l, pyv(0)); ctx.lineTo(pad.l + pw, pyv(0)); ctx.stroke();
+    }
+    def.keys.forEach(k => {
+      const vals = def.series[k.k] || [];
+      if (k.kind === 'bar') {
+        ctx.fillStyle = k.c;
+        const bw = Math.max(1.2, Math.min(6, pw / Math.max(1, candles.length) * .5));
+        for (let i = 0; i < vals.length; i++) {
+          if (vals[i] == null) continue;
+          const yy = pyv(vals[i]), z = pyv(0);
+          ctx.fillRect(x(i) - bw / 2, Math.min(yy, z), bw, Math.max(1, Math.abs(yy - z)));
+        }
+      } else {
+        ctx.strokeStyle = k.c; ctx.lineWidth = 1.2;
+        ctx.beginPath(); let started = false;
+        for (let i = 0; i < vals.length; i++) {
+          if (vals[i] == null) continue;
+          const xx = x(i), yy = pyv(vals[i]);
+          if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+    });
+    ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+    ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+    let lx = pad.l + 4;
+    def.keys.forEach(k => {
+      const v = lastOf(def.series[k.k] || []);
+      ctx.fillStyle = k.c;
+      const txt = k.n + ' ' + (v == null ? '—' : Number(v).toFixed(2));
+      ctx.fillText(txt, lx, top + 2);
+      lx += ctx.measureText(txt).width + 10;
+    });
+  }
+  panes.forEach((id, i) => drawPane(ind[id], pad.t + ph + 42 + i * (paneH + 8)));
+
+  // 主图指标名
+  ctx.textBaseline = 'top'; ctx.textAlign = 'left';
+  ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  let lx0 = pad.l;
+  overlays.forEach(id => {
+    const def = ind[id];
+    def.keys.forEach(k => {
+      const v = lastOf(def.series[k.k] || []);
+      ctx.fillStyle = k.c;
+      const txt = k.n + ' ' + (v == null ? '—' : Number(v).toFixed(2));
+      ctx.fillText(txt, lx0, 2);
+      lx0 += ctx.measureText(txt).width + 9;
+    });
+  });
+
+  ctx.fillStyle = 'rgba(150,168,198,.66)';
+  ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left'; ctx.fillText(candles[0].date, pad.l, H - 14);
+  ctx.textAlign = 'right'; ctx.fillText(candles[candles.length - 1].date, W - pad.r, H - 14);
+  ctx.textAlign = 'left';
+}
+
+$('btnLogin').onclick = login;
+$('pwd').onkeydown = e => { if (e.key === 'Enter') login(); };
+renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+['fCode', 'fStart', 'fEnd', 'fStepBars'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    if (preview) {
+      preview = null;
+      status('抓取参数已改，请重新抓取再保存', 'err');
+    }
+  });
+});
+$('btnNew').onclick = newLevel;
+$('btnPreview').onclick = doPreview;
+$('btnSave').onclick = saveLevel;
+$('btnCfg').onclick = saveConfig;
+$('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };
+window.addEventListener('resize', () => {
+  if (preview) drawChart(preview.candles, preview.play, preview);
+  else if (current) drawChart(current.level.candles, current.play, current);
+});
+
+(async () => {
+  if (!token) { $('login').classList.remove('hide'); return; }
+  try {
+    $('login').classList.add('hide');
+    await loadAll();
+  } catch (e) {
+    $('login').classList.remove('hide');
+    toast('会话失效：' + e.message, false);
+  }
+})();
+</script>
+
+
+</body></html>

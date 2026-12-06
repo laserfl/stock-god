@@ -115,10 +115,11 @@ function sliceWindowInside(candles, start, end, stepBars, historyBars) {
     bars = normalizeStepBars(stepBars, windowBars);
     if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
     const total = bars.reduce((x, y) => x + y, 0);
-    beforeN = windowBars - total;
-    if (beforeN < MIN_BEFORE) {
-      throw Object.assign(new Error(`每跳 K 线根数之和 ${total} 根几乎占满窗口（总 ${windowBars} 根），至少要留 ${MIN_BEFORE} 根做前置展示`), { status: 400 });
+    // 自适应：前置展示根数 = 窗口总根数 − 每跳合计；只有窗口 K 线数不够闯关区才报错
+    if (windowBars <= total) {
+      throw Object.assign(new Error(`时间窗口只有 ${windowBars} 根 K 线，少于闯关区需要的 ${total} 根（每跳合计），请把日期范围拉长`), { status: 400 });
     }
+    beforeN = windowBars - total;
   } else {
     const want = Number(historyBars) > 0 ? Math.floor(Number(historyBars)) : Math.round(windowBars * 0.6);
     beforeN = Math.min(Math.max(MIN_BEFORE, want), Math.max(MIN_BEFORE, windowBars - MIN_BEFORE));

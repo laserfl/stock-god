@@ -1,0 +1,3635 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>牛熊闯关 V1.0 源程序</title><style>
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+    .page {
+      width: 210mm; height: 297mm; padding: 11mm 11mm 9mm;
+      page-break-after: always; overflow: hidden; position: relative;
+      font-family: "Microsoft YaHei", "Microsoft YaHei UI", sans-serif;
+    }
+    .page:last-child { page-break-after: auto; }
+    .hdr {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 8pt; color: #222; border-bottom: 0.6pt solid #666;
+      padding-bottom: 1.8mm; margin-bottom: 2.8mm;
+    }
+    .hdr .name { font-weight: 600; letter-spacing: 0.3pt; }
+    .hdr .pno { font-size: 7.6pt; color: #333; }
+    .code {
+      font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+      font-size: 6.55pt; line-height: 4.28mm; color: #111;
+      white-space: pre-wrap; word-break: break-all;
+    }
+    .foot {
+      position: absolute; left: 11mm; right: 11mm; bottom: 5.5mm;
+      display: flex; justify-content: space-between;
+      font-size: 6.8pt; color: #777;
+    }
+  </style></head><body>
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 1 页 / 共 60 页</span>
+      </div>
+      <div class="code">// ===== 文件：douyin-game/game.js =====
+/**
+ * 牛熊闯关 · 抖音原生小游戏
+ * 设计分辨率按手机逻辑像素绘制；真机 Canvas 用 dpr 放大。
+ * 依赖：抖音小游戏基础库 tt.createCanvas / tt.login / tt.request / tt.onTouchStart
+ */
+const CONFIG = require('./config');
+const IND = require('./indicators');
+
+const canvas = tt.createCanvas();
+const ctx = canvas.getContext('2d');
+const sys = tt.getSystemInfoSync();
+
+// 侧边栏复访：必须在 game.js 运行阶段同步监听 onShow。
+const SIDEBAR_SCENES = ['021036', '101036', '181036', '261036'];
+let game = null;
+let latestShow = null;
+
+function isSidebarLaunch(op) {
+  if (!op) return false;
+  if (op.location === 'sidebar_card') return true;
+  return SIDEBAR_SCENES.indexOf(String(op.scene || '')) &gt;= 0;
+}
+
+// 独立成顶层函数，确保审核预检能直接识别 tt.navigateToScene 调用。
+function navigateToSidebarScene(onFail) {
+  tt.navigateToScene({ scene: 'sidebar', success: function () {}, fail: onFail });
+}
+
+tt.onShow(op =&gt; {
+  latestShow = op || {};
+  if (game &amp;&amp; game.onAppShow) game.onAppShow(latestShow);
+});
+
+const C = {
+  bg0: '#080c18', bg1: '#111a2f', card: '#11182b', card2: '#0d1424',
+  line: '#24304a', text: '#e8eefc', muted: '#8a9ab8', dim: '#5f6f8d',
+  red: '#ff4d5e', green: '#20c997', gold: '#f7c948', blue: '#6ea8ff',
+  white: '#ffffff'
+};
+
+function getStorage(key, fallback) {
+  try {
+    const v = tt.getStorageSync(key);
+    return v === '' || v === undefined || v === null ? fallback : v;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+function setStorage(key, value) {
+  try { tt.setStorageSync(key, value); } catch (e) {}
+}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 2 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
+function fmt(n, d) { return Number(n || 0).toFixed(d === undefined ? 2 : d); }
+function localDayKey() {
+  const d = new Date();
+  const p = n =&gt; String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
+
+class Game {
+  constructor() {
+    this.W = sys.windowWidth || 375;
+    this.H = sys.windowHeight || 667;
+    this.dpr = clamp(sys.pixelRatio || 1, 1, 3);
+    canvas.width = Math.round(this.W * this.dpr);
+    canvas.height = Math.round(this.H * this.dpr);
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+    this.token = getStorage('nz_token', '');
+    this.cfg = { gameName: CONFIG.GAME_NAME, announcement: '' };
+    this.levels = [];
+    this.level = null;
+    this.levelIndex = 0;
+    this.state = null;
+    this.busy = true;
+    this.loadingText = '正在进入市场…';
+    this.error = '';
+    this.result = null;
+    this.log = '正在连接服务器…';
+    this.hit = {};
+    this.sidebar = {
+      available: false,
+      checked: false,
+      fromSidebar: false,
+      show: false,
+      busy: false,
+      claimed: getStorage('nz_sidebar_claim_day', '') === localDayKey(),
+      claimDay: getStorage('nz_sidebar_claim_day', ''),
+      msg: ''
+    };
+
+    tt.onTouchStart(e =&gt; {
+      const t = (e.touches &amp;&amp; e.touches[0]) || (e.changedTouches &amp;&amp; e.changedTouches[0]);
+      if (!t) return;
+      this.onTap(Number(t.clientX), Number(t.clientY));
+    });
+
+    if (latestShow) this.onAppShow(latestShow);
+    this.checkSidebar();
+    this.boot();
+  }
+
+  // ---------- 侧边栏复访（平台必接） ----------</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 3 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+  checkSidebar() {
+    if (typeof tt.checkScene !== 'function') {
+      this.sidebar.checked = true;
+      return;
+    }
+    try {
+      tt.checkScene({
+        scene: 'sidebar',
+        success: res =&gt; {
+          this.sidebar.checked = true;
+          this.sidebar.available = !!(res &amp;&amp; res.isExist);
+          if (this.sidebar.fromSidebar &amp;&amp; this.sidebar.available &amp;&amp; !this.sidebar.claimed) {
+            this.sidebar.show = true;
+          }
+          this.draw();
+        },
+        fail: () =&gt; {
+          this.sidebar.checked = true;
+          this.sidebar.available = false;
+          this.draw();
+        }
+      });
+    } catch (e) {
+      this.sidebar.checked = true;
+      this.sidebar.available = false;
+    }
+  }
+
+  onAppShow(op) {
+    this.sidebar.fromSidebar = isSidebarLaunch(op);
+    this.sidebar.msg = '';
+    if (this.sidebar.fromSidebar &amp;&amp; this.sidebar.available &amp;&amp; !this.sidebar.claimed) {
+      this.sidebar.show = true;
+    }
+    if (this.state) this.draw();
+  }
+
+  openSidebar() {
+    this.sidebar.msg = '';
+    this.sidebar.show = true;
+    this.draw();
+  }
+
+  goSidebar() {
+    this.sidebar.show = false;
+    this.sidebar.msg = '';
+    this.draw();
+    if (typeof tt.navigateToScene !== 'function') {
+      this.sidebar.msg = '当前版本不支持侧边栏，请升级抖音';
+      this.sidebar.show = true;
+      this.draw();
+      return;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 4 页 / 共 60 页</span>
+      </div>
+      <div class="code">    }
+    try {
+      navigateToSidebarScene(() =&gt; {
+        this.sidebar.msg = '跳转失败，请从抖音首页侧边栏进入';
+        this.sidebar.show = true;
+        this.draw();
+      });
+    } catch (e) {
+      this.sidebar.msg = '跳转失败，请从抖音首页侧边栏进入';
+      this.sidebar.show = true;
+      this.draw();
+    }
+  }
+
+  claimSidebar() {
+    if (this.sidebar.busy || this.sidebar.claimed) return;
+    if (!this.sidebar.fromSidebar) return this.goSidebar();
+    this.sidebar.busy = true;
+    this.sidebar.msg = '正在领取…';
+    this.draw();
+    this.request('/api/sidebar/reward', { method: 'POST' }).then(r =&gt; {
+      this.sidebar.busy = false;
+      this.sidebar.claimed = true;
+      this.sidebar.claimDay = localDayKey();
+      setStorage('nz_sidebar_claim_day', this.sidebar.claimDay);
+      if (this.state &amp;&amp; r.items) this.state.items = r.items;
+      this.sidebar.msg = r.already ? '今天已经领过了，明天再来' : '已领取提示道具 ×1';
+      this.sidebar.show = true;
+      this.draw();
+    }).catch(e =&gt; {
+      this.sidebar.busy = false;
+      this.sidebar.msg = (e &amp;&amp; e.message) || '领取失败，请稍后再试';
+      this.sidebar.show = true;
+      this.draw();
+    });
+  }
+
+  // ---------- network ----------
+
+  request(path, opts) {
+    const o = opts || {};
+    const method = o.method || 'GET';
+    const data = o.data || {};
+    const auth = o.auth !== false;
+    return new Promise((resolve, reject) =&gt; {
+      const header = { 'content-type': 'application/json' };
+      if (auth &amp;&amp; this.token) header.Authorization = 'Bearer ' + this.token;
+      tt.request({
+        url: CONFIG.API_BASE + path,
+        method,
+        data,
+        header,
+        dataType: 'json',</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 5 页 / 共 60 页</span>
+      </div>
+      <div class="code">        success: res =&gt; {
+          let body = res.data;
+          if (typeof body === 'string') {
+            try { body = JSON.parse(body); } catch (e) { body = {}; }
+          }
+          if (res.statusCode &gt;= 200 &amp;&amp; res.statusCode &lt; 300) return resolve(body || {});
+          const err = new Error((body &amp;&amp; body.error) || ('HTTP ' + res.statusCode));
+          err.status = res.statusCode;
+          reject(err);
+        },
+        fail: err =&gt; reject(new Error((err &amp;&amp; err.errMsg) || '网络请求失败'))
+      });
+    });
+  }
+
+  login() {
+    return new Promise((resolve, reject) =&gt; {
+      tt.login({
+        success: res =&gt; {
+          if (!res.code) return reject(new Error('tt.login 未返回 code'));
+          resolve(res.code);
+        },
+        fail: err =&gt; reject(new Error((err &amp;&amp; err.errMsg) || '抖音登录失败'))
+      });
+    }).then(code =&gt; this.request('/api/login', {
+      method: 'POST',
+      data: { code },
+      auth: false
+    })).then(r =&gt; {
+      if (!r.token) throw new Error('服务端未返回 token');
+      this.token = r.token;
+      setStorage('nz_token', r.token);
+    });
+  }
+
+  async boot() {
+    this.busy = true;
+    this.error = '';
+    this.result = null;
+    this.loadingText = '正在进入市场…';
+    this.draw();
+    try {
+      await this.login();
+      this.cfg = await this.request('/api/config', { auth: false });
+      const list = await this.request('/api/levels');
+      this.levels = list.levels || [];
+      if (!this.levels.length) throw new Error('关卡库为空');
+      const firstUnplayed = this.levels.find(l =&gt; !l.bestStars) || this.levels[0];
+      this.levelIndex = Math.max(0, this.levels.findIndex(l =&gt; l.id === firstUnplayed.id));
+      await this.startLevel(firstUnplayed.id);
+    } catch (e) {
+      this.error = e.message || '进入失败';
+      this.busy = false;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 6 页 / 共 60 页</span>
+      </div>
+      <div class="code">      this.draw();
+    }
+  }
+
+  async startLevel(levelId) {
+    this.busy = true;
+    this.result = null;
+    this.state = null;
+    this.log = '加载关卡…';
+    this.draw();
+    try {
+      const r = await this.request('/api/run/start', {
+        method: 'POST',
+        data: { levelId }
+      });
+      this.level = r.level;
+      this.state = {
+        runId: r.runId,
+        level: r.level,
+        history: r.history || [],
+        historyN: (r.history || []).length,
+        visible: (r.history || []).concat(r.group || [r.candle]),
+        group: r.group || [r.candle],
+        frame: r.frame || 1,
+        totalFrames: r.totalFrames || 5,
+        stepBars: r.stepBars || [1, 1, 1, 1, 1],
+        totalBars: r.totalBars || (r.group || []).length,
+        hints: r.hints === undefined ? 1 : r.hints,
+        items: r.items || { hint: 1, undo: 1, replay: 1 },
+        unlocked: r.unlocked || [],
+        activeIndicator: '',
+        optional: (r.level &amp;&amp; r.level.indicators) || [],
+        portfolio: r.portfolio,
+        result: null
+      };
+      this.levelIndex = Math.max(0, this.levels.findIndex(l =&gt; l.id === r.level.id));
+      this.log = '第 1 跳：看这 ' + (r.group || []).length + ' 根 K 线，决定买、卖，还是跳过。';
+      this.busy = false;
+      this.draw();
+    } catch (e) {
+      this.error = e.message || '关卡加载失败';
+      this.busy = false;
+      this.draw();
+    }
+  }
+
+  act(action) {
+    if (this.busy || !this.state || this.result) return;
+    this.busy = true;
+    const frame = this.state.frame;
+    this.request('/api/run/step', {
+      method: 'POST',
+      data: { runId: this.state.runId, frame, action }</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 7 页 / 共 60 页</span>
+      </div>
+      <div class="code">    }).then(r =&gt; {
+      if (r.done) {
+        this.result = r.result;
+        this.state.result = r.result;
+        this.state.visible = this.state.history.concat(r.result.play || []);
+        this.state.portfolio = { equity: r.result.equity, returnPct: r.result.returnPct, shares: 0, price: 0 };
+        this.state.frame = this.state.totalFrames;
+        this.log = '本局结束。';
+      } else {
+        this.state.frame = r.frame;
+        this.state.portfolio = r.portfolio;
+        const group = r.group || (r.candle ? [r.candle] : []);
+        if (group.length) this.state.visible = this.state.visible.concat(group);
+        const name = { buy: '买入', sell: '卖出', skip: '跳过' }[action] || action;
+        const last = this.state.visible[this.state.visible.length - 1];
+        this.log = '第 ' + (r.frame - 1) + ' 跳：' + name + ' @ ' + fmt(last.close) +
+          '，总资产 ' + fmt(r.portfolio.equity);
+      }
+    }).catch(e =&gt; {
+      this.log = '操作失败：' + (e.message || '未知错误');
+    }).then(() =&gt; {
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  unlockIndicator(name) {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    if (!(st.optional || []).includes(name)) return;
+    if (st.unlocked.includes(name)) {
+      st.activeIndicator = name;
+      this.log = '已切换指标：' + name;
+      this.draw();
+      return;
+    }
+    this.busy = true;
+    this.log = '正在解锁 ' + name + '…';
+    this.draw();
+    this.request('/api/run/hint', {
+      method: 'POST',
+      data: { runId: st.runId, indicator: name }
+    }).then(r =&gt; {
+      st.hints = r.hints;
+      st.items = r.items || st.items;
+      st.unlocked = r.unlocked || st.unlocked.concat(name);
+      st.activeIndicator = name;
+      this.log = (r.source === 'free' ? '用掉本局免费提示，' : '消耗 1 个提示道具，') + '解锁 ' + name + '。';
+    }).catch(e =&gt; {
+      this.log = e.status === 409 ? '提示次数和提示道具都不足。' : ('解锁失败：' + (e.message || '未知错误'));
+    }).then(() =&gt; {
+      this.busy = false;
+      this.draw();</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 8 页 / 共 60 页</span>
+      </div>
+      <div class="code">    });
+  }
+
+  undoAction() {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    this.busy = true;
+    this.log = '正在反悔…';
+    this.draw();
+    this.request('/api/run/undo', {
+      method: 'POST',
+      data: { runId: st.runId }
+    }).then(r =&gt; {
+      st.frame = r.frame;
+      st.visible = st.history.concat(r.visiblePlay || []);
+      st.portfolio = r.portfolio;
+      st.hints = r.hints;
+      st.unlocked = r.unlocked || st.unlocked;
+      st.items = r.items || st.items;
+      this.log = '已反悔，回到第 ' + r.frame + ' 跳。';
+    }).catch(e =&gt; {
+      this.log = e.status === 409 ? (e.message || '反悔道具不足') : ('反悔失败：' + (e.message || '未知错误'));
+    }).then(() =&gt; {
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  replayLevel() {
+    if (this.busy || !this.state || this.result) return;
+    const st = this.state;
+    if (!st.items || st.items.replay &lt;= 0) {
+      this.log = '重演道具不足，后续可通过看广告获取。';
+      this.draw();
+      return;
+    }
+    this.busy = true;
+    this.log = '正在重演本关…';
+    this.draw();
+    this.request('/api/run/item', {
+      method: 'POST',
+      data: { runId: st.runId, item: 'replay' }
+    }).then(() =&gt; {
+      this.startLevel(st.level.id);
+    }).catch(e =&gt; {
+      this.log = e.status === 409 ? (e.message || '重演道具不足') : ('重演失败：' + (e.message || '未知错误'));
+      this.busy = false;
+      this.draw();
+    });
+  }
+
+  useHintItem() {
+    if (this.busy || !this.state || this.result) return;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 9 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const st = this.state;
+    const locked = (st.optional || []).filter(name =&gt; !st.unlocked.includes(name));
+    if (!locked.length) {
+      this.log = '可选指标都已解锁。';
+      this.draw();
+      return;
+    }
+    this.unlockIndicator(locked[0]);
+  }
+
+  // ---------- drawing helpers ----------
+
+  roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  fillRound(x, y, w, h, r, color) {
+    ctx.fillStyle = color;
+    this.roundRect(x, y, w, h, r);
+    ctx.fill();
+  }
+
+  strokeRound(x, y, w, h, r, color, lineWidth) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth || 1;
+    this.roundRect(x, y, w, h, r);
+    ctx.stroke();
+  }
+
+  text(str, x, y, size, color, align, weight) {
+    ctx.fillStyle = color || C.text;
+    ctx.font = (weight || 'normal') + ' ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.textAlign = align || 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(String(str), x, y);
+  }
+
+  wrap(str, maxWidth, size) {
+    const chars = Array.from(String(str || ''));
+    const lines = [];
+    let line = '';
+    ctx.font = 'normal ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    for (const ch of chars) {
+      const test = line + ch;
+      if (ctx.measureText(test).width &gt; maxWidth &amp;&amp; line) {
+        lines.push(line);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 10 页 / 共 60 页</span>
+      </div>
+      <div class="code">        line = ch;
+      } else {
+        line = test;
+      }
+    }
+    if (line) lines.push(line);
+    return lines;
+  }
+
+  draw() {
+    const W = this.W, H = this.H;
+    ctx.clearRect(0, 0, W, H);
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#17213a');
+    g.addColorStop(0.45, C.bg0);
+    g.addColorStop(1, '#070a13');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    this.hit = {};
+    this.drawHeader();
+
+    let y = 58;
+    if (this.cfg.announcement) {
+      const lines = this.wrap(this.cfg.announcement, W - 54, 12).slice(0, 2);
+      const h = lines.length * 17 + 14;
+      this.fillRound(14, y, W - 28, h, 10, '#1b2033');
+      this.strokeRound(14, y, W - 28, h, 10, '#2b3552');
+      lines.forEach((l, i) =&gt; this.text(l, 26, y + 7 + i * 17, 12, '#c7d3ea'));
+      y += h + 9;
+    }
+
+    this.drawLevel(y);
+    y += 48;
+
+    const chartH = Math.min(330, Math.max(230, H - 96 - y - 167));
+    this.drawChartPro(14, y, W - 28, chartH);
+    this.drawActionPad(14, y, W - 28, chartH);
+    y += chartH + 4;
+    this.drawIndicatorBar(y);
+    y += 38;
+    this.drawDots(y);
+    y += 22;
+
+    this.drawStats(y);
+    y += 49;
+    this.drawItemDock(y);
+    y += 54;
+
+    const logY = Math.min(y, H - 96);
+    this.drawLog(logY);
+    this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 22, 10, C.dim, 'center');
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 11 页 / 共 60 页</span>
+      </div>
+      <div class="code">    if (this.result) this.drawResult();
+    if (this.error) this.drawError();
+    if (this.busy &amp;&amp; !this.state &amp;&amp; !this.error) this.drawLoading();
+    if (this.sidebar &amp;&amp; this.sidebar.show) this.drawSidebar();
+  }
+
+  drawHeader() {
+    const W = this.W;
+    this.fillRound(14, 12, 34, 34, 10, '#202b49');
+    this.strokeRound(14, 12, 34, 34, 10, '#34456b');
+    this.text('🐻', 22, 18, 18, C.white);
+    this.text(CONFIG.GAME_NAME, 56, 13, 19, C.text, 'left', 'bold');
+    this.text('看历史 K 线 · 做 ' + (this.state ? this.state.totalFrames : 5) + ' 跳决策', 56, 36, 11, C.muted);
+    const hints = this.state ? this.state.hints : 1;
+    const label = this.cfg.maintenance ? '维护中' : ('提示 ' + hints);
+    const pw = 52;
+    this.fillRound(W - 14 - pw, 18, pw, 23, 11, '#16203a');
+    this.strokeRound(W - 14 - pw, 18, pw, 23, 11, '#33456e');
+    this.text(label, W - 14 - pw / 2, 24, 10, '#9fb3ff', 'center', 'bold');
+
+    if (this.sidebar &amp;&amp; this.sidebar.available) {
+      const bw = 64;
+      const bx = W - 14 - pw - 8 - bw;
+      const active = this.sidebar.fromSidebar &amp;&amp; !this.sidebar.claimed;
+      this.fillRound(bx, 18, bw, 23, 11, active ? '#4a3608' : '#1a2438');
+      this.strokeRound(bx, 18, bw, 23, 11, active ? '#f7c948' : '#33456e');
+      this.text(this.sidebar.claimed ? '已领取' : (active ? '领奖励' : '入口有奖'), bx + bw / 2, 24, 10, active ? C.gold : '#9fb3ff', 'center', 'bold');
+      this.hit.sidebar = { x: bx, y: 18, w: bw, h: 23 };
+    }
+  }
+
+  drawLevel(y) {
+    const W = this.W;
+    const lv = this.state &amp;&amp; this.state.level ? this.state.level : (this.levels[this.levelIndex] || null);
+    const name = lv ? (lv.name || '') : '加载中';
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + name, 15, y, 17, C.text, 'left', 'bold');
+    const meta = this.state
+      ? ('默认展示 ' + this.state.historyN + ' 根 · 决策 ' + this.state.totalFrames + ' 跳')
+      : '正在准备历史行情';
+    this.text(meta, 15, y + 27, 10, C.muted);
+  }
+
+  // ---------- 新版图表：3D K 线 + 指标副图 + 成交量 ----------
+
+  drawChartPro(x, y, w, h) {
+    this.fillRound(x, y, w, h, 13, '#0b1220');
+    this.strokeRound(x, y, w, h, 13, '#22304c');
+    const cs = this.state ? this.state.visible : [];
+    if (!cs.length) {
+      this.text('行情加载中…', x + w / 2, y + h / 2 - 8, 12, C.muted, 'center');
+      return;
+    }
+    const n = cs.length;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 12 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const histN = this.state.historyN || 0;
+    const active = this.state.activeIndicator || '';
+    const hasPane = ['MACD', 'KDJ', 'RSI'].includes(active);
+    const topH = 20, volH = 46, paneH = 54, gap = 4, paneFoot = 6;
+    const volTop = y + h - 12 - volH;
+    const mainTop = y + topH;
+    const mainH = volTop - (hasPane ? paneH + gap + paneFoot : gap) - mainTop;
+    const mainBot = mainTop + mainH;
+    this.chartMainBottom = mainBot;
+    const paneTop = mainBot + gap;
+    const padL = 40, padR = 8;
+    const pw = w - padL - padR;
+    const all = IND.computeAll(cs);
+
+    let hi = -Infinity, lo = Infinity, vmax = 0;
+    for (const c of cs) {
+      hi = Math.max(hi, c.high); lo = Math.min(lo, c.low);
+      vmax = Math.max(vmax, c.volume || 0);
+    }
+    if (active === 'BOLL') {
+      for (const v of all.boll.up.concat(all.boll.low)) {
+        if (v == null) continue;
+        hi = Math.max(hi, v); lo = Math.min(lo, v);
+      }
+    }
+    const span = Math.max(0.01, hi - lo);
+    hi += span * 0.07; lo -= span * 0.07;
+    const py = v =&gt; mainTop + (hi - v) / (hi - lo) * mainH;
+    const px = i =&gt; x + padL + (n &lt;= 1 ? pw / 2 : i / (n - 1) * pw);
+    const cw = Math.max(4, Math.min(13, pw / Math.max(1, n) * 0.7));
+
+    // 图表顶部：日线与均线图例
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    this.text('日线 · 历史', x + 12, y + 4, 9, 'rgba(160,178,210,.75)');
+    let lx = x + 82;
+    [['MA5', 'rgba(247,201,72,.95)'], ['MA10', 'rgba(110,168,255,.9)'], ['MA20', 'rgba(190,120,255,.85)']].forEach(([label, color]) =&gt; {
+      ctx.fillStyle = color;
+      ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+      ctx.fillText(label, lx, y + 4);
+      lx += 31;
+    });
+    if (active) {
+      const names = { MACD: 'MACD(12,26,9)', KDJ: 'KDJ(9,3,3)', RSI: 'RSI14', BOLL: 'BOLL(20,2)', EXPMA: 'EXPMA(12,26)' };
+      this.text(names[active] || active, x + w - 10, y + 4, 9, 'rgba(247,201,72,.8)', 'right');
+    }
+
+    // 主图横向网格与价格
+    ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (let k = 0; k &lt;= 4; k++) {
+      const v = lo + (hi - lo) * k / 4;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 13 页 / 共 60 页</span>
+      </div>
+      <div class="code">      const yy = py(v);
+      ctx.strokeStyle = 'rgba(255,255,255,.055)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x + padL, yy); ctx.lineTo(x + w - padR, yy); ctx.stroke();
+      ctx.fillStyle = 'rgba(150,168,198,.55)';
+      ctx.fillText(v.toFixed(1), x + padL - 6, yy);
+    }
+    ctx.textAlign = 'left';
+
+    // 每一跳的边界
+    const bars = (this.state &amp;&amp; this.state.stepBars) || [];
+    let stop = histN;
+    for (let i = 0; i &lt; bars.length; i++) {
+      stop += bars[i];
+      if (stop &gt;= n) break;
+      const bx = px(stop - 1) + 4;
+      ctx.strokeStyle = 'rgba(247,201,72,.18)';
+      ctx.setLineDash &amp;&amp; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(bx, mainTop); ctx.lineTo(bx, volTop + 8); ctx.stroke();
+      ctx.setLineDash &amp;&amp; ctx.setLineDash([]);
+    }
+
+    // 3D 蜡烛：高光、暗面、投影
+    for (let i = 0; i &lt; n; i++) {
+      const c = cs[i];
+      const up = c.close &gt;= c.open;
+      const isHist = i &lt; histN;
+      const isLast = i === n - 1;
+      const cx = px(i);
+      const top = py(Math.max(c.open, c.close));
+      const bot = py(Math.min(c.open, c.close));
+      const bodyH = Math.max(2, bot - top);
+      const light = up ? '#ff7d89' : '#4fe7bd';
+      const mid = up ? C.red : C.green;
+      const dark = up ? '#a92438' : '#0c7f62';
+      ctx.save();
+      ctx.globalAlpha = isHist ? 0.5 : 1;
+      ctx.strokeStyle = up ? 'rgba(255,96,112,.9)' : 'rgba(34,220,170,.9)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx, py(c.high)); ctx.lineTo(cx, py(c.low)); ctx.stroke();
+      ctx.shadowColor = up ? 'rgba(255,77,94,.45)' : 'rgba(32,201,151,.4)';
+      ctx.shadowBlur = isLast ? 6 : 3;
+      ctx.shadowOffsetY = 2;
+      const grad = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+      grad.addColorStop(0, light);
+      grad.addColorStop(0.35, mid);
+      grad.addColorStop(1, dark);
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - cw / 2, top, cw, bodyH);
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(255,255,255,.25)';
+      ctx.fillRect(cx - cw / 2, top, cw, Math.min(2, bodyH));
+      ctx.fillStyle = 'rgba(0,0,0,.22)';</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 14 页 / 共 60 页</span>
+      </div>
+      <div class="code">      ctx.fillRect(cx + cw / 2 - 1, top, 1, bodyH);
+      if (isLast) {
+        ctx.strokeStyle = 'rgba(247,201,72,.95)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, bodyH + 4);
+      }
+      ctx.restore();
+    }
+
+    // MA 默认免费；EXPMA / BOLL 解锁后叠加
+    const series = (vals, color, width) =&gt; {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width || 1.1;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i &lt; vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = py(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    series(all.ma5, 'rgba(247,201,72,.9)');
+    series(all.ma10, 'rgba(110,168,255,.82)');
+    series(all.ma20, 'rgba(190,120,255,.75)');
+    if (active === 'EXPMA') {
+      series(all.ema12, 'rgba(255,160,80,.9)');
+      series(all.ema26, 'rgba(120,220,220,.85)');
+    }
+    if (active === 'BOLL') {
+      series(all.boll.up, 'rgba(247,201,72,.55)');
+      series(all.boll.mid, 'rgba(110,168,255,.7)');
+      series(all.boll.low, 'rgba(247,201,72,.55)');
+    }
+
+    // 指标副图
+    if (hasPane) {
+      ctx.fillStyle = 'rgba(9,15,27,.72)';
+      ctx.fillRect(x + 8, paneTop, w - 16, paneH);
+      ctx.strokeStyle = 'rgba(255,255,255,.06)';
+      ctx.beginPath(); ctx.moveTo(x + padL, paneTop); ctx.lineTo(x + w - padR, paneTop); ctx.stroke();
+    }
+    if (active === 'MACD') this.drawMacdPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px, cw);
+    if (active === 'KDJ') this.drawKdjPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px);
+    if (active === 'RSI') this.drawRsiPane(x + padL, paneTop + 2, w - padL - padR, paneH - 4, all, px);
+
+    // 成交量
+    ctx.fillStyle = 'rgba(9,15,27,.65)';
+    ctx.fillRect(x + 8, volTop, w - 16, y + h - 12 - volTop);
+    this.text('VOL', x + 12, volTop + 2, 9, 'rgba(160,178,210,.8)');
+    const volBase = y + h - 20;
+    const volMax = Math.max(vmax, ...all.volMa10.filter(v =&gt; v != null), 1);
+    const volY = v =&gt; volBase - (v / volMax) * (volH - 14);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 15 页 / 共 60 页</span>
+      </div>
+      <div class="code">    for (let i = 0; i &lt; n; i++) {
+      const c = cs[i];
+      const cx = px(i);
+      const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 14));
+      ctx.globalAlpha = i &lt; histN ? 0.45 : 0.9;
+      ctx.fillStyle = c.close &gt;= c.open ? 'rgba(255,77,94,.55)' : 'rgba(32,201,151,.55)';
+      ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
+    }
+    ctx.globalAlpha = 1;
+    const volSeries = (vals, color) =&gt; {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i &lt; vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = volY(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    volSeries(all.volMa5, 'rgba(247,201,72,.8)');
+    volSeries(all.volMa10, 'rgba(110,168,255,.7)');
+
+    ctx.fillStyle = 'rgba(150,168,198,.6)';
+    ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+  }
+
+  drawMacdPane(x, y, w, h, all, px, cw) {
+    const dif = all.macd.dif, dea = all.macd.dea, hist = all.macd.hist;
+    let maxAbs = 0.01;
+    for (const v of dif.concat(dea, hist)) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v));
+    const zero = y + h / 2;
+    const py = v =&gt; zero - v / maxAbs * (h / 2 - 3);
+    ctx.strokeStyle = 'rgba(255,255,255,.18)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, zero); ctx.lineTo(x + w, zero); ctx.stroke();
+    for (let i = 0; i &lt; hist.length; i++) {
+      if (hist[i] == null) continue;
+      const cx = px(i);
+      const yy = py(hist[i]);
+      ctx.fillStyle = hist[i] &gt;= 0 ? 'rgba(255,77,94,.72)' : 'rgba(32,201,151,.72)';
+      ctx.fillRect(cx - cw / 2, Math.min(yy, zero), cw, Math.max(1, Math.abs(zero - yy)));
+    }
+    const line = (vals, color) =&gt; {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.1; ctx.beginPath();
+      let started = false;
+      for (let i = 0; i &lt; vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = py(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 16 页 / 共 60 页</span>
+      </div>
+      <div class="code">      }
+      ctx.stroke();
+    };
+    line(dif, 'rgba(247,201,72,.95)');
+    line(dea, 'rgba(220,230,245,.85)');
+    this.text('MACD', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    const lastDif = dif[dif.length - 1], lastDea = dea[dea.length - 1];
+    if (lastDif != null) this.text('DIF ' + lastDif.toFixed(2) + '  DEA ' + (lastDea || 0).toFixed(2), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawKdjPane(x, y, w, h, all, px) {
+    const { k, d, j } = all.kdj;
+    const py = v =&gt; y + h - Math.max(0, Math.min(100, v)) / 100 * h;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.setLineDash &amp;&amp; ctx.setLineDash([3, 3]);
+    [20, 80].forEach(v =&gt; {
+      ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
+    });
+    ctx.setLineDash &amp;&amp; ctx.setLineDash([]);
+    const line = (vals, color) =&gt; {
+      ctx.strokeStyle = color; ctx.lineWidth = 1.1; ctx.beginPath();
+      let started = false;
+      for (let i = 0; i &lt; vals.length; i++) {
+        if (vals[i] == null) continue;
+        const xx = px(i), yy = py(vals[i]);
+        if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+      }
+      ctx.stroke();
+    };
+    line(k, 'rgba(247,201,72,.95)');
+    line(d, 'rgba(110,168,255,.9)');
+    line(j, 'rgba(200,130,255,.85)');
+    this.text('KDJ', x + 2, y + 1, 9, 'rgba(247,201,72,.85)');
+    const last = k[k.length - 1];
+    if (last != null) this.text('K ' + last.toFixed(1) + '  D ' + (d[d.length - 1] || 0).toFixed(1) + '  J ' + (j[j.length - 1] || 0).toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawRsiPane(x, y, w, h, all, px) {
+    const vals = all.rsi14;
+    const py = v =&gt; y + h - Math.max(0, Math.min(100, v)) / 100 * h;
+    ctx.strokeStyle = 'rgba(255,255,255,.12)';
+    ctx.setLineDash &amp;&amp; ctx.setLineDash([3, 3]);
+    [30, 70].forEach(v =&gt; {
+      ctx.beginPath(); ctx.moveTo(x, py(v)); ctx.lineTo(x + w, py(v)); ctx.stroke();
+    });
+    ctx.setLineDash &amp;&amp; ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255,160,80,.95)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i &lt; vals.length; i++) {
+      if (vals[i] == null) continue;
+      const xx = px(i), yy = py(vals[i]);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 17 页 / 共 60 页</span>
+      </div>
+      <div class="code">      if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
+    }
+    ctx.stroke();
+    this.text('RSI', x + 2, y + 1, 9, 'rgba(255,160,80,.9)');
+    const last = vals[vals.length - 1];
+    if (last != null) this.text('RSI14 ' + last.toFixed(1), x + w, y + 1, 8, 'rgba(180,195,220,.75)', 'right');
+  }
+
+  drawIndicatorBar(y) {
+    const W = this.W;
+    const st = this.state;
+    if (!st) return;
+    const chips = [
+      { name: 'K', label: 'K线', free: true },
+      { name: 'VOL', label: 'VOL', free: true },
+      { name: 'MA', label: 'MA', free: true }
+    ];
+    (st.optional || []).forEach(name =&gt; chips.push({ name, label: name, free: false }));
+    let x = 14;
+    const chipH = 28;
+    chips.forEach(chip =&gt; {
+      const label = chip.free ? chip.label : (st.unlocked.includes(chip.name) ? chip.label + ' ✓' : chip.label + ' ·1');
+      const cw = Math.max(36, Math.min(82, label.length * 6 + 12));
+      if (x + cw &gt; W - 12) return;
+      const active = (chip.name === 'K') || (chip.name === 'VOL') || (chip.name === 'MA') || st.activeIndicator === chip.name;
+      const unlocked = chip.free || st.unlocked.includes(chip.name);
+      this.fillRound(x, y, cw, chipH, 8, active ? '#1d3158' : '#101a2d');
+      this.strokeRound(x, y, cw, chipH, 8, active ? 'rgba(247,201,72,.7)' : (unlocked ? '#2d3f63' : '#26324c'));
+      this.text(label, x + cw / 2, y + 8, 9, active ? C.gold : (unlocked ? '#b9c8e6' : '#7e8daa'), 'center', active ? 'bold' : 'normal');
+      if (!chip.free) this.hit['ind:' + chip.name] = { x, y, w: cw, h: chipH };
+      x += cw + 6;
+    });
+  }
+
+  drawDots(y) {
+    const total = this.state ? this.state.totalFrames : 5;
+    const frame = this.state ? this.state.frame : 1;
+    const W = this.W;
+    const startX = 14 + 30;
+    this.text('决策', 15, y + 5, 10, C.muted);
+    for (let i = 1; i &lt;= total; i++) {
+      const x = startX + (i - 1) * 27;
+      const cls = i &lt; frame ? { bg: '#1a2440', line: '#3c4e74', fg: '#dfe9ff' }
+        : i === frame ? { bg: C.gold, line: C.gold, fg: '#0b1020' }
+        : { bg: '#11182a', line: '#2a3752', fg: '#7586a6' };
+      this.fillRound(x, y, 22, 20, 6, cls.bg);
+      this.strokeRound(x, y, 22, 20, 6, cls.line);
+      this.text(i, x + 11, y + 4, 10, cls.fg, 'center', i === frame ? 'bold' : 'normal');
+    }
+    this.text(frame + ' / ' + total, W - 15, y + 5, 10, C.muted, 'right');
+  }
+
+  drawStats(y) {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 18 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const W = this.W;
+    const gap = 7;
+    const sw = (W - 28 - gap * 2) / 3;
+    const p = this.state ? this.state.portfolio : { equity: 100, returnPct: 0, shares: 0 };
+    const items = [
+      { k: '总资产', v: fmt(p.equity), c: C.text },
+      { k: '浮动收益', v: (p.returnPct &gt;= 0 ? '+' : '') + fmt(p.returnPct) + '%', c: p.returnPct &gt;= 0 ? C.red : C.green },
+      { k: '持仓', v: p.shares &gt; 0 ? '持股' : '空仓', c: p.shares &gt; 0 ? C.gold : C.muted }
+    ];
+    items.forEach((it, i) =&gt; {
+      const x = 14 + i * (sw + gap);
+      this.fillRound(x, y, sw, 44, 10, C.card);
+      this.strokeRound(x, y, sw, 44, 10, C.line);
+      this.text(it.k, x + 9, y + 7, 9, C.muted);
+      this.text(it.v, x + 9, y + 20, 15, it.c, 'left', 'bold');
+    });
+  }
+
+  drawActionPad(x, y, w, h) {
+    const p = this.state ? this.state.portfolio : { shares: 0 };
+    const holding = p.shares &gt; 0;
+    const bw = 64, bh = 38, gap = 6;
+    const total = bw * 2 + 44 + gap * 2;
+    const bx = x + 46;
+    const bottom = Math.min(y + h - bh - 10, (this.chartMainBottom || (y + h)) - bh - 8);
+    const by = bottom;
+    this.fillRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(7,12,24,.62)');
+    this.strokeRound(bx - 6, by - 6, total + 12, bh + 12, 12, 'rgba(90,115,160,.22)');
+    const disBuy = this.busy || holding || !!this.result;
+    const disSell = this.busy || !holding || !!this.result;
+    this.fillRound(bx, by, bw, bh, 10, disBuy ? '#35202b' : '#e33b52');
+    if (!disBuy) this.hit.buy = { x: bx, y: by, w: bw, h: bh };
+    this.text('买入', bx + bw / 2, by + 10, 13, disBuy ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
+    const sx = bx + bw + gap;
+    this.fillRound(sx, by, 44, bh, 10, this.busy || !!this.result ? '#1f3031' : '#1cc39a');
+    if (!this.busy &amp;&amp; !this.result) this.hit.skip = { x: sx, y: by, w: 44, h: bh };
+    this.text('跳过', sx + 22, by + 12, 10, this.busy || this.result ? 'rgba(255,255,255,.35)' : '#06251d', 'center', 'bold');
+    const tx = sx + 44 + gap;
+    this.fillRound(tx, by, bw, bh, 10, disSell ? '#1f3031' : '#1cc39a');
+    if (!disSell) this.hit.sell = { x: tx, y: by, w: bw, h: bh };
+    this.text('卖出', tx + bw / 2, by + 10, 13, disSell ? 'rgba(255,255,255,.38)' : C.white, 'center', 'bold');
+  }
+
+  drawItemDock(y) {
+    const W = this.W;
+    const st = this.state;
+    if (!st) return;
+    const items = [
+      { key: 'hint', icon: '💡', label: '提示' },
+      { key: 'undo', icon: '↩', label: '反悔' },
+      { key: 'replay', icon: '⏳', label: '重演' }
+    ];
+    const gap = 7;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 19 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const iw = (W - 28 - gap * 2) / 3;
+    items.forEach((it, i) =&gt; {
+      const x = 14 + i * (iw + gap);
+      const n = st.items ? (st.items[it.key] || 0) : 0;
+      this.fillRound(x, y, iw, 48, 10, '#101a2d');
+      this.strokeRound(x, y, iw, 48, 10, n &gt; 0 ? '#2d3f63' : '#242d43');
+      this.text(it.icon, x + 16, y + 12, 18, n &gt; 0 ? C.gold : '#52617d');
+      this.text(it.label, x + 34, y + 8, 10, n &gt; 0 ? '#b9c8e6' : '#67748c');
+      this.text('×' + n, x + iw - 10, y + 22, 11, n &gt; 0 ? C.text : '#67748c', 'right', 'bold');
+      if (!this.busy &amp;&amp; !this.result) this.hit['item:' + it.key] = { x, y, w: iw, h: 48 };
+    });
+  }
+
+  button(x, y, w, h, label, bg, disabled, id) {
+    this.fillRound(x, y, w, h, 11, bg);
+    if (!disabled) this.hit[id] = { x, y, w, h };
+    this.text(label, x + w / 2, y + 13, 15, disabled ? 'rgba(255,255,255,.45)' : C.white, 'center', 'bold');
+  }
+
+  drawControls(y) {
+    const W = this.W;
+    const gap = 8;
+    const bw = (W - 28 - gap * 2) / 3;
+    const p = this.state ? this.state.portfolio : { shares: 0 };
+    const holding = p.shares &gt; 0;
+    this.button(14, y, bw, 43, '买入', '#e33b52', this.busy || holding || !!this.result, 'buy');
+    this.button(14 + bw + gap, y, bw, 43, '卖出', '#1cc39a', this.busy || !holding || !!this.result, 'sell');
+    this.button(14 + (bw + gap) * 2, y, bw, 43, '跳过', '#29344e', this.busy || !!this.result, 'skip');
+  }
+
+  drawLog(y) {
+    const W = this.W;
+    this.fillRound(14, y, W - 28, 44, 10, C.card2);
+    this.strokeRound(14, y, W - 28, 44, 10, '#1e2942');
+    const lines = this.wrap(this.log, W - 55, 11).slice(0, 2);
+    lines.forEach((l, i) =&gt; this.text(l, 25, y + 8 + i * 16, 11, '#a9b9d4'));
+  }
+
+  drawLoading() {
+    const W = this.W, H = this.H;
+    ctx.fillStyle = 'rgba(8,12,24,.78)';
+    ctx.fillRect(0, 0, W, H);
+    this.text(this.loadingText, W / 2, H / 2 - 18, 13, '#9fb0cf', 'center');
+    this.fillRound(W / 2 - 30, H / 2 + 8, 60, 5, 3, '#1f2a44');
+    this.fillRound(W / 2 - 22, H / 2 + 8, 24, 5, 3, C.gold);
+  }
+
+  drawSidebar() {
+    const W = this.W, H = this.H;
+    const sb = this.sidebar;
+    ctx.fillStyle = 'rgba(5,8,16,.84)';
+    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 36, 340);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 20 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const ch = 358;
+    const x = (W - cw) / 2, y = Math.max(28, (H - ch) / 2);
+    const g = ctx.createLinearGradient(0, y, 0, y + ch);
+    g.addColorStop(0, '#18243d'); g.addColorStop(1, '#0c1324');
+    ctx.fillStyle = g;
+    this.roundRect(x, y, cw, ch, 18); ctx.fill();
+    this.strokeRound(x, y, cw, ch, 18, '#35486f', 1);
+
+    this.text('首页侧边栏入口奖励', W / 2, y + 20, 19, C.text, 'center', 'bold');
+    this.text('每天从抖音首页侧边栏进入，领 1 个提示道具', W / 2, y + 48, 11, C.muted, 'center');
+
+    const steps = [
+      ['1', '点下方按钮，去抖音首页侧边栏'],
+      ['2', '在侧边栏点「牛熊闯关」图标'],
+      ['3', '回到游戏，领取今日奖励']
+    ];
+    steps.forEach((s, i) =&gt; {
+      const sy = y + 82 + i * 38;
+      this.fillRound(x + 22, sy, 22, 22, 11, '#1d2c4a');
+      this.text(s[0], x + 33, sy + 4, 11, '#9fb3ff', 'center', 'bold');
+      this.text(s[1], x + 52, sy + 5, 12, '#c9d6ec');
+    });
+
+    this.fillRound(x + 22, y + 208, cw - 44, 38, 10, '#101a2d');
+    this.strokeRound(x + 22, y + 208, cw - 44, 38, 10, '#263451');
+    this.text('今日奖励', x + 36, y + 218, 10, C.muted);
+    this.text('提示道具 ×1', x + cw - 36, y + 216, 15, C.gold, 'right', 'bold');
+
+    const by = y + 260;
+    let label = '去首页侧边栏';
+    let color = C.gold;
+    let textColor = '#1a1400';
+    if (sb.claimed) {
+      label = '今天已领取';
+      color = '#263451';
+      textColor = '#8a9ab8';
+    } else if (sb.fromSidebar) {
+      label = sb.busy ? '领取中…' : '立即领奖';
+    }
+    this.fillRound(x + 22, by, cw - 44, 44, 12, color);
+    this.text(label, W / 2, by + 11, 15, textColor, 'center', 'bold');
+    this.hit.sidebarAction = { x: x + 22, y: by, w: cw - 44, h: 44 };
+
+    if (sb.msg) {
+      this.text(sb.msg, W / 2, y + 312, 11, sb.msg.indexOf('失败') &gt;= 0 ? '#ffb3ba' : '#9fb3ff', 'center');
+    }
+
+    this.fillRound(x + cw - 38, y + 12, 26, 26, 8, '#1b2438');
+    this.text('×', x + cw - 25, y + 15, 18, '#8a9ab8', 'center');
+    this.hit.sidebarClose = { x: x + cw - 38, y: y + 12, w: 26, h: 26 };
+  }
+
+  drawResult() {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 21 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const W = this.W, H = this.H;
+    const r = this.result;
+    ctx.fillStyle = 'rgba(5,8,16,.82)';
+    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 36, 350);
+    const ch = 388;
+    const x = (W - cw) / 2, y = Math.max(30, (H - ch) / 2);
+    const g = ctx.createLinearGradient(0, y, 0, y + ch);
+    g.addColorStop(0, '#141e35'); g.addColorStop(1, '#0d1424');
+    ctx.fillStyle = g;
+    this.roundRect(x, y, cw, ch, 18); ctx.fill();
+    this.strokeRound(x, y, cw, ch, 18, '#2d3d60', 1);
+
+    this.text('本局结算', W / 2, y + 20, 20, C.text, 'center', 'bold');
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + (r.levelName || '') + ' · ' + (r.pattern || ''), W / 2, y + 47, 11, C.muted, 'center');
+
+    const stars = '★'.repeat(r.stars) + '☆'.repeat(Math.max(0, 5 - r.stars));
+    this.text(stars, W / 2, y + 72, 28, C.gold, 'center');
+    this.text('本关理论最大 +' + fmt(r.maxReturnPct) + '%', W / 2, y + 118, 11, C.muted, 'center');
+
+    const boxW = (cw - 54) / 2;
+    const bx1 = x + 18, bx2 = x + 18 + boxW + 18;
+    this.fillRound(bx1, y + 142, boxW, 58, 10, '#101a2d');
+    this.strokeRound(bx1, y + 142, boxW, 58, 10, '#263451');
+    this.fillRound(bx2, y + 142, boxW, 58, 10, '#101a2d');
+    this.strokeRound(bx2, y + 142, boxW, 58, 10, '#263451');
+    this.text('你的收益', bx1 + boxW / 2, y + 151, 10, C.muted, 'center');
+    this.text((r.returnPct &gt;= 0 ? '+' : '') + fmt(r.returnPct) + '%', bx1 + boxW / 2, y + 168, 20, r.returnPct &gt;= 0 ? C.red : C.green, 'center', 'bold');
+    this.text('本关理论最大', bx2 + boxW / 2, y + 151, 10, C.muted, 'center');
+    this.text('+' + fmt(r.maxReturnPct) + '%', bx2 + boxW / 2, y + 168, 20, C.gold, 'center', 'bold');
+
+    const note = r.forcedClose
+      ? '结束时仍持股，按最后一根 K 线收盘价强制结算。理论最大是“最低点买、最高点卖”的上限，不是收益承诺。'
+      : '已按你的最后一次卖出结算。理论最大是“最低点买、最高点卖”的上限，不是收益承诺。';
+    this.wrap(note, cw - 36, 11).slice(0, 3).forEach((l, i) =&gt;
+      this.text(l, x + 18, y + 212 + i * 16, 11, '#91a2c0'));
+
+    this.fillRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#1b2438');
+    this.strokeRound(x + 18, y + 285, (cw - 50) / 2, 43, 11, '#35486f');
+    this.hit.again = { x: x + 18, y: y + 285, w: (cw - 50) / 2, h: 43 };
+    this.text('再玩本关', x + 18 + (cw - 50) / 4, y + 298, 14, '#dbe4f5', 'center', 'bold');
+
+    this.fillRound(x + 32 + (cw - 50) / 2, y + 285, (cw - 50) / 2, 43, 11, C.gold);
+    this.hit.next = { x: x + 32 + (cw - 50) / 2, y: y + 285, w: (cw - 50) / 2, h: 43 };
+    const nextLabel = this.levelIndex + 1 &lt; this.levels.length ? '下一关' : '回到第 1 关';
+    this.text(nextLabel, x + 32 + (cw - 50) / 2 + (cw - 50) / 4, y + 298, 14, '#1a1400', 'center', 'bold');
+
+    this.text('本局收益只用于娱乐计分', W / 2, y + 352, 10, C.dim, 'center');
+  }
+
+  drawError() {
+    const W = this.W, H = this.H;
+    ctx.fillStyle = 'rgba(8,12,24,.86)';</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 22 页 / 共 60 页</span>
+      </div>
+      <div class="code">    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 40, 330);
+    const ch = 210;
+    const x = (W - cw) / 2, y = (H - ch) / 2;
+    this.fillRound(x, y, cw, ch, 16, '#141e35');
+    this.strokeRound(x, y, cw, ch, 16, '#2d3d60');
+    this.text('进入失败', W / 2, y + 18, 18, C.text, 'center', 'bold');
+    this.wrap(this.error, cw - 36, 11).slice(0, 4).forEach((l, i) =&gt;
+      this.text(l, x + 18, y + 52 + i * 16, 11, '#ffb3ba'));
+    this.fillRound(x + 18, y + 135, cw - 36, 40, 10, C.gold);
+    this.hit.retry = { x: x + 18, y: y + 135, w: cw - 36, h: 40 };
+    this.text('重新进入', W / 2, y + 146, 14, '#1a1400', 'center', 'bold');
+    this.text('检查服务地址 / 网络 / 登录配置', W / 2, y + 183, 9, C.dim, 'center');
+  }
+
+  drawErrorToastOnly() {
+    this.text(this.error, 15, this.H - 65, 10, '#ffb3ba');
+  }
+
+  // ---------- input ----------
+
+  onTap(x, y) {
+    if (this.sidebar &amp;&amp; this.sidebar.show) {
+      if (this.inside(this.hit.sidebarClose, x, y)) {
+        this.sidebar.show = false;
+        this.draw();
+        return;
+      }
+      if (this.inside(this.hit.sidebarAction, x, y)) {
+        if (this.sidebar.claimed) return;
+        if (this.sidebar.fromSidebar) return this.claimSidebar();
+        return this.goSidebar();
+      }
+      return;
+    }
+    if (this.inside(this.hit.sidebar, x, y)) return this.openSidebar();
+    if (this.error) {
+      if (this.inside(this.hit.retry, x, y)) this.boot();
+      return;
+    }
+    if (this.result) {
+      if (this.inside(this.hit.again, x, y)) {
+        this.startLevel(this.state.level.id);
+      } else if (this.inside(this.hit.next, x, y)) {
+        const nextIndex = (this.levelIndex + 1) % this.levels.length;
+        this.startLevel(this.levels[nextIndex].id);
+      }
+      return;
+    }
+    if (this.busy || !this.state) return;
+    for (const key of Object.keys(this.hit || {})) {
+      if (key.indexOf('item:') === 0 &amp;&amp; this.inside(this.hit[key], x, y)) {
+        const item = key.slice(5);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 23 页 / 共 60 页</span>
+      </div>
+      <div class="code">        if (item === 'undo') return this.undoAction();
+        if (item === 'replay') return this.replayLevel();
+        if (item === 'hint') return this.useHintItem();
+      }
+    }
+    for (const key of Object.keys(this.hit || {})) {
+      if (key.indexOf('ind:') === 0 &amp;&amp; this.inside(this.hit[key], x, y)) {
+        return this.unlockIndicator(key.slice(4));
+      }
+    }
+    if (this.inside(this.hit.buy, x, y)) return this.act('buy');
+    if (this.inside(this.hit.sell, x, y)) return this.act('sell');
+    if (this.inside(this.hit.skip, x, y)) return this.act('skip');
+  }
+
+  inside(r, x, y) {
+    return !!r &amp;&amp; x &gt;= r.x &amp;&amp; x &lt;= r.x + r.w &amp;&amp; y &gt;= r.y &amp;&amp; y &lt;= r.y + r.h;
+  }
+}
+
+game = new Game();
+if (typeof GameGlobal !== 'undefined') GameGlobal.__game = game;
+
+
+// ===== 文件：douyin-game/indicators.js =====
+/**
+ * 客户端指标计算：只基于用户已经看到的 K 线，不接触未来数据。
+ * 与 server/src/indicators.js 保持同一套公式。
+ */
+function round2(n) {
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+}
+
+function MA(values, n) {
+  const out = [];
+  let sum = 0;
+  for (let i = 0; i &lt; values.length; i++) {
+    sum += values[i];
+    if (i &gt;= n) sum -= values[i - n];
+    out.push(i &gt;= n - 1 ? sum / n : null);
+  }
+  return out;
+}
+
+function EMA(values, n) {
+  const k = 2 / (n + 1);
+  const out = [];
+  let prev = values[0];
+  for (let i = 0; i &lt; values.length; i++) {
+    prev = i === 0 ? values[0] : values[i] * k + prev * (1 - k);
+    out.push(prev);
+  }
+  return out;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 24 页 / 共 60 页</span>
+      </div>
+      <div class="code">}
+
+function SMACN(values, n, m) {
+  const out = [];
+  let prev = values[0];
+  for (let i = 0; i &lt; values.length; i++) {
+    prev = i === 0 ? values[0] : (m * values[i] + (n - m) * prev) / n;
+    out.push(prev);
+  }
+  return out;
+}
+
+function MACD(closes, fast = 12, slow = 26, signal = 9) {
+  const e12 = EMA(closes, fast);
+  const e26 = EMA(closes, slow);
+  const dif = closes.map((_, i) =&gt; e12[i] - e26[i]);
+  const dea = EMA(dif, signal);
+  const hist = dif.map((v, i) =&gt; (v - dea[i]) * 2);
+  return { dif: dif.map(round2), dea: dea.map(round2), hist: hist.map(round2) };
+}
+
+function KDJ(candles, n = 9, m1 = 3, m2 = 3) {
+  const rsv = [];
+  for (let i = 0; i &lt; candles.length; i++) {
+    const start = Math.max(0, i - n + 1);
+    let hh = -Infinity;
+    let ll = Infinity;
+    for (let j = start; j &lt;= i; j++) {
+      hh = Math.max(hh, candles[j].high);
+      ll = Math.min(ll, candles[j].low);
+    }
+    rsv.push(hh === ll ? 50 : (candles[i].close - ll) / (hh - ll) * 100);
+  }
+  const k = SMACN(rsv, m1, 1);
+  const d = SMACN(k, m2, 1);
+  const j = k.map((v, i) =&gt; 3 * v - 2 * d[i]);
+  return { k: k.map(round2), d: d.map(round2), j: j.map(round2) };
+}
+
+function RSI(closes, n = 14) {
+  const gains = [0];
+  const losses = [0];
+  for (let i = 1; i &lt; closes.length; i++) {
+    const ch = closes[i] - closes[i - 1];
+    gains.push(Math.max(ch, 0));
+    losses.push(Math.max(-ch, 0));
+  }
+  const ag = SMACN(gains, n, 1);
+  const al = SMACN(losses, n, 1);
+  return closes.map((_, i) =&gt; al[i] === 0 ? 100 : 100 - 100 / (1 + ag[i] / al[i])).map(round2);
+}
+
+function BOLL(closes, n = 20, k = 2) {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 25 页 / 共 60 页</span>
+      </div>
+      <div class="code">  const mid = MA(closes, n);
+  const up = [];
+  const low = [];
+  for (let i = 0; i &lt; closes.length; i++) {
+    if (mid[i] === null) { up.push(null); low.push(null); continue; }
+    let sum = 0;
+    for (let j = i - n + 1; j &lt;= i; j++) sum += (closes[j] - mid[i]) ** 2;
+    const sd = Math.sqrt(sum / n);
+    up.push(mid[i] + k * sd);
+    low.push(mid[i] - k * sd);
+  }
+  return { mid: mid.map(round2), up: up.map(round2), low: low.map(round2) };
+}
+
+function volumeMA(candles, n = 5) {
+  return MA(candles.map(c =&gt; c.volume || 0), n).map(round2);
+}
+
+function computeAll(candles) {
+  const closes = candles.map(c =&gt; c.close);
+  return {
+    ma5: MA(closes, 5).map(round2),
+    ma10: MA(closes, 10).map(round2),
+    ma20: MA(closes, 20).map(round2),
+    ema12: EMA(closes, 12).map(round2),
+    ema26: EMA(closes, 26).map(round2),
+    macd: MACD(closes),
+    kdj: KDJ(candles),
+    rsi14: RSI(closes),
+    boll: BOLL(closes),
+    volMa5: volumeMA(candles, 5),
+    volMa10: volumeMA(candles, 10)
+  };
+}
+
+module.exports = { computeAll };
+
+
+// ===== 文件：douyin-game/config.js =====
+// 抖音小游戏 API 地址配置。
+// 当前已切到抖音云 dev 的默认域名；本地服务联调可临时改回 http://127.0.0.1:8091。
+// 真机/上传前，需要在开放平台把该域名加入 request 合法域名（或改用 callContainer）。
+module.exports = {
+  API_BASE: (typeof process !== 'undefined' &amp;&amp; process.env &amp;&amp; process.env.STOCK_GOD_API_BASE) ||
+    'https://1mm5kxg6nteyy-env-zF8VQr0GXl.service.douyincloud.run',
+  GAME_NAME: '牛熊闯关',
+  VERSION: '0.5.2'
+};
+
+
+// ===== 文件：server/src/app.js =====
+const http = require('http');
+const crypto = require('crypto');</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 26 页 / 共 60 页</span>
+      </div>
+      <div class="code">const fs = require('fs');
+const path = require('path');
+const { Store, normalizeStepBars } = require('./store');
+const engine = require('./engine');
+const market = require('./market');
+const indicators = require('./indicators');
+const {
+  signToken, verifyToken, nowIso, round, weekKey, sanitizeNickname, defaultNickname
+} = require('./util');
+
+const MAX_BODY = 1024 * 1024;
+const VERSION = '0.5.1';
+const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
+const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
+
+function send(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store',
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+  });
+  res.end(body);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) =&gt; {
+    let size = 0;
+    let raw = '';
+    req.on('data', chunk =&gt; {
+      size += chunk.length;
+      if (size &gt; MAX_BODY) {
+        reject(Object.assign(new Error('body too large'), { status: 413 }));
+        req.destroy();
+        return;
+      }
+      raw += chunk;
+    });
+    req.on('end', () =&gt; {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(Object.assign(new Error('invalid json'), { status: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 27 页 / 共 60 页</span>
+      </div>
+      <div class="code">function bearer(req) {
+  const h = req.headers.authorization || '';
+  return h.startsWith('Bearer ') ? h.slice(7) : '';
+}
+
+function createApp(options = {}) {
+  const dataDir = options.dataDir || process.env.DATA_DIR || require('path').join(__dirname, '..', 'data');
+  const levelsFile = options.levelsFile || process.env.LEVELS_FILE || require('path').join(__dirname, '..', 'data', 'levels.json');
+  const secret = options.secret || process.env.TOKEN_SECRET || '***';
+  const mockLogin = options.mockLogin ?? (process.env.MOCK_LOGIN === '1');
+  const adminPassword = options.adminPassword || process.env.ADMIN_PASSWORD || '***';
+  const appid = process.env.DOUYIN_APPID || '';
+  const appsecret = process.env.DOUYIN_SECRET || '';
+  const serviceMode = process.env.SERVICE_MODE || 'all';
+
+  const store = new Store({ dataDir, levelsFile }).init();
+
+  function userAuth(req) {
+    const payload = verifyToken(secret, bearer(req));
+    if (!payload || payload.role !== 'user' || !payload.sub) return null;
+    return store.user(payload.sub);
+  }
+
+  function adminAuth(req) {
+    const payload = verifyToken(secret, bearer(req));
+    if (!payload || payload.role !== 'admin') return null;
+    return payload;
+  }
+
+  async function douyinCode2Session(code) {
+    if (mockLogin) return `mock_${crypto.createHash('sha256').update(String(code)).digest('hex').slice(0, 16)}`;
+    if (!appid || !appsecret) throw Object.assign(new Error('服务端未配置 DOUYIN_APPID / DOUYIN_SECRET'), { status: 500 });
+    const url = `https://minigame.zijieapi.com/mgplatform/api/apps/jscode2session?appid=${encodeURIComponent(appid)}&amp;secret=${encodeURIComponent(appsecret)}&amp;code=${encodeURIComponent(code)}`;
+    const resp = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    const data = await resp.json();
+    if (data.error || !data.openid) {
+      throw Object.assign(new Error(`抖音登录失败: ${data.error || data.errmsg || 'no openid'}`), { status: 401 });
+    }
+    return data.openid;
+  }
+
+  function publicConfig() {
+    return {
+      gameName: store.db.config.gameName || '牛熊闯关',
+      announcement: store.db.config.announcement || '',
+      leaderboardEnabled: Boolean(store.db.config.leaderboardEnabled),
+      maintenance: Boolean(store.db.config.maintenance)
+    };
+  }
+
+  function myStats(openid) {
+    const results = store.resultsOf(openid);
+    const byLevel = {};</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 28 页 / 共 60 页</span>
+      </div>
+      <div class="code">    let totalStars = 0;
+    let bestReturn = 0;
+    for (const r of results) {
+      const cur = byLevel[r.levelId] || { stars: 0, returnPct: -Infinity, plays: 0 };
+      cur.stars = Math.max(cur.stars, r.stars);
+      cur.returnPct = Math.max(cur.returnPct, r.returnPct);
+      cur.plays += 1;
+      byLevel[r.levelId] = cur;
+    }
+    for (const l of store.levels) {
+      const b = byLevel[l.id];
+      if (b) {
+        totalStars += b.stars;
+        bestReturn = Math.max(bestReturn, b.returnPct);
+      }
+    }
+    return { totalStars, bestReturn: round(bestReturn, 2), byLevel };
+  }
+
+  function rank(meOpenid) {
+    const week = weekKey();
+    const weekBest = new Map();
+    const starMap = new Map();
+
+    for (const r of store.db.results) {
+      if (r.week === week) {
+        const cur = weekBest.get(r.openid);
+        if (!cur || r.returnPct &gt; cur.returnPct) weekBest.set(r.openid, r);
+      }
+      const levels = starMap.get(r.openid) || new Map();
+      const old = levels.get(r.levelId) || 0;
+      levels.set(r.levelId, Math.max(old, r.stars));
+      starMap.set(r.openid, levels);
+    }
+
+    const weekList = [...weekBest.values()]
+      .sort((a, b) =&gt; b.returnPct - a.returnPct)
+      .slice(0, 20)
+      .map((r, i) =&gt; ({
+        rank: i + 1,
+        nickname: store.user(r.openid)?.nickname || '股友',
+        returnPct: r.returnPct,
+        stars: r.stars,
+        levelId: r.levelId,
+        openid: r.openid,
+        isMe: r.openid === meOpenid
+      }));
+
+    const starList = [...starMap.entries()]
+      .map(([openid, levels]) =&gt; ({
+        nickname: store.user(openid)?.nickname || '股友',
+        stars: [...levels.values()].reduce((a, b) =&gt; a + b, 0),
+        levels: levels.size,</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 29 页 / 共 60 页</span>
+      </div>
+      <div class="code">        openid,
+        isMe: openid === meOpenid
+      }))
+      .sort((a, b) =&gt; b.stars - a.stars)
+      .slice(0, 20)
+      .map((x, i) =&gt; ({ rank: i + 1, ...x }));
+
+    return { week, returns: weekList, stars: starList };
+  }
+
+  function validateLevel(level) {
+    if (!level || typeof level !== 'object') throw Object.assign(new Error('level 必须是对象'), { status: 400 });
+    if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
+    normalizeStepBars(level);
+    if (!level.name || String(level.name).length &gt; 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
+    if (!Array.isArray(level.candles) || level.candles.length &lt; 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
+    for (const c of level.candles) {
+      if (!c.date || !Number.isFinite(c.open) || !Number.isFinite(c.close) || !Number.isFinite(c.high) || !Number.isFinite(c.low)) {
+        throw Object.assign(new Error(`K 线字段非法: ${c.date || '?'}`), { status: 400 });
+      }
+      if (c.high &lt; Math.max(c.open, c.close) || c.low &gt; Math.min(c.open, c.close)) {
+        throw Object.assign(new Error(`K 线高低价矛盾: ${c.date}`), { status: 400 });
+      }
+    }
+    if (!Array.isArray(level.indicators)) {
+      throw Object.assign(new Error('indicators 必须是数组'), { status: 400 });
+    }
+    if (Number(level.hints) &lt; 0 || Number(level.hints) &gt; 10) {
+      throw Object.assign(new Error('提示次数必须在 0~10'), { status: 400 });
+    }
+    try {
+      engine.sliceLevel(level); // 校验 start/end/背景/每跳根数/总根数
+    } catch (e) {
+      e.status = 400;
+      throw e;
+    }
+  }
+
+  async function route(req, res) {
+    const url = new URL(req.url, 'http://localhost');
+    const path = url.pathname;
+
+    // 云端拆成 game-api / admin-api 两个服务时，用 SERVICE_MODE 隔离路由。
+    // all = 本地开发；game = 只暴露玩家接口；admin = 只暴露后台接口。
+    const isAdminPath = path === '/admin' || path.startsWith('/api/admin/');
+    if (serviceMode === 'game' &amp;&amp; isAdminPath) {
+      return send(res, 404, { error: 'not found' });
+    }
+    if (serviceMode === 'admin' &amp;&amp; !isAdminPath &amp;&amp; path !== '/api/health' &amp;&amp; path !== '/v1/ping') {
+      return send(res, 404, { error: 'not found' });
+    }
+
+    if (req.method === 'OPTIONS') {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 30 页 / 共 60 页</span>
+      </div>
+      <div class="code">      res.writeHead(204, {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+      });
+      return res.end();
+    }
+
+    if (req.method === 'GET' &amp;&amp; path === '/v1/ping') {
+      return send(res, 200, { ok: true, service: 'stock-god' });
+    }
+
+    if (req.method === 'GET' &amp;&amp; path === '/api/health') {
+      return send(res, 200, {
+        ok: true,
+        service: 'stock-god',
+        game: '牛熊闯关',
+        version: VERSION,
+        levels: store.levels.length,
+        week: weekKey(),
+        mode: mockLogin ? 'mock' : 'douyin',
+        time: nowIso()
+      });
+    }
+
+    if (req.method === 'GET' &amp;&amp; path === '/api/config') {
+      return send(res, 200, publicConfig());
+    }
+
+    if (req.method === 'POST' &amp;&amp; path === '/api/login') {
+      const body = await readBody(req);
+      if (!body.code) return send(res, 400, { error: '缺少 code' });
+      const openid = await douyinCode2Session(body.code);
+      const nickname = sanitizeNickname(body.nickname) || store.user(openid)?.nickname || defaultNickname(openid);
+      const user = store.ensureUser(openid, nickname);
+      const token = signToken(secret, { role: 'user', sub: openid }, 7 * 24 * 3600);
+      return send(res, 200, { token, user: { nickname: user.nickname } });
+    }
+
+    if (req.method === 'GET' &amp;&amp; path === '/api/me') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const stats = myStats(user.openid);
+      return send(res, 200, {
+        user: { nickname: user.nickname },
+        stats: { totalStars: stats.totalStars, bestReturn: stats.bestReturn, playedLevels: Object.keys(stats.byLevel).length, totalLevels: store.levels.length },
+        levels: stats.byLevel
+      });
+    }
+
+    if (req.method === 'POST' &amp;&amp; path === '/api/sidebar/reward') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 31 页 / 共 60 页</span>
+      </div>
+      <div class="code">          levels: store.levels.map(({ candles, ...rest }) =&gt; ({ ...rest, totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) =&gt; a + b, 0) : rest.frames }))
+        });
+      }
+
+      if (req.method === 'POST' &amp;&amp; path === '/api/admin/levels') {
+        const body = await readBody(req);
+        validateLevel(body.level);
+        store.upsertLevel(body.level);
+        return send(res, 200, { ok: true, levels: store.levels.length });
+      }
+
+      if (req.method === 'POST' &amp;&amp; path === '/api/admin/config') {
+        const body = await readBody(req);
+        const patch = {};
+        if (typeof body.announcement === 'string') patch.announcement = body.announcement.slice(0, 200);
+        if (typeof body.leaderboardEnabled === 'boolean') patch.leaderboardEnabled = body.leaderboardEnabled;
+        if (typeof body.maintenance === 'boolean') patch.maintenance = body.maintenance;
+        return send(res, 200, { ok: true, config: store.updateConfig(patch) });
+      }
+
+      return send(res, 404, { error: 'admin api not found' });
+    }
+
+    if (req.method === 'GET' &amp;&amp; (path === '/demo' || path === '/demo/')) {
+      const html = fs.readFileSync(PUBLIC_DEMO);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
+
+    if (req.method === 'GET' &amp;&amp; (path === '/admin' || path === '/admin/')) {
+      const html = fs.readFileSync(PUBLIC_ADMIN);
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(html);
+    }
+
+    if (req.method === 'GET' &amp;&amp; path === '/') {
+      return send(res, 200, { service: '牛熊闯关 API', version: VERSION, health: '/api/health' });
+    }
+
+    return send(res, 404, { error: 'not found' });
+  }
+
+  const server = http.createServer((req, res) =&gt; {
+    route(req, res).catch(err =&gt; {
+      const status = err.status || 500;
+      console.error('[ERROR]', req.method, req.url, err.message);
+      send(res, status, { error: err.message || 'server error' });
+    });
+  });
+
+  server.store = store;
+  return server;
+}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 32 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+module.exports = { createApp, VERSION };
+
+
+// ===== 文件：server/src/engine.js =====
+const { randomId, round, clamp, nowIso, weekKey } = require('./util');
+
+function avgPrice(c) {
+  return (c.high + c.low + c.close) / 3;
+}
+
+function publicCandle(c) {
+  return {
+    date: c.date,
+    open: round(c.open, 2),
+    close: round(c.close, 2),
+    high: round(c.high, 2),
+    low: round(c.low, 2),
+    volume: c.volume
+  };
+}
+
+function normalizeStepBars(level, totalBars) {
+  if (Array.isArray(level.stepBars) &amp;&amp; level.stepBars.length) {
+    return level.stepBars.map(n =&gt; Math.max(1, Math.floor(Number(n) || 1)));
+  }
+  const frames = Math.max(1, Number(level.frames || 5));
+  return new Array(frames).fill(1);
+}
+
+function stepStarts(stepBars) {
+  const out = [];
+  let at = 0;
+  for (const n of stepBars) {
+    out.push(at);
+    at += n;
+  }
+  return out;
+}
+
+function sliceLevel(level) {
+  const candles = level.candles;
+  const a = candles.findIndex(c =&gt; c.date &gt;= level.start);
+  if (a &lt; 0) throw new Error('关卡 start 找不到对应 K 线');
+  let b = -1;
+  for (let i = a; i &lt; candles.length; i++) {
+    if (candles[i].date &lt;= level.end) b = i;
+    else break;
+  }
+  if (b &lt; a) throw new Error('关卡 end 找不到对应 K 线');
+  const end = b - a + 1;
+  let history;
+  let play;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 33 页 / 共 60 页</span>
+      </div>
+      <div class="code">  let before;
+  if (level.layout === 'inside') {
+    const inside = Math.max(1, Math.floor(Number(level.before || 20)));
+    if (inside &gt;= end) throw new Error(`关卡 ${level.id} 默认展示根数不能超过时间窗口`);
+    history = candles.slice(a, a + inside);
+    play = candles.slice(a + inside, b + 1);
+    before = inside;
+  } else {
+    play = candles.slice(a, b + 1);
+    before = Number(level.before || 20);
+    if (a &lt; before) throw new Error(`关卡 ${level.id} 历史背景不足 ${before} 根`);
+    history = candles.slice(a - before, a);
+  }
+  const stepBars = normalizeStepBars(level, play.length);
+  if (stepBars.length &lt; 1 || stepBars.length &gt; 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
+  const total = stepBars.reduce((x, y) =&gt; x + y, 0);
+  if (total !== play.length) {
+    throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);
+  }
+  return {
+    history,
+    play,
+    before,
+    stepBars,
+    stepStarts: stepStarts(stepBars),
+    totalBars: play.length
+  };
+}
+
+function groupOf(run) {
+  const start = run.stepStarts[run.stepIndex];
+  if (start === undefined) return null;
+  const count = run.stepBars[run.stepIndex];
+  return run.play.slice(start, start + count);
+}
+
+function groupPrice(group) {
+  return group &amp;&amp; group.length ? avgPrice(group[group.length - 1]) : 0;
+}
+
+function portfolio(state) {
+  const group = groupOf(state);
+  const price = group ? groupPrice(group) : 0;
+  const equity = state.cash + state.shares * price;
+  return {
+    cash: round(state.cash, 2),
+    shares: round(state.shares, 6),
+    cost: state.cost ? round(state.cost, 2) : 0,
+    price: round(price, 2),
+    equity: round(equity, 2),
+    returnPct: round((equity - 100), 2)
+  };
+}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 34 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+function createRun(level, openid) {
+  const { history, play, before, stepBars, stepStarts, totalBars } = sliceLevel(level);
+  return {
+    id: randomId(9),
+    openid,
+    levelId: level.id,
+    status: 'playing',
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+    history,
+    play,
+    before,
+    stepBars,
+    stepStarts,
+    totalBars,
+    stepIndex: 0,
+    hints: Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0)),
+    unlocked: [],
+    cash: 100,
+    shares: 0,
+    cost: 0,
+    steps: [],
+    forcedClose: null
+  };
+}
+
+function startPayload(run, level) {
+  const group = groupOf(run) || [];
+  return {
+    runId: run.id,
+    level: {
+      id: level.id,
+      name: level.name,
+      pattern: level.pattern,
+      note: level.note,
+      frames: run.stepBars.length,
+      before: run.history.length,
+      stepBars: run.stepBars,
+      totalBars: run.totalBars,
+      indicators: level.indicators || []
+    },
+    totalFrames: run.stepBars.length,
+    totalBars: run.totalBars,
+    frame: 1,
+    stepBars: run.stepBars,
+    hints: run.hints,
+    unlocked: run.unlocked,
+    history: run.history.map(publicCandle),
+    group: group.map(publicCandle),
+    candle: group.length ? publicCandle(group[0]) : null,
+    portfolio: portfolio(run),
+    steps: []</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 35 页 / 共 60 页</span>
+      </div>
+      <div class="code">  };
+}
+
+function stepError(code, message) {
+  const e = new Error(message);
+  e.code = code;
+  return e;
+}
+
+function applyAction(run, action) {
+  if (run.status === 'finished') throw stepError('FINISHED', '本局已结束');
+  if (!['buy', 'sell', 'skip'].includes(action)) throw stepError('BAD_ACTION', 'action 必须是 buy/sell/skip');
+
+  const group = groupOf(run);
+  if (!group || !group.length) throw stepError('NO_STEP', '当前决策跳不存在');
+  const current = group[group.length - 1];
+  const price = groupPrice(group);
+  run.prev = {
+    stepIndex: run.stepIndex,
+    cash: run.cash,
+    shares: run.shares,
+    cost: run.cost,
+    steps: run.steps.slice(),
+    forcedClose: run.forcedClose,
+    status: run.status
+  };
+
+  if (action === 'buy') {
+    if (run.shares &gt; 0) throw stepError('ALREADY_HOLDING', '当前已持股，不能再买');
+    run.shares = run.cash / price;
+    run.cost = price;
+    run.cash = 0;
+  } else if (action === 'sell') {
+    if (run.shares &lt;= 0) throw stepError('NO_POSITION', '当前空仓，不能卖出');
+    const pnlPct = (price - run.cost) / run.cost * 100;
+    run.cash = run.shares * price;
+    run.steps.push({
+      step: run.stepIndex + 1,
+      frame: run.stepIndex + 1,
+      startDate: group[0].date,
+      endDate: current.date,
+      bars: group.length,
+      action: 'sell',
+      price: round(price, 2),
+      pnlPct: round(pnlPct, 2),
+      equity: round(run.cash, 2)
+    });
+    run.shares = 0;
+    run.cost = 0;
+    run.stepIndex += 1;
+    run.updatedAt = nowIso();
+    return { done: run.stepIndex &gt;= run.stepBars.length };
+  }</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 36 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+  run.steps.push({
+    step: run.stepIndex + 1,
+    frame: run.stepIndex + 1,
+    startDate: group[0].date,
+    endDate: current.date,
+    bars: group.length,
+    action,
+    price: round(price, 2),
+    pnlPct: null,
+    equity: round(run.cash + run.shares * price, 2)
+  });
+  run.stepIndex += 1;
+  run.updatedAt = nowIso();
+  return { done: run.stepIndex &gt;= run.stepBars.length };
+}
+
+function calculateResult(run) {
+  let forcedClose = null;
+  if (run.shares &gt; 0) {
+    const last = run.play[run.play.length - 1];
+    const price = avgPrice(last);
+    run.cash = run.shares * price;
+    forcedClose = { date: last.date, price: round(price, 2) };
+    run.shares = 0;
+    run.cost = 0;
+  }
+
+  const returnPct = round(run.cash - 100, 2);
+  const ends = run.stepStarts.map((start, i) =&gt; {
+    const group = run.play.slice(start, start + run.stepBars[i]);
+    return avgPrice(group[group.length - 1]);
+  });
+  let maxReturnPct = 0;
+  for (let i = 0; i &lt; ends.length; i++) {
+    for (let j = i + 1; j &lt; ends.length; j++) {
+      maxReturnPct = Math.max(maxReturnPct, (ends[j] - ends[i]) / ends[i] * 100);
+    }
+  }
+  maxReturnPct = round(maxReturnPct, 2);
+
+  let stars = 0;
+  if (returnPct &gt; 0 &amp;&amp; maxReturnPct &gt; 0) {
+    stars = clamp(Math.round(returnPct / maxReturnPct * 5), 1, 5);
+  }
+
+  return {
+    id: randomId(9),
+    openid: run.openid,
+    levelId: run.levelId,
+    returnPct,
+    maxReturnPct,
+    stars,</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 37 页 / 共 60 页</span>
+      </div>
+      <div class="code">    steps: run.steps,
+    forcedClose,
+    week: weekKey(new Date()),
+    createdAt: nowIso()
+  };
+}
+
+function resultPayload(result, level, run) {
+  return {
+    resultId: result.id,
+    levelId: result.levelId,
+    levelName: level.name,
+    pattern: level.pattern,
+    returnPct: result.returnPct,
+    maxReturnPct: result.maxReturnPct,
+    stars: result.stars,
+    steps: result.steps,
+    forcedClose: result.forcedClose,
+    equity: round(run.cash, 2),
+    play: run.play.map(publicCandle),
+    stepBars: run.stepBars,
+    week: result.week
+  };
+}
+
+module.exports = {
+  avgPrice, publicCandle, sliceLevel, portfolio, createRun, startPayload,
+  applyAction, calculateResult, resultPayload, groupOf
+};
+
+
+// ===== 文件：server/src/market.js =====
+const fs = require('fs');
+const path = require('path');
+const indicators = require('./indicators');
+
+const API = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
+const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
+
+function marketPrefix(code) {
+  return String(code).startsWith('6') || String(code).startsWith('5') || String(code).startsWith('9') ? 'sh' : 'sz';
+}
+
+function symbolOf(code) {
+  return marketPrefix(code) + String(code);
+}
+
+function daysBefore(dateStr, days) {
+  const d = new Date(dateStr + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - days);
+  return d.toISOString().slice(0, 10);
+}
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 38 页 / 共 60 页</span>
+      </div>
+      <div class="code">function parseRows(rows, code, name) {
+  const out = [];
+  for (const r of rows) {
+    if (!Array.isArray(r) || r.length &lt; 6) continue;
+    const candle = {
+      date: String(r[0]),
+      open: Number(r[1]),
+      close: Number(r[2]),
+      high: Number(r[3]),
+      low: Number(r[4]),
+      volume: Number(r[5])
+    };
+    if (!candle.date || !Number.isFinite(candle.open) || !Number.isFinite(candle.close) ||
+        !Number.isFinite(candle.high) || !Number.isFinite(candle.low)) continue;
+    out.push(candle);
+  }
+  return { code, name: name || code, candles: out };
+}
+
+function validate(candles) {
+  if (!Array.isArray(candles) || candles.length &lt; 10) throw Object.assign(new Error('有效 K 线不足 10 根'), { status: 502 });
+  let prev = null;
+  for (const c of candles) {
+    if (c.high &lt; Math.max(c.open, c.close) || c.low &gt; Math.min(c.open, c.close)) {
+      throw Object.assign(new Error(`K 线高低价矛盾: ${c.date}`), { status: 502 });
+    }
+    if (prev &amp;&amp; c.date &lt;= prev) throw Object.assign(new Error(`K 线日期不递增: ${c.date}`), { status: 502 });
+    prev = c.date;
+  }
+}
+
+function defaultStepBars(totalBars, steps = 5) {
+  const total = Math.max(1, Number(totalBars) || 1);
+  const n = Math.min(Math.max(1, Number(steps) || 5), total);
+  const base = Math.floor(total / n);
+  const rem = total % n;
+  return Array.from({ length: n }, (_, i) =&gt; base + (i &lt; rem ? 1 : 0));
+}
+
+function normalizeStepBars(stepBars, totalBars) {
+  if (typeof stepBars === 'string') {
+    stepBars = stepBars.split(/[,，\s]+/).filter(Boolean).map(Number);
+  }
+  if (Array.isArray(stepBars) &amp;&amp; stepBars.length) {
+    return stepBars.map(n =&gt; Math.max(1, Math.floor(Number(n) || 1)));
+  }
+  // 兼容旧调用：传一个数字时，视为“几个决策帧”，每帧 1 根。
+  if (Number.isInteger(stepBars) &amp;&amp; stepBars &gt; 0) {
+    return Array.from({ length: stepBars }, () =&gt; 1);
+  }
+  return defaultStepBars(totalBars, 5);
+}
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 39 页 / 共 60 页</span>
+      </div>
+      <div class="code">function sliceWindow(candles, start, end, before, stepBars) {
+  const a = candles.findIndex(c =&gt; c.date &gt;= start);
+  if (a &lt; 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  let b = -1;
+  for (let i = a; i &lt; candles.length; i++) {
+    if (candles[i].date &lt;= end) b = i;
+    else break;
+  }
+  if (b &lt; a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
+  const play = candles.slice(a, b + 1);
+  const bars = normalizeStepBars(stepBars, play.length);
+  if (bars.length &lt; 1 || bars.length &gt; 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
+  const total = bars.reduce((x, y) =&gt; x + y, 0);
+  if (total !== play.length) {
+    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}，当前 ${total}`), { status: 400 });
+  }
+  if (a &lt; before) throw Object.assign(new Error(`历史背景不足 ${before} 根，请把 start 往后挪或减少 before`), { status: 400 });
+  return { a, b, beforeN: before, play, history: candles.slice(a - before, a), stepBars: bars, totalBars: play.length };
+}
+
+function sliceWindowInside(candles, start, end, stepBars, historyBars = 20) {
+  const a = candles.findIndex(c =&gt; c.date &gt;= start);
+  if (a &lt; 0) throw Object.assign(new Error('时间窗口在数据中找不到'), { status: 400 });
+  let b = -1;
+  for (let i = a; i &lt; candles.length; i++) {
+    if (candles[i].date &lt;= end) b = i;
+    else break;
+  }
+  if (b &lt; a) throw Object.assign(new Error('时间窗口内没有可用的交易日'), { status: 400 });
+  const windowBars = b - a + 1;
+  const beforeN = Math.min(Math.max(1, Math.floor(Number(historyBars) || 20)), windowBars - 1);
+  if (windowBars &lt;= beforeN) {
+    throw Object.assign(new Error(`时间范围太短，至少需要 ${beforeN + 1} 根 K 线`), { status: 400 });
+  }
+  const history = candles.slice(a, a + beforeN);
+  const play = candles.slice(a + beforeN, b + 1);
+  const bars = normalizeStepBars(stepBars, play.length);
+  if (bars.length &lt; 1 || bars.length &gt; 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
+  const total = bars.reduce((x, y) =&gt; x + y, 0);
+  if (total !== play.length) {
+    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}（总 ${windowBars} 根 - 默认展示 ${beforeN} 根），当前 ${total}`), { status: 400 });
+  }
+  return { a, b, beforeN, windowBars, play, history, stepBars: bars, totalBars: play.length };
+}
+
+function guessPattern(seg) {
+  if (!seg || seg.length &lt; 2) return { name: '待定形态', pattern: '数据不足' };
+  const up = seg.filter(c =&gt; c.close &gt;= c.open).length;
+  const dn = seg.length - up;
+  const f = seg[0];
+  const l = seg[seg.length - 1];
+  const ret = (l.close - f.open) / f.open;
+  const lows = seg.map(c =&gt; c.low);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 40 页 / 共 60 页</span>
+      </div>
+      <div class="code">  const highs = seg.map(c =&gt; c.high);
+  const lowUp = lows[lows.length - 1] &gt; lows[0];
+  const highUp = highs[highs.length - 1] &gt; highs[0];
+  const maxAmp = Math.max(...seg.map(c =&gt; (c.high - c.low) / c.low));
+  if (up === seg.length &amp;&amp; lowUp &amp;&amp; highUp) return { name: '步步登高', pattern: `${seg.length}连阳 · 上升通道` };
+  if (up === seg.length) return { name: '红柱擎天', pattern: `${seg.length}连阳 · 多头强势` };
+  if (dn === seg.length &amp;&amp; !lowUp) return { name: '飞流直下', pattern: `${seg.length}连阴 · 空头排列` };
+  if (dn === seg.length) return { name: '绿柱连绵', pattern: `${seg.length}连阴 · 弱势整理` };
+  if (ret &gt; 0.03 &amp;&amp; lowUp) return { name: '阶梯上行', pattern: '低点抬高 · 趋势向上' };
+  if (ret &lt; -0.03) return { name: '高台跳水', pattern: '重心下移 · 破位下行' };
+  if (maxAmp &gt; 0.04) return { name: '宽幅震荡', pattern: '振幅放大 · 多空拉锯' };
+  if (Math.abs(ret) &lt; 0.01) return { name: '横盘蓄势', pattern: '窄幅整理 · 等待方向' };
+  return { name: '震荡前行', pattern: '阴阳交错 · 方向未明' };
+}
+
+async function fetchRaw(code, start, end, before, inside) {
+  const symbol = symbolOf(code);
+  const extra = Math.round(before * 1.6) + 40;
+  const beg = inside ? start : daysBefore(start, extra);
+  const span = Math.max(1, Math.ceil((Date.parse(end) - Date.parse(start)) / 86400000) + 40);
+  const count = inside ? Math.max(80, span) : before + 40;
+  const url = `${API}?param=${symbol},day,${beg},${end},${count},`;
+  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+  if (!resp.ok) throw Object.assign(new Error(`行情接口 HTTP ${resp.status}`), { status: 502 });
+  const data = await resp.json();
+  const node = data?.data?.[symbol];
+  const rows = node?.day;
+  if (!rows || !rows.length) throw Object.assign(new Error(`行情接口无 day 数据: ${symbol}`), { status: 502 });
+  const name = node?.qt?.[symbol]?.[1] || code;
+  return { symbol, name, rows };
+}
+
+async function preview({ code, start, end, before = 20, frames = 5, stepBars, dataDir, layout = 'legacy' }) {
+  if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('股票代码必须是 6 位数字'), { status: 400 });
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Object.assign(new Error('日期格式必须是 YYYY-MM-DD'), { status: 400 });
+  if (start &gt; end) throw Object.assign(new Error('start 不能晚于 end'), { status: 400 });
+  const inside = layout === 'inside';
+  const beforeN = inside ? 20 : Number(before);
+  if (!inside &amp;&amp; (!Number.isInteger(beforeN) || beforeN &lt; 10 || beforeN &gt; 60)) throw Object.assign(new Error('before 必须在 10~60'), { status: 400 });
+
+  let raw;
+  try {
+    raw = await fetchRaw(code, start, end, beforeN, inside);
+  } catch (e) {
+    throw Object.assign(new Error(`抓取失败：${e.message}`), { status: 502 });
+  }
+  const parsed = parseRows(raw.rows, code, raw.name);
+  validate(parsed.candles);
+  const win = inside
+    ? sliceWindowInside(parsed.candles, start, end, stepBars, 20)
+    : sliceWindow(parsed.candles, start, end, beforeN, stepBars);
+  const allIndicators = indicators.computeAll(parsed.candles);
+  const snap = indicators.snapshot(parsed.candles.slice(0, win.b + 1));</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 41 页 / 共 60 页</span>
+      </div>
+      <div class="code">  const pattern = guessPattern(win.play);
+
+  if (dataDir) {
+    const dir = path.join(dataDir, 'market');
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, `${raw.symbol}_${start}_${end}_b${win.beforeN}.json`);
+    fs.writeFileSync(file, JSON.stringify({
+      symbol: raw.symbol,
+      name: raw.name,
+      start,
+      end,
+      before: win.beforeN,
+      layout: inside ? 'inside' : 'legacy',
+      stepBars: win.stepBars,
+      fetchedAt: new Date().toISOString(),
+      source: 'web.ifzq.gtimg.cn 不复权日K',
+      candles: parsed.candles
+    }, null, 2) + '\n', 'utf8');
+  }
+
+  return {
+    code: String(code),
+    symbol: raw.symbol,
+    stockName: raw.name,
+    start,
+    end,
+    before: win.beforeN,
+    layout: inside ? 'inside' : 'legacy',
+    windowBars: win.windowBars || win.play.length,
+    frames: win.stepBars.length,
+    stepBars: win.stepBars,
+    totalBars: win.totalBars,
+    candles: parsed.candles,
+    history: win.history,
+    play: win.play,
+    suggestedName: pattern.name,
+    suggestedPattern: pattern.pattern,
+    indicators: allIndicators,
+    snapshot: snap
+  };
+}
+
+function buildLevel({ id, name, pattern, note, preview, before, hints = 1, layout = 'inside', indicators: selectedIndicators }) {
+  const bars = preview.stepBars || defaultStepBars((preview.play || []).length || preview.frames || 5, preview.frames || 5);
+  return {
+    id,
+    name: String(name || preview.suggestedName).slice(0, 20),
+    pattern: String(pattern || preview.suggestedPattern).slice(0, 40),
+    note: String(note || '').slice(0, 200),
+    start: preview.start,
+    end: preview.end,
+    before: Number(before || preview.before),
+    layout,</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 42 页 / 共 60 页</span>
+      </div>
+      <div class="code">    hints: Math.max(0, Math.floor(Number(hints === undefined ? 1 : hints) || 0)),
+    frames: bars.length,
+    stepBars: bars,
+    indicators: selectedIndicators || ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'],
+    source: { code: preview.code, name: preview.stockName, market: preview.symbol.slice(0, 2) === 'sh' ? '沪市' : '深市' },
+    candles: preview.candles
+  };
+}
+
+module.exports = { preview, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars };
+
+
+// ===== 文件：server/src/store.js =====
+const fs = require('fs');
+const path = require('path');
+
+function ensureDir(dir) {
+  fs.mkdirSync(dir, { recursive: true });
+}
+
+function readJson(file, fallback) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    if (e.code === 'ENOENT') return fallback;
+    throw e;
+  }
+}
+
+function writeJsonAtomic(file, obj) {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+  fs.renameSync(tmp, file);
+}
+
+function defaultItems() {
+  return { hint: 1, undo: 1, replay: 1 };
+}
+
+function normalizeItems(items) {
+  return {
+    hint: Math.max(0, Math.floor(Number(items?.hint) || 0)),
+    undo: Math.max(0, Math.floor(Number(items?.undo) || 0)),
+    replay: Math.max(0, Math.floor(Number(items?.replay) || 0))
+  };
+}
+
+function defaultDb() {
+  return {
+    users: {},
+    runs: {},
+    results: [],
+    config: {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 43 页 / 共 60 页</span>
+      </div>
+      <div class="code">      gameName: '牛熊闯关',
+      announcement: '',
+      leaderboardEnabled: true,
+      maintenance: false,
+      updatedAt: new Date().toISOString()
+    }
+  };
+}
+
+function normalizeStepBars(level) {
+  const legacyFrames = Math.max(1, Number(level.frames || 5));
+  if (typeof level.stepBars === 'string') {
+    level.stepBars = level.stepBars.split(/[,，\s]+/).filter(Boolean).map(Number);
+  }
+  if (!Array.isArray(level.stepBars) || !level.stepBars.length) {
+    level.stepBars = new Array(legacyFrames).fill(1);
+  }
+  level.stepBars = level.stepBars.map(n =&gt; Math.max(1, Math.floor(Number(n) || 1)));
+  level.frames = level.stepBars.length;
+  if (!Array.isArray(level.indicators)) {
+    level.indicators = ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'];
+  }
+  level.indicators = level.indicators
+    .map(s =&gt; String(s).toUpperCase())
+    .filter(s =&gt; !['MA', 'VOL', 'K'].includes(s))
+    .slice(0, 8);
+  level.hints = Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0));
+  level.layout = level.layout === 'inside' ? 'inside' : 'legacy';
+  return level;
+}
+
+class Store {
+  constructor({ dataDir, levelsFile }) {
+    this.dataDir = path.resolve(dataDir);
+    this.dbFile = path.join(this.dataDir, 'db.json');
+    this.levelsFile = path.resolve(levelsFile);
+    this.db = null;
+    this.levels = null;
+  }
+
+  init() {
+    ensureDir(this.dataDir);
+    this.db = readJson(this.dbFile, defaultDb());
+    this.db.users ||= {};
+    this.db.runs ||= {};
+    this.db.results ||= [];
+    this.db.config = { ...defaultDb().config, ...(this.db.config || {}) };
+    this.levels = readJson(this.levelsFile, null);
+    if (!Array.isArray(this.levels) || !this.levels.length) {
+      throw new Error(`关卡库为空或不存在: ${this.levelsFile}`);
+    }
+    this.levels.forEach(normalizeStepBars);
+    this.saveDb();</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 44 页 / 共 60 页</span>
+      </div>
+      <div class="code">    return this;
+  }
+
+  saveDb() {
+    writeJsonAtomic(this.dbFile, this.db);
+  }
+
+  getLevel(id) {
+    return this.levels.find(l =&gt; l.id === id) || null;
+  }
+
+  publicLevel(l) {
+    return {
+      id: l.id,
+      name: l.name,
+      pattern: l.pattern,
+      note: l.note,
+      frames: l.frames,
+      before: l.before,
+      stepBars: l.stepBars,
+      totalBars: l.stepBars.reduce((a, b) =&gt; a + b, 0),
+      indicators: l.indicators,
+      hints: l.hints
+    };
+  }
+
+  upsertLevel(level) {
+    normalizeStepBars(level);
+    const idx = this.levels.findIndex(l =&gt; l.id === level.id);
+    if (idx &gt;= 0) this.levels[idx] = level;
+    else this.levels.push(level);
+    writeJsonAtomic(this.levelsFile, this.levels);
+  }
+
+  deleteLevel(id) {
+    const idx = this.levels.findIndex(l =&gt; l.id === id);
+    if (idx &lt; 0) return false;
+    this.levels.splice(idx, 1);
+    writeJsonAtomic(this.levelsFile, this.levels);
+    return true;
+  }
+
+  user(openid) {
+    return this.db.users[openid] || null;
+  }
+
+  ensureUser(openid, nickname) {
+    let u = this.db.users[openid];
+    if (!u) {
+      u = {
+        openid,
+        nickname,
+        items: defaultItems(),</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 45 页 / 共 60 页</span>
+      </div>
+      <div class="code">        createdAt: new Date().toISOString(),
+        lastSeen: new Date().toISOString()
+      };
+      this.db.users[openid] = u;
+      this.saveDb();
+    } else {
+      u.lastSeen = new Date().toISOString();
+      if (!u.items) {
+        u.items = defaultItems();
+        this.saveDb();
+      }
+    }
+    return u;
+  }
+
+  itemsOf(openid) {
+    const u = this.db.users[openid];
+    if (!u) return defaultItems();
+    if (!u.items) u.items = defaultItems();
+    return normalizeItems(u.items);
+  }
+
+  takeItem(openid, type) {
+    const u = this.db.users[openid];
+    if (!u || !u.items) return false;
+    const key = String(type);
+    if (!['hint', 'undo', 'replay'].includes(key)) return false;
+    if (Number(u.items[key] || 0) &lt;= 0) return false;
+    u.items[key] = Number(u.items[key]) - 1;
+    this.saveDb();
+    return true;
+  }
+
+  claimSidebarReward(openid) {
+    const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
+    const now = new Date(Date.now() + 8 * 3600 * 1000);
+    const day = now.toISOString().slice(0, 10);
+    if (u.sidebarRewardDay === day) {
+      return { already: true, items: this.itemsOf(openid) };
+    }
+    u.items = normalizeItems(u.items);
+    u.items.hint += 1;
+    u.sidebarRewardDay = day;
+    this.saveDb();
+    return { already: false, items: this.itemsOf(openid), reward: { type: 'hint', amount: 1 } };
+  }
+
+  resultsOf(openid) {
+    return this.db.results.filter(r =&gt; r.openid === openid);
+  }
+
+  bestOf(openid, levelId) {
+    let best = null;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 46 页 / 共 60 页</span>
+      </div>
+      <div class="code">    for (const r of this.db.results) {
+      if (r.openid !== openid || r.levelId !== levelId) continue;
+      if (!best || r.returnPct &gt; best.returnPct || (r.returnPct === best.returnPct &amp;&amp; r.stars &gt; best.stars)) best = r;
+    }
+    return best;
+  }
+
+  saveRun(run) {
+    this.db.runs[run.id] = run;
+    this.saveDb();
+  }
+
+  getRun(id) {
+    return this.db.runs[id] || null;
+  }
+
+  finishRun(run, result) {
+    run.status = 'finished';
+    run.resultId = result.id;
+    run.finishedAt = new Date().toISOString();
+    this.db.results.push(result);
+    // 只保留最近 2000 条已完成对局，防止本地 JSON 无限增长
+    if (this.db.results.length &gt; 2000) {
+      this.db.results = this.db.results.slice(-2000);
+    }
+    this.saveDb();
+  }
+
+  updateConfig(patch) {
+    this.db.config = { ...this.db.config, ...patch, updatedAt: new Date().toISOString() };
+    this.saveDb();
+    return this.db.config;
+  }
+}
+
+module.exports = { Store, defaultDb, writeJsonAtomic, readJson, normalizeStepBars };
+
+
+// ===== 文件：server/src/util.js =====
+const crypto = require('crypto');
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+function round(n, digits = 2) {
+  const p = 10 ** digits;
+  return Math.round(n * p) / p;
+}
+
+function clamp(n, min, max) {
+  return Math.min(max, Math.max(min, n));
+}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 47 页 / 共 60 页</span>
+      </div>
+      <div class="code">
+function randomId(bytes = 12) {
+  return crypto.randomBytes(bytes).toString('base64url');
+}
+
+function sha256(s) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex');
+}
+
+function hmac(secret, body) {
+  return crypto.createHmac('sha256', secret).update(body).digest('base64url');
+}
+
+function signToken(secret, payload, ttlSeconds) {
+  const body = Buffer.from(JSON.stringify({
+    ...payload,
+    iat: Math.floor(Date.now() / 1000),
+    exp: Math.floor(Date.now() / 1000) + ttlSeconds
+  })).toString('base64url');
+  return `${body}.${hmac(secret, body)}`;
+}
+
+function verifyToken(secret, token) {
+  if (!token || typeof token !== 'string') return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [body, sig] = parts;
+  const expect = hmac(secret, body);
+  if (sig.length !== expect.length) return null;
+  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expect))) return null;
+  let payload;
+  try {
+    payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+  } catch {
+    return null;
+  }
+  if (!payload || typeof payload.exp !== 'number' || payload.exp &lt; Date.now() / 1000) return null;
+  return payload;
+}
+
+function weekKey(date = new Date()) {
+  // 按北京时间自然周（周一到周日）
+  const bj = new Date(date.getTime() + 8 * 3600 * 1000);
+  const d = new Date(Date.UTC(bj.getUTCFullYear(), bj.getUTCMonth(), bj.getUTCDate()));
+  const day = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - day);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
+}
+
+function sanitizeNickname(name) {
+  const s = String(name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 12);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 48 页 / 共 60 页</span>
+      </div>
+      <div class="code">  if (!s) return '';
+  if (/官方|抖音|字节|客服|管理员|习近平|色情|赌博|彩票|代练/.test(s)) return '';
+  return s;
+}
+
+function defaultNickname(openid) {
+  const tail = sha256(openid).slice(0, 4).toUpperCase();
+  return `股友${tail}`;
+}
+
+module.exports = {
+  nowIso, round, clamp, randomId, sha256, signToken, verifyToken, weekKey,
+  sanitizeNickname, defaultNickname
+};
+
+
+// ===== 文件：server/server.js =====
+const { createApp } = require('./src/app');
+
+const port = Number(process.env.PORT || 8000);
+const host = process.env.HOST || '0.0.0.0';
+
+const server = createApp();
+server.listen(port, host, () =&gt; {
+  const addr = server.address();
+  console.log(`[stock-god] listening on http://${host}:${addr.port}  levels=${server.store.levels.length}`);
+});
+
+function shutdown() {
+  console.log('[stock-god] shutting down');
+  server.close(() =&gt; process.exit(0));
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
+
+
+// ===== 文件：server/public/admin.html =====
+&lt;!doctype html&gt;
+&lt;html lang="zh-CN"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;meta name="viewport" content="width=device-width,initial-scale=1"&gt;
+&lt;title&gt;牛熊闯关 · 管理后台&lt;/title&gt;
+&lt;style&gt;
+  :root{--bg:#080c18;--panel:#101828;--panel2:#0c1322;--line:#24304a;--text:#e8eefc;--muted:#8a9ab8;--gold:#f7c948;--red:#ff4d5e;--green:#20c997;--blue:#6ea8ff}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+  .shell{max-width:1220px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:286px 1fr;gap:0}
+  aside{background:#0b1220;border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:14px}
+  .brand{display:flex;align-items:center;gap:9px}
+  .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2b3d68,#151d33);display:grid;place-items:center;border:1px solid #34456b;font-size:18px}
+  .brand h1{margin:0;font-size:17px}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 49 页 / 共 60 页</span>
+      </div>
+      <div class="code">  .brand p{margin:2px 0 0;font-size:10px;color:var(--muted)}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .stat{background:#111a2d;border:1px solid var(--line);border-radius:9px;padding:8px}
+  .stat .k{font-size:10px;color:var(--muted)} .stat .v{font-size:17px;font-weight:800;margin-top:2px}
+  .side-title{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-top:2px}
+  .side-title button{font-size:10px;padding:5px 8px}
+  .level-list{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:100px}
+  .lv{background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:9px 10px;cursor:pointer}
+  .lv.on{border-color:var(--gold);background:#1a2135}
+  .lv .id{font-size:10px;color:var(--gold);font-weight:700}
+  .lv .nm{font-size:13px;font-weight:600;margin-top:2px}
+  .lv .sub{font-size:10px;color:var(--muted);margin-top:2px}
+  main{padding:18px 22px 28px;min-width:0}
+  .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+  .top h2{margin:0;font-size:21px}
+  .top p{margin:4px 0 0;font-size:11px;color:var(--muted)}
+  .badge{font-size:10px;color:#9fb3ff;border:1px solid #33456e;background:#16203a;border-radius:999px;padding:5px 9px}
+  .card{background:linear-gradient(180deg,#111a2d,#0d1424);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
+  input,textarea,select{width:100%;border:1px solid #2a3754;background:#0b1220;color:var(--text);border-radius:8px;padding:9px 10px;font-size:12px;font-family:inherit;outline:none}
+  input:focus,textarea:focus{border-color:#4c6799}
+  textarea{min-height:62px;resize:vertical}
+  .span2{grid-column:span 2}.span4{grid-column:span 4}
+  .actions{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+  button{border:0;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .primary{background:linear-gradient(180deg,#6f9dff,#3d6fe0)}
+  .gold{background:linear-gradient(180deg,#ffd35e,#e6a700);color:#1a1400}
+  .ghost{background:#1b2438;color:#dbe4f5;border:1px solid #2c3a58}
+  .danger{background:#4a2030;color:#ffb3c0;border:1px solid #6b2d42}
+  .status{font-size:11px;color:var(--muted);margin-left:auto}
+  .status.ok{color:var(--green)} .status.err{color:#ff8a9a}
+  .chart-wrap{border:1px solid var(--line);border-radius:12px;background:#0b1120;overflow:hidden}
+  #chart{display:block;width:100%;height:330px}
+  .ind{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
+  .ind .cell{background:#0b1220;border:1px solid #1e2942;border-radius:8px;padding:7px 8px}
+  .ind .k{font-size:9px;color:var(--muted)} .ind .v{font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+  .config card{margin-top:0}
+  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+  .indchecks{display:flex;gap:6px;flex-wrap:wrap;padding:6px 0}
+  .indchecks label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 7px;border:1px solid #2a3754;border-radius:7px;background:#0b1220;color:#c7d3ea;font-size:11px;cursor:pointer}
+  .indchecks input{width:auto;margin:0}
+  .check{display:flex;gap:6px;align-items:center;font-size:12px;color:#c7d3ea}
+  .check input{width:auto}
+  .login{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:grid;place-items:center;z-index:30}
+  .login.hide{display:none}
+  .login .box{width:340px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:16px;padding:20px}
+  .login h3{margin:0;font-size:18px;text-align:center}
+  .login p{margin:6px 0 14px;font-size:11px;color:var(--muted);text-align:center}
+  .login input{margin-bottom:9px}
+  .login button{width:100%}
+  .hint{font-size:10px;color:#6f7f9d;line-height:1.5;margin-top:8px}</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 50 页 / 共 60 页</span>
+      </div>
+      <div class="code">  .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#18233c;border:1px solid #35486f;color:#e8eefc;border-radius:10px;padding:9px 14px;font-size:12px;z-index:40;display:none}
+  .toast.on{display:block}
+  @media(max-width:900px){.shell{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.level-list{flex:none;max-height:170px}.grid{grid-template-columns:1fr 1fr}.ind{grid-template-columns:1fr 1fr}}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;div class="shell"&gt;
+  &lt;aside&gt;
+    &lt;div class="brand"&gt;
+      &lt;div class="logo"&gt;🐻&lt;/div&gt;
+      &lt;div&gt;&lt;h1&gt;牛熊闯关&lt;/h1&gt;&lt;p&gt;管理后台 · v0.5&lt;/p&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="stats"&gt;
+      &lt;div class="stat"&gt;&lt;div class="k"&gt;玩家&lt;/div&gt;&lt;div class="v" id="statUsers"&gt;-&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="stat"&gt;&lt;div class="k"&gt;对局&lt;/div&gt;&lt;div class="v" id="statRuns"&gt;-&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="stat"&gt;&lt;div class="k"&gt;成绩&lt;/div&gt;&lt;div class="v" id="statResults"&gt;-&lt;/div&gt;&lt;/div&gt;
+      &lt;div class="stat"&gt;&lt;div class="k"&gt;关卡&lt;/div&gt;&lt;div class="v" id="statLevels"&gt;-&lt;/div&gt;&lt;/div&gt;
+    &lt;/div&gt;
+    &lt;div class="side-title"&gt;&lt;span&gt;关卡库&lt;/span&gt;&lt;button class="ghost" id="btnNew"&gt;+ 新建&lt;/button&gt;&lt;/div&gt;
+    &lt;div class="level-list" id="levelList"&gt;&lt;/div&gt;
+    &lt;div class="side-title"&gt;&lt;span&gt;系统&lt;/span&gt;&lt;button class="ghost" id="btnLogout"&gt;退出&lt;/button&gt;&lt;/div&gt;
+  &lt;/aside&gt;
+
+  &lt;main&gt;
+    &lt;div class="top"&gt;
+      &lt;div&gt;
+        &lt;h2 id="pageTitle"&gt;关卡编辑器&lt;/h2&gt;
+        &lt;p id="pageSub"&gt;输入股票代码与时间窗口，抓取真实 K 线，自动计算常用指标，再保存成关卡。&lt;/p&gt;
+      &lt;/div&gt;
+      &lt;div class="badge" id="stockBadge"&gt;未选择数据&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="card"&gt;
+      &lt;div class="grid"&gt;
+        &lt;div&gt;&lt;label&gt;关卡 ID（自动生成）&lt;/label&gt;&lt;input id="fId" readonly&gt;&lt;/div&gt;
+        &lt;div&gt;&lt;label&gt;关卡名称&lt;/label&gt;&lt;input id="fName" placeholder="步步登高"&gt;&lt;/div&gt;
+        &lt;div class="span2"&gt;&lt;label&gt;股票代码&lt;/label&gt;&lt;input id="fCode" placeholder="600519" maxlength="6"&gt;&lt;/div&gt;
+
+        &lt;div&gt;&lt;label&gt;开始日期（第 1 根）&lt;/label&gt;&lt;input id="fStart" placeholder="2024-01-02"&gt;&lt;/div&gt;
+        &lt;div&gt;&lt;label&gt;结束日期（最后一根）&lt;/label&gt;&lt;input id="fEnd" placeholder="2024-02-29"&gt;&lt;/div&gt;
+        &lt;div&gt;&lt;label&gt;提示次数（免费）&lt;/label&gt;&lt;input id="fHints" type="number" min="0" max="10" value="1"&gt;&lt;div class="hint"&gt;默认 1 次；第 2 次起消耗“提示道具”。&lt;/div&gt;&lt;/div&gt;
+
+        &lt;div class="span2"&gt;&lt;label&gt;每跳 K 线根数（逗号分隔）&lt;/label&gt;&lt;input id="fStepBars" placeholder="留空自动均分"&gt;&lt;div class="hint"&gt;时间窗口内总 K 线数，先扣掉默认展示的 20 根，剩下的才由每跳根数之和占用。&lt;/div&gt;&lt;/div&gt;
+        &lt;div class="span2"&gt;&lt;label&gt;可选指标（默认 K/VOL/MA 免费）&lt;/label&gt;&lt;div class="indchecks" id="indChecks"&gt;&lt;/div&gt;&lt;div class="hint"&gt;勾选的是玩家可花提示解锁的指标；第 1 次免费，第 2 次起用提示道具。&lt;/div&gt;&lt;/div&gt;
+
+        &lt;div class="span4"&gt;&lt;label&gt;形态解读 / 备注&lt;/label&gt;&lt;textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"&gt;&lt;/textarea&gt;&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;div class="actions"&gt;
+        &lt;button class="primary" id="btnPreview"&gt;抓取并预览&lt;/button&gt;
+        &lt;button class="gold" id="btnSave"&gt;保存关卡&lt;/button&gt;
+        &lt;span class="status" id="status"&gt;等待操作&lt;/span&gt;
+      &lt;/div&gt;
+      &lt;div class="hint"&gt;数据源：腾讯行情不复权日 K，成交价用典型价（高+低+收）/3。正式商用前需解决行情授权；当前仅用于内部开发与关卡制作。&lt;/div&gt;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 51 页 / 共 60 页</span>
+      </div>
+      <div class="code">    &lt;/div&gt;
+
+    &lt;div class="card"&gt;
+      &lt;div class="chart-wrap"&gt;&lt;canvas id="chart"&gt;&lt;/canvas&gt;&lt;/div&gt;
+      &lt;div class="ind" id="indBox"&gt;&lt;/div&gt;
+      &lt;div class="hint" id="dataMeta"&gt;尚未抓取数据。&lt;/div&gt;
+      &lt;div class="hint" id="retentionMeta"&gt;&lt;/div&gt;
+    &lt;/div&gt;
+
+    &lt;div class="card"&gt;
+      &lt;div class="top" style="margin-bottom:8px"&gt;
+        &lt;div&gt;&lt;h2 style="font-size:17px"&gt;运营配置&lt;/h2&gt;&lt;p&gt;改完立即生效，不需要发版。&lt;/p&gt;&lt;/div&gt;
+        &lt;div class="badge"&gt;公共配置&lt;/div&gt;
+      &lt;/div&gt;
+      &lt;label&gt;游戏公告&lt;/label&gt;
+      &lt;textarea id="cfgAnnounce" maxlength="200" placeholder="例如：本周新增 10 关，欢迎挑战。"&gt;&lt;/textarea&gt;
+      &lt;div class="actions"&gt;
+        &lt;label class="check"&gt;&lt;input type="checkbox" id="cfgBoard"&gt; 开启排行榜&lt;/label&gt;
+        &lt;label class="check"&gt;&lt;input type="checkbox" id="cfgMaint"&gt; 维护模式（玩家端暂停开局）&lt;/label&gt;
+        &lt;button class="gold" id="btnCfg"&gt;保存配置&lt;/button&gt;
+        &lt;span class="status" id="cfgStatus"&gt;&lt;/span&gt;
+      &lt;/div&gt;
+    &lt;/div&gt;
+  &lt;/main&gt;
+&lt;/div&gt;
+
+&lt;div class="login" id="login"&gt;
+  &lt;div class="box"&gt;
+    &lt;h3&gt;管理后台登录&lt;/h3&gt;
+    &lt;p&gt;牛熊闯关 · 关卡与运营配置&lt;/p&gt;
+    &lt;input id="pwd" type="password" placeholder="管理员密码" autocomplete="current-password"&gt;
+    &lt;button class="primary" id="btnLogin"&gt;登录&lt;/button&gt;
+    &lt;div class="hint"&gt;密码由服务端环境变量 ADMIN_PASSWORD 配置；生产环境必须改掉默认值。&lt;/div&gt;
+  &lt;/div&gt;
+&lt;/div&gt;
+
+&lt;div class="toast" id="toast"&gt;&lt;/div&gt;
+
+&lt;script&gt;
+const $ = id =&gt; document.getElementById(id);
+const API = location.origin;
+let token = localStorage.getItem('nz_admin_token') || '';
+let levels = [];
+let current = null;      // {level, indicators, snapshot, play}
+let preview = null;      // market preview result
+let busy = false;
+const INDICATORS = ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'];
+
+function renderIndicatorChecks(selected) {
+  const set = new Set((selected || []).map(s =&gt; String(s).toUpperCase()).filter(s =&gt; INDICATORS.includes(s)));
+  $('indChecks').innerHTML = INDICATORS.map(name =&gt;
+    '&lt;label&gt;&lt;input type="checkbox" value="' + name + '"' + (set.has(name) ? ' checked' : '') + '&gt;' + name + '&lt;/label&gt;'
+  ).join('');</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 52 页 / 共 60 页</span>
+      </div>
+      <div class="code">}
+
+function selectedIndicators() {
+  return Array.from(document.querySelectorAll('#indChecks input:checked')).map(el =&gt; el.value);
+}
+
+function parseStepBars(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const arr = raw.split(/[,，\s]+/).filter(Boolean).map(n =&gt; Number(n));
+  if (!arr.length || arr.some(n =&gt; !Number.isInteger(n) || n &lt; 1)) return false;
+  return arr;
+}
+
+function toast(msg, ok) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.style.borderColor = ok ? '#2f7d62' : '#6b2d42';
+  t.classList.add('on');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() =&gt; t.classList.remove('on'), 2600);
+}
+
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (token) headers.Authorization = 'Bearer ' + token;
+  const r = await fetch(API + path, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
+  const j = await r.json().catch(() =&gt; ({}));
+  if (r.status === 401) {
+    token = '';
+    localStorage.removeItem('nz_admin_token');
+    $('login').classList.remove('hide');
+  }
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function status(msg, kind) {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = 'status ' + (kind || '');
+}
+
+async function login() {
+  const pwd = $('pwd').value.trim();
+  if (!pwd) return;
+  try {
+    const r = await api('/api/admin/login', { method: 'POST', body: JSON.stringify({ password: pwd }) });
+    token = r.token;
+    localStorage.setItem('nz_admin_token', token);
+    $('login').classList.add('hide');
+    await loadAll();
+  } catch (e) {</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 53 页 / 共 60 页</span>
+      </div>
+      <div class="code">    toast('登录失败：' + e.message, false);
+  }
+}
+
+async function loadAll() {
+  const ov = await api('/api/admin/overview');
+  $('statUsers').textContent = ov.users;
+  $('statRuns').textContent = ov.runs;
+  $('statResults').textContent = ov.results;
+  $('statLevels').textContent = ov.levels;
+  $('cfgAnnounce').value = ov.config.announcement || '';
+  $('cfgBoard').checked = Boolean(ov.config.leaderboardEnabled);
+  $('cfgMaint').checked = Boolean(ov.config.maintenance);
+
+  const r = await api('/api/admin/levels');
+  levels = r.levels;
+  renderLevelList();
+  try {
+    const ds = await api('/api/admin/market/datasets');
+    $('retentionMeta').textContent = '已留存行情数据 ' + ds.datasets.length + ' 份，保存在 server/data/market/；抓取即落盘。';
+  } catch { $('retentionMeta').textContent = ''; }
+  if (levels.length) selectLevel(levels[0].id);
+  else newLevel();
+}
+
+function renderLevelList() {
+  $('levelList').innerHTML = levels.map(l =&gt;
+    '&lt;div class="lv" data-id="' + l.id + '"&gt;' +
+      '&lt;div class="id"&gt;' + l.id + '&lt;/div&gt;' +
+      '&lt;div class="nm"&gt;' + esc(l.name) + '&lt;/div&gt;' +
+      '&lt;div class="sub"&gt;' + esc(l.source?.name || '未知标的') + '&lt;/div&gt;' +
+    '&lt;/div&gt;'
+  ).join('');
+  document.querySelectorAll('.lv').forEach(el =&gt; el.onclick = () =&gt; selectLevel(el.dataset.id));
+}
+
+function esc(s) {
+  return String(s || '').replace(/[&amp;&lt;&gt;"]/g, c =&gt; ({ '&amp;': '&amp;amp;', '&lt;': '&amp;lt;', '&gt;': '&amp;gt;', '"': '&amp;quot;' }[c]));
+}
+
+async function selectLevel(id) {
+  if (busy) return;
+  busy = true;
+  try {
+    const r = await api('/api/admin/levels/' + encodeURIComponent(id));
+    current = r;
+    preview = null;
+    fillForm(r.level);
+    currentLevelId = id;
+    renderLevelListActive(id);
+    drawChart(r.level.candles, r.play);
+    renderIndicators(r.snapshot);
+    $('stockBadge').textContent = (r.level.source?.name || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 54 页 / 共 60 页</span>
+      </div>
+      <div class="code">    $('dataMeta').textContent = `窗口 K 线 ${(r.level.before || 0) + (r.level.stepBars || []).reduce((a, b) =&gt; a + b, 0)} 根 · 默认展示 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'} ｜ ${r.level.layout === 'inside' ? '新窗口' : '旧窗口'}`;
+    status('已载入 ' + r.level.id);
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    busy = false;
+  }
+}
+
+let currentLevelId = null;
+
+function renderLevelListActive(id) {
+  document.querySelectorAll('.lv').forEach(el =&gt; el.classList.toggle('on', el.dataset.id === id));
+}
+
+function fillForm(l) {
+  $('fId').value = l.id || '';
+  $('fName').value = l.name || '';
+  $('fNote').value = l.note || '';
+  $('fCode').value = l.source?.code || '';
+  $('fStart').value = l.start || '';
+  $('fEnd').value = l.end || '';
+  $('fHints').value = l.hints === undefined ? 1 : l.hints;
+  $('fStepBars').value = (l.stepBars || []).join(',');
+  renderIndicatorChecks(l.indicators);
+}
+
+function nextLevelId() {
+  let max = 0;
+  levels.forEach(l =&gt; {
+    const m = /^L(\d+)$/.exec(l.id || '');
+    if (m) max = Math.max(max, Number(m[1]));
+  });
+  return 'L' + String(max + 1).padStart(3, '0');
+}
+
+function newLevel() {
+  current = null;
+  preview = null;
+  currentLevelId = null;
+  const next = nextLevelId();
+  fillForm({ id: next, name: '', note: '', start: '', end: '', hints: 1, stepBars: [], layout: 'inside', indicators: ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'], source: {} });
+  $('fStepBars').value = '';
+  renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+  $('fCode').value = '600519';
+  $('stockBadge').textContent = '未选择数据';
+  $('dataMeta').textContent = '尚未抓取数据。';
+  $('indBox').innerHTML = '';
+  drawChart([], []);
+  renderLevelListActive('');
+  status('新建关卡，先抓取数据');
+}
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 55 页 / 共 60 页</span>
+      </div>
+      <div class="code">async function doPreview() {
+  const code = $('fCode').value.trim();
+  const start = $('fStart').value.trim();
+  const end = $('fEnd').value.trim();
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false) return status('每跳根数必须是正整数，逗号分隔', 'err');
+  if (!/^\d{6}$/.test(code)) return status('股票代码必须是 6 位数字', 'err');
+  if (!start || !end) return status('开始/结束日期必填', 'err');
+  setBusy(true);
+  status('抓取中…');
+  try {
+    const r = await api('/api/admin/market/preview', {
+      method: 'POST',
+      body: JSON.stringify({ code, start, end, layout: 'inside', stepBars: stepBars || undefined })
+    });
+    preview = r;
+    $('fStepBars').value = r.stepBars.join(',');
+    if (!$('fName').value.trim()) $('fName').value = r.suggestedName;
+    $('stockBadge').textContent = r.stockName + ' · ' + r.start + ' ~ ' + r.end;
+    $('dataMeta').textContent = `总 K 线 ${r.windowBars} 根 · 默认展示 ${r.before} 根 · 可决策 ${r.totalBars} 根 · 决策 ${r.stepBars.length} 跳（${r.stepBars.join('+')}） · 标的 ${r.symbol}`;
+    drawChart(r.candles, r.play);
+    renderIndicators(r.snapshot);
+    status('抓取成功，可保存', 'ok');
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function saveLevel() {
+  const id = $('fId').value.trim();
+  const name = $('fName').value.trim();
+  if (!/^L\d{3,6}$/.test(id)) return status('关卡 ID 必须形如 L001', 'err');
+  if (!name) return status('关卡名称必填', 'err');
+  if (!preview &amp;&amp; (!current || current.level.layout !== 'inside')) {
+    return status('旧窗口关卡需要重新抓取一次，再保存', 'err');
+  }
+  const stepBars = parseStepBars($('fStepBars').value);
+  if (stepBars === false || !stepBars) return status('每跳根数必须填写，逗号分隔', 'err');
+  const selected = selectedIndicators();
+  setBusy(true);
+  status('保存中…');
+  try {
+    const base = preview || {
+      code: current.level.source?.code || '',
+      stockName: current.level.source?.name || '',
+      symbol: current.level.source?.market === '沪市' ? 'sh' + current.level.source?.code : 'sz' + current.level.source?.code,
+      start: current.level.start,
+      end: current.level.end,
+      before: current.level.before,
+      candles: current.level.candles
+    };</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 56 页 / 共 60 页</span>
+      </div>
+      <div class="code">    const level = {
+      id,
+      name,
+      pattern: '',
+      note: $('fNote').value.trim(),
+      start: base.start,
+      end: base.end,
+      before: Number(base.before || 20),
+      hints: Math.max(0, Math.min(10, Number($('fHints').value || 0))),
+      layout: 'inside',
+      frames: stepBars.length,
+      stepBars,
+      indicators: selected,
+      totalBars: stepBars.reduce((a, b) =&gt; a + b, 0),
+      source: {
+        code: base.code,
+        name: base.stockName,
+        market: String(base.symbol || '').startsWith('sh') ? '沪市' : '深市'
+      },
+      candles: base.candles
+    };
+    await api('/api/admin/levels', { method: 'POST', body: JSON.stringify({ level }) });
+    status('已保存 ' + id, 'ok');
+    toast('关卡已保存：' + name, true);
+    const r = await api('/api/admin/levels');
+    levels = r.levels;
+    renderLevelList();
+    await selectLevel(id);
+  } catch (e) {
+    status(e.message, 'err');
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function saveConfig() {
+  try {
+    await api('/api/admin/config', {
+      method: 'POST',
+      body: JSON.stringify({
+        announcement: $('cfgAnnounce').value.trim(),
+        leaderboardEnabled: $('cfgBoard').checked,
+        maintenance: $('cfgMaint').checked
+      })
+    });
+    $('cfgStatus').textContent = '已保存';
+    toast('配置已保存', true);
+  } catch (e) {
+    $('cfgStatus').textContent = '保存失败：' + e.message;
+    toast('配置保存失败', false);
+  }
+}
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 57 页 / 共 60 页</span>
+      </div>
+      <div class="code">function setBusy(v) {
+  busy = v;
+  ['btnPreview', 'btnSave', 'btnNew', 'btnCfg'].forEach(id =&gt; $(id).disabled = v);
+}
+
+function renderIndicators(s) {
+  if (!s) { $('indBox').innerHTML = ''; return; }
+  const f = v =&gt; v == null ? '—' : Number(v).toFixed(2);
+  const cells = [
+    ['MA5', f(s.ma5)], ['MA10', f(s.ma10)], ['MA20', f(s.ma20)],
+    ['MACD DIF', f(s.macd?.dif)], ['MACD DEA', f(s.macd?.dea)], ['MACD 柱', f(s.macd?.hist)],
+    ['KDJ K', f(s.kdj?.k)], ['KDJ D', f(s.kdj?.d)], ['KDJ J', f(s.kdj?.j)],
+    ['RSI14', f(s.rsi14)], ['BOLL 上', f(s.boll?.up)], ['BOLL 中', f(s.boll?.mid)],
+    ['BOLL 下', f(s.boll?.low)], ['ATR14', f(s.atr14)], ['VOL MA5', f(s.volMa5)],
+    ['VOL MA10', f(s.volMa10)]
+  ];
+  $('indBox').innerHTML = cells.map(([k, v]) =&gt; '&lt;div class="cell"&gt;&lt;div class="k"&gt;' + k + '&lt;/div&gt;&lt;div class="v"&gt;' + v + '&lt;/div&gt;&lt;/div&gt;').join('');
+}
+
+function drawChart(candles, play) {
+  const canvas = $('chart');
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(360, rect.width);
+  const H = 330;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (!candles || !candles.length) return;
+
+  const pad = { l: 52, r: 14, t: 14, b: 52 };
+  const pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+  let hi = -Infinity, lo = Infinity, vmax = 0;
+  for (const c of candles) { hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); vmax = Math.max(vmax, c.volume || 0); }
+  const span = Math.max(0.01, hi - lo);
+  hi += span * .06; lo -= span * .06;
+  const y = v =&gt; pad.t + (hi - v) / (hi - lo) * ph;
+  const x = i =&gt; pad.l + (candles.length &lt;= 1 ? pw / 2 : i / (candles.length - 1) * pw);
+
+  // play window shading
+  if (play &amp;&amp; play.length) {
+    const i0 = candles.findIndex(c =&gt; c.date === play[0].date);
+    const i1 = candles.findIndex(c =&gt; c.date === play[play.length - 1].date);
+    if (i0 &gt;= 0 &amp;&amp; i1 &gt;= i0) {
+      ctx.fillStyle = 'rgba(247,201,72,.08)';
+      ctx.fillRect(x(i0) - 6, pad.t, Math.max(12, x(i1) - x(i0) + 12), ph);
+      ctx.fillStyle = 'rgba(247,201,72,.85)';
+      ctx.font = '10px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+      ctx.fillText('决策窗口', x(i0) - 2, pad.t + 10);</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 58 页 / 共 60 页</span>
+      </div>
+      <div class="code">    }
+  }
+
+  ctx.font = '10px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let k = 0; k &lt;= 4; k++) {
+    const v = lo + (hi - lo) * k / 4;
+    const yy = y(v);
+    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.beginPath(); ctx.moveTo(pad.l, yy); ctx.lineTo(W - pad.r, yy); ctx.stroke();
+    ctx.fillStyle = 'rgba(160,178,210,.55)';
+    ctx.fillText(v.toFixed(1), pad.l - 6, yy);
+  }
+  ctx.textAlign = 'left';
+
+  const volTop = H - pad.b + 10;
+  const cw = Math.min(11, Math.max(2.5, pw / candles.length * .58));
+  for (let i = 0; i &lt; candles.length; i++) {
+    const c = candles[i];
+    const up = c.close &gt;= c.open;
+    const col = up ? '#ff4d5e' : '#20c997';
+    const cx = x(i);
+    ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(cx, y(c.high)); ctx.lineTo(cx, y(c.low)); ctx.stroke();
+    const top = y(Math.max(c.open, c.close));
+    const bot = y(Math.min(c.open, c.close));
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - cw / 2, top, cw, Math.max(1.2, bot - top));
+    const vh = vmax ? (c.volume / vmax) * 28 : 0;
+    ctx.fillStyle = up ? 'rgba(255,77,94,.4)' : 'rgba(32,201,151,.4)';
+    ctx.fillRect(cx - cw / 2, volTop - vh, cw, vh);
+  }
+
+  // MA lines
+  const closes = candles.map(c =&gt; c.close);
+  function ma(n) {
+    const out = []; let sum = 0;
+    for (let i = 0; i &lt; closes.length; i++) {
+      sum += closes[i];
+      if (i &gt;= n) sum -= closes[i - n];
+      out.push(i &gt;= n - 1 ? sum / n : null);
+    }
+    return out;
+  }
+  function line(vals, color, width) {
+    ctx.strokeStyle = color; ctx.lineWidth = width || 1.2;
+    ctx.beginPath(); let started = false;
+    for (let i = 0; i &lt; vals.length; i++) {
+      if (vals[i] == null) continue;
+      const px = x(i), py = y(vals[i]);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 59 页 / 共 60 页</span>
+      </div>
+      <div class="code">    ctx.stroke();
+  }
+  line(ma(5), 'rgba(247,201,72,.85)');
+  line(ma(10), 'rgba(110,168,255,.72)');
+  line(ma(20), 'rgba(190,120,255,.62)');
+
+  ctx.fillStyle = 'rgba(150,168,198,.66)';
+  ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left'; ctx.fillText(candles[0].date, pad.l, H - 14);
+  ctx.textAlign = 'right'; ctx.fillText(candles[candles.length - 1].date, W - pad.r, H - 14);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(247,201,72,.9)'; ctx.fillText('MA5', pad.l, 6);
+  ctx.fillStyle = 'rgba(110,168,255,.85)'; ctx.fillText('MA10', pad.l + 32, 6);
+  ctx.fillStyle = 'rgba(190,120,255,.8)'; ctx.fillText('MA20', pad.l + 70, 6);
+}
+
+$('btnLogin').onclick = login;
+$('pwd').onkeydown = e =&gt; { if (e.key === 'Enter') login(); };
+renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+['fCode', 'fStart', 'fEnd', 'fStepBars'].forEach(id =&gt; {
+  $(id).addEventListener('input', () =&gt; {
+    if (preview) {
+      preview = null;
+      status('抓取参数已改，请重新抓取再保存', 'err');
+    }
+  });
+});
+$('btnNew').onclick = newLevel;
+$('btnPreview').onclick = doPreview;
+$('btnSave').onclick = saveLevel;
+$('btnCfg').onclick = saveConfig;
+$('btnLogout').onclick = () =&gt; { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };
+window.addEventListener('resize', () =&gt; {
+  if (preview) drawChart(preview.candles, preview.play);
+  else if (current) drawChart(current.level.candles, current.play);
+});
+
+(async () =&gt; {
+  if (!token) { $('login').classList.remove('hide'); return; }
+  try {
+    $('login').classList.add('hide');
+    await loadAll();
+  } catch (e) {
+    $('login').classList.remove('hide');
+    toast('会话失效：' + e.message, false);
+  }
+})();
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div>
+
+    <div class="page">
+      <div class="hdr">
+        <span class="name">牛熊闯关 V1.0 源程序</span>
+        <span class="pno">第 60 页 / 共 60 页</span>
+      </div>
+      <div class="code"></div>
+      <div class="foot"><span>计算机软件著作权登记材料</span><span>前30页与后30页</span></div>
+    </div></body></html>

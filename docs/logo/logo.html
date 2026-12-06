@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#eef2f1;font-family:"PingFang SC","Microsoft YaHei",sans-serif}
+body{padding:30px;display:flex;gap:28px;align-items:flex-end}
+</style></head>
+<body>
+<canvas id="a" width="1024" height="1024" style="width:320px;height:320px;border-radius:75px;box-shadow:0 10px 30px rgba(20,60,50,.2)"></canvas>
+<canvas id="b" width="192" height="192" style="width:192px;height:192px;border-radius:45px"></canvas>
+<canvas id="c" width="96" height="96" style="width:96px;height:96px;border-radius:23px"></canvas>
+<canvas id="d" width="48" height="48" style="width:48px;height:48px;border-radius:12px"></canvas>
+<script src="logo.js"></script>
+<script>
+[['a',1024],['b',192],['c',96],['d',48]].forEach(([id,size])=>{
+  const cv=document.getElementById(id),ctx=cv.getContext('2d');
+  ctx.translate(size/2,size/2); drawLogo(ctx,size);
+});
+window.__ready=true;
+</script>
+</body></html>

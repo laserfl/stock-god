@@ -81,7 +81,7 @@
   <aside>
     <div class="brand">
       <div class="logo">🐻</div>
-      <div><h1>牛熊闯关</h1><p>管理后台 · v0.5</p></div>
+      <div><h1>牛熊闯关</h1><p>管理后台 · <span id="verTag">v?</span></p></div>
     </div>
     <div class="stats">
       <div class="stat"><div class="k">玩家</div><div class="v" id="statUsers">-</div></div>
@@ -113,8 +113,8 @@
         <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2024-02-29"></div>
         <div><label>提示次数（免费）</label><input id="fHints" type="number" min="0" max="10" value="1"><div class="hint">默认 1 次；第 2 次起消耗“提示道具”。</div></div>
 
-        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">前置展示根数不写死：默认展示根数 = 窗口总 K 线数 − 每跳根数之和，填完根数后自动适配（至少留 5 根前置）。留空则按窗口总量的 60% 展示、剩余平均分 5 跳。</div></div>
-        <div class="span2"><label>可选指标（默认 K/VOL/MA 免费）</label><div class="indchecks" id="indChecks"></div><div class="hint">从指标库里选 5 个作为本关指标（主图叠加显示在主图，副图在下方叠放）；玩家第 1 次免费解锁，第 2 次起用提示道具。</div></div>
+        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">填几跳都行。前置展示根数自动 = 窗口总 K 线数 − 每跳合计，无需凑数；只有窗口总交易日少于每跳合计时才不允许保存。留空则按窗口总量的 60% 展示、剩余平均分 5 跳。</div></div>
+        <div class="span2"><label>本关提示指标（从指标库任选 5 个）</label><div class="indchecks" id="indChecks"></div><div class="hint">勾选的就是本关的提示指标，主图叠加画在主图、副图画在下方；玩家第 1 次免费解锁，第 2 次起用提示道具。</div></div>
 
         <div class="span4"><label>关卡故事（前台最下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么，导致后面这段趋势。例：2019 年四季度，公司三季报后回调，年末渠道改革预期升温，股价重拾升势。"></textarea></div>
         <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
@@ -174,6 +174,18 @@ let current = null;      // {level, indicators, snapshot, play}
 let preview = null;      // market preview result
 let busy = false;
 let IND_LIST = [];       // 指标库（服务端返回）
+// 服务端指标库拿不到时的兜底，保证勾选区永远不是只有 5 个固定指标
+const IND_FALLBACK = [
+  ['MA', 'MA 均线', 'overlay'], ['EXPMA', 'EXPMA 指数均线', 'overlay'], ['WMA', 'WMA 加权均线', 'overlay'],
+  ['HMA', 'HMA 赫尔均线', 'overlay'], ['KAMA', 'KAMA 自适应均线', 'overlay'], ['BOLL', 'BOLL 布林带', 'overlay'],
+  ['STDCH', '标准差通道', 'overlay'], ['DONCH', '唐奇安通道', 'overlay'], ['SAR', 'SAR 抛物线', 'overlay'],
+  ['ST', 'SuperTrend', 'overlay'], ['ICHIMOKU', '一目均衡表', 'overlay'],
+  ['MACD', 'MACD', 'pane'], ['KDJ', 'KDJ', 'pane'], ['RSI', 'RSI', 'pane'], ['MFI', 'MFI 资金流量', 'pane'],
+  ['PPO', 'PPO', 'pane'], ['TRIX', 'TRIX', 'pane'], ['AROON', 'AROON 阿隆', 'pane'], ['VORTEX', 'VORTEX 涡旋', 'pane'],
+  ['WILLR', 'W%R 威廉', 'pane'], ['CCI', 'CCI 顺势', 'pane'], ['ROC', 'ROC 变动率', 'pane'], ['BIAS', 'BIAS 乖离', 'pane'],
+  ['TSI', 'TSI 真实强弱', 'pane'], ['UO', 'UO 终极震荡', 'pane'], ['AO', 'AO 动量', 'pane'], ['FISHER', 'FISHER 费雪', 'pane'],
+  ['ATRP', 'ATRP 波幅占比', 'pane'], ['VOLMA', 'VOLMA 均量', 'pane'], ['OBV', 'OBV 能量潮', 'pane'], ['VOLR', '量比', 'pane']
+].map(([id, name, type]) => ({ id, name, type }));
 const IND_MAX = 5;
 
 function indName(id) {
@@ -182,6 +194,7 @@ function indName(id) {
 }
 
 function renderIndicatorChecks(selected) {
+  if (!IND_LIST.length) IND_LIST = IND_FALLBACK.slice();
   const set = new Set((selected || []).map(s => String(s).toUpperCase()));
   const groups = [
     ['overlay', '主图叠加'],
@@ -200,12 +213,21 @@ function renderIndicatorChecks(selected) {
 }
 
 function bindIndChecks() {
+  let order = selectedIndicators();   // 勾选先后顺序，用来决定满了以后替换谁
   document.querySelectorAll('#indChecks input').forEach(el => {
     el.addEventListener('change', () => {
-      const checked = selectedIndicators();
-      if (checked.length > IND_MAX) {
-        el.checked = false;
-        toast('最多选 ' + IND_MAX + ' 个指标', false);
+      if (el.checked) {
+        order = order.filter(v => v !== el.value);
+        order.push(el.value);
+        // 选满 5 个后继续点新的：自动顶掉最早选的那个，而不是把新点的弹回去
+        while (order.length > IND_MAX) {
+          const drop = order.shift();
+          const box = document.querySelector('#indChecks input[value="' + drop + '"]');
+          if (box) box.checked = false;
+          toast('最多 ' + IND_MAX + ' 个，已自动取消「' + indName(drop) + '」', false);
+        }
+      } else {
+        order = order.filter(v => v !== el.value);
       }
       updateIndCount();
       if (preview) {
@@ -278,6 +300,10 @@ async function login() {
 }
 
 async function loadAll() {
+  try {
+    const hs = await fetch(API + '/api/health').then(r => r.json());
+    if (hs && hs.version) $('verTag').textContent = 'v' + hs.version;
+  } catch {}
   const ov = await api('/api/admin/overview');
   $('statUsers').textContent = ov.users;
   $('statRuns').textContent = ov.runs;
@@ -293,8 +319,8 @@ async function loadAll() {
   renderLevelList();
   try {
     const meta = await api('/api/admin/indicators');
-    IND_LIST = meta.indicators || [];
-  } catch { IND_LIST = []; }
+    IND_LIST = (meta.indicators && meta.indicators.length) ? meta.indicators : IND_FALLBACK.slice();
+  } catch { IND_LIST = IND_FALLBACK.slice(); }
   try {
     const ds = await api('/api/admin/market/datasets');
     $('retentionMeta').textContent = '已留存行情数据 ' + ds.datasets.length + ' 份，保存在 server/data/market/；抓取即落盘。';
@@ -392,7 +418,7 @@ function newLevel() {
   const next = nextLevelId();
   fillForm({ id: next, name: '', note: '', start: '', end: '', hints: 1, stepBars: [], layout: 'inside', indicators: ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'], source: {} });
   $('fStepBars').value = '';
-  if (IND_LIST.length) renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+  renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
   $('fCode').value = '600519';
   $('stockBadge').textContent = '未选择数据';
   $('dataMeta').textContent = '尚未抓取数据。';
@@ -735,7 +761,7 @@ function drawChart(candles, play, pack) {
 
 $('btnLogin').onclick = login;
 $('pwd').onkeydown = e => { if (e.key === 'Enter') login(); };
-if (IND_LIST.length) renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
 ['fCode', 'fStart', 'fEnd', 'fStepBars'].forEach(id => {
   $(id).addEventListener('input', () => {
     if (preview) {

@@ -1,0 +1,89 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>html,body{margin:0;background:#EC3E2C}canvas{display:block}</style></head>
+<body>
+<canvas id="c" width="1024" height="1024"></canvas>
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d'),S=1024;
+const O='#4A1008', INK='#330A04', CREAM='#FFF8EE', CREAM2='#FFE6C8', GOLD='#FFC44E', GOLD2='#ED9018';
+ctx.translate(S/2,S/2);
+const bg=ctx.createLinearGradient(-512,-512,512,512);
+bg.addColorStop(0,'#FF9C80'); bg.addColorStop(.45,'#E93B28'); bg.addColorStop(1,'#95130A');
+ctx.fillStyle=bg; ctx.fillRect(-512,-512,1024,1024);
+const gl=ctx.createRadialGradient(-240,-320,10,-240,-320,820);
+gl.addColorStop(0,'rgba(255,255,255,.45)'); gl.addColorStop(.6,'rgba(255,255,255,.06)'); gl.addColorStop(1,'rgba(255,255,255,0)');
+ctx.fillStyle=gl; ctx.fillRect(-512,-512,1024,1024);
+ctx.lineJoin='round'; ctx.lineCap='round';
+const LW=40;
+ctx.save(); ctx.scale(0.92,0.92); ctx.translate(0,18);
+
+// —— 角：从颅顶外侧向外弯出的锥形牛角 ——
+function horn(side){
+  ctx.save(); ctx.scale(side,1);
+  ctx.beginPath();
+  ctx.moveTo(120,-286);
+  ctx.bezierCurveTo(210,-352,330,-392,402,-372);
+  ctx.bezierCurveTo(330,-330,268,-286,246,-236);
+  ctx.closePath();
+  const hg=ctx.createLinearGradient(120,-300,400,-330);
+  hg.addColorStop(0,GOLD2); hg.addColorStop(.55,GOLD); hg.addColorStop(1,'#FFE3A0');
+  ctx.fillStyle=hg; ctx.fill();
+  ctx.lineWidth=LW; ctx.strokeStyle=O; ctx.stroke();
+  ctx.restore();
+}
+horn(-1); horn(1);
+
+// —— 耳 ——
+function ear(side){ ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.moveTo(-238,-96);
+  ctx.quadraticCurveTo(-330,-116,-338,-36);
+  ctx.quadraticCurveTo(-326,32,-234,16);
+  ctx.closePath(); ctx.fillStyle=CREAM; ctx.fill(); ctx.strokeStyle=O; ctx.lineWidth=LW; ctx.stroke();
+  ctx.restore(); }
+ear(-1); ear(1);
+
+// —— 头 ——
+ctx.beginPath();
+ctx.moveTo(-240,-118);
+ctx.bezierCurveTo(-246,-252,-170,-292,-78,-300);
+ctx.bezierCurveTo(-30,-305,30,-305,78,-300);
+ctx.bezierCurveTo(170,-292,246,-252,240,-118);
+ctx.bezierCurveTo(236,-16,232,110,202,188);
+ctx.bezierCurveTo(164,284,90,322,0,322);
+ctx.bezierCurveTo(-90,322,-164,284,-202,188);
+ctx.bezierCurveTo(-232,110,-236,-16,-240,-118);
+ctx.closePath();
+const cg=ctx.createLinearGradient(0,-300,0,322);
+cg.addColorStop(0,'#FFFFFF'); cg.addColorStop(.5,CREAM); cg.addColorStop(1,CREAM2);
+ctx.fillStyle=cg; ctx.fill(); ctx.strokeStyle=O; ctx.lineWidth=LW; ctx.stroke();
+
+// —— 眉：一道压下来的横杠 ——
+ctx.beginPath();
+ctx.moveTo(-186,-146); ctx.quadraticCurveTo(-16,-184,186,-146);
+ctx.strokeStyle=O; ctx.lineWidth=46; ctx.stroke();
+
+// —— 眼 ——
+function eye(side){ ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.ellipse(-112,-58,58,42,0.08,0,7); ctx.fillStyle=INK; ctx.fill();
+  ctx.beginPath(); ctx.arc(-130,-74,12,0,7); ctx.fillStyle='#fff'; ctx.fill();
+  ctx.restore(); }
+eye(-1); eye(1);
+
+// —— 口鼻 ——
+ctx.beginPath();
+ctx.moveTo(-188,116);
+ctx.bezierCurveTo(-188,72,-102,56,0,56);
+ctx.bezierCurveTo(102,56,188,72,188,116);
+ctx.bezierCurveTo(188,238,106,296,0,296);
+ctx.bezierCurveTo(-106,296,-188,238,-188,116);
+ctx.closePath();
+ctx.fillStyle='#5A160C'; ctx.fill(); ctx.strokeStyle=O; ctx.lineWidth=LW; ctx.stroke();
+function nos(side){ ctx.save(); ctx.scale(side,1);
+  ctx.beginPath(); ctx.ellipse(-74,146,28,36,-0.26,0,7); ctx.fillStyle='#FFE3BE'; ctx.fill(); ctx.restore(); }
+nos(-1); nos(1);
+ctx.beginPath(); ctx.moveTo(-50,222); ctx.lineTo(50,222);
+ctx.strokeStyle='#FFE3BE'; ctx.lineWidth=20; ctx.stroke();
+ctx.restore();
+
+window.__ready=true;
+</script>
+</body></html>

@@ -1707,7 +1707,8 @@ class Game {
     // 浅色字用深描边、深色字用浅描边，贴纸感才立得住
     const soft = opt.soft === true;
     const lightInk = /^#f|^#e|^#d|^rgba?\(2[0-5][0-9]/.test(String(ink).toLowerCase()) || ink === C.text;
-    this.gameText(this.fitLabel(label, w, lblSize), x + w / 2, y + face / 2 + (opt.textDY || 0), lblSize, {
+    const lbl = this.fitLabel(label, w - (opt.icon ? lblSize * 2 : 0), lblSize);
+    const inkOpt = {
       color: opt.gradient ? null : ink,
       fillTop: opt.fillTop, fillMid: opt.fillMid, fillBottom: opt.fillBottom,
       tracking: opt.tracking || 0,
@@ -1718,7 +1719,116 @@ class Game {
       shadowBlur: Math.max(1, lblSize * 0.14),
       shadowY: Math.max(1, lblSize * 0.08),
       emboss: opt.emboss === true
-    });
+    };
+    const cyTxt = y + face / 2 + (opt.textDY || 0);
+    if (opt.icon) {
+      // 图标 + 文字当成一个整体居中（不是各自居中），避免图标压字
+      const isz = Math.round(lblSize * (opt.iconScale || 1.18));
+      const gap = Math.round(lblSize * 0.34);
+      const tw = this.measureGame(lbl, lblSize);
+      const gw = isz + gap + tw;
+      const sx = x + (w - gw) / 2;
+      this.drawBtnIcon(opt.icon, sx + isz / 2, cyTxt, isz, opt.iconColor || ink);
+      this.gameText(lbl, sx + isz + gap + tw / 2, cyTxt, lblSize, inkOpt);
+    } else {
+      this.gameText(lbl, x + w / 2, cyTxt, lblSize, inkOpt);
+    }
+  }
+
+  // 量游戏字宽度（和 gameText 同字体同字重），给「图标+文字」整体居中用
+  measureGame(str, size) {
+    ctx.save();
+    ctx.font = '900 ' + size + 'px "PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+    const w = ctx.measureText(String(str == null ? '' : str)).width;
+    ctx.restore();
+    return w;
+  }
+
+  // 按钮内的矢量图标：不依赖字体，小尺寸也清楚
+  drawBtnIcon(kind, cx, cy, s, col) {
+    const h = s / 2;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
+    ctx.lineWidth = Math.max(1.4, s * 0.13);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (kind === 'replay') {
+      ctx.beginPath();
+      ctx.arc(cx, cy, h * 0.72, Math.PI * 0.66, Math.PI * 2.34);
+      ctx.stroke();
+      const ang = Math.PI * 0.66;
+      const px = cx + Math.cos(ang) * h * 0.72;
+      const py = cy + Math.sin(ang) * h * 0.72;
+      ctx.beginPath();
+      ctx.moveTo(px + h * 0.34, py - h * 0.34);
+      ctx.lineTo(px - h * 0.26, py - h * 0.12);
+      ctx.lineTo(px + h * 0.18, py + h * 0.28);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'next') {
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.44, cy - h * 0.66);
+      ctx.lineTo(cx + h * 0.50, cy);
+      ctx.lineTo(cx - h * 0.44, cy + h * 0.66);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'check') {
+      ctx.lineWidth = Math.max(1.8, s * 0.19);
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.66, cy + h * 0.04);
+      ctx.lineTo(cx - h * 0.16, cy + h * 0.52);
+      ctx.lineTo(cx + h * 0.68, cy - h * 0.56);
+      ctx.stroke();
+    } else if (kind === 'flag') {
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.40, cy - h * 0.78);
+      ctx.lineTo(cx - h * 0.40, cy + h * 0.80);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.36, cy - h * 0.72);
+      ctx.lineTo(cx + h * 0.66, cy - h * 0.34);
+      ctx.lineTo(cx - h * 0.36, cy + h * 0.06);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'image') {
+      this.strokeRound(cx - h * 0.82, cy - h * 0.68, h * 1.64, h * 1.36, h * 0.30, col, Math.max(1.3, s * 0.12));
+      ctx.beginPath();
+      ctx.arc(cx - h * 0.34, cy - h * 0.24, h * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.68, cy + h * 0.56);
+      ctx.lineTo(cx - h * 0.08, cy - h * 0.10);
+      ctx.lineTo(cx + h * 0.22, cy + h * 0.22);
+      ctx.lineTo(cx + h * 0.46, cy + h * 0.02);
+      ctx.lineTo(cx + h * 0.70, cy + h * 0.56);
+      ctx.stroke();
+    } else if (kind === 'video') {
+      this.strokeRound(cx - h * 0.86, cy - h * 0.64, h * 1.72, h * 1.28, h * 0.28, col, Math.max(1.3, s * 0.12));
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.14, cy - h * 0.36);
+      ctx.lineTo(cx + h * 0.40, cy);
+      ctx.lineTo(cx - h * 0.14, cy + h * 0.36);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === 'back') {
+      ctx.beginPath();
+      ctx.moveTo(cx + h * 0.34, cy - h * 0.62);
+      ctx.lineTo(cx - h * 0.30, cy);
+      ctx.lineTo(cx + h * 0.34, cy + h * 0.62);
+      ctx.stroke();
+    } else if (kind === 'share') {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + h * 0.68);
+      ctx.lineTo(cx, cy - h * 0.62);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - h * 0.40, cy - h * 0.22);
+      ctx.lineTo(cx, cy - h * 0.66);
+      ctx.lineTo(cx + h * 0.40, cy - h * 0.22);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // 小圆钮/圆角钮上的单字：严格居中
@@ -3962,7 +4072,7 @@ class Game {
     const W = this.W, H = this.H;
     const U = this.ui();
     const r = this.result;
-    ctx.fillStyle = U.light ? 'rgba(60,30,22,.42)' : 'rgba(3,7,12,.82)';
+    ctx.fillStyle = U.light ? 'rgba(60,30,22,.54)' : 'rgba(3,7,12,.82)';
     ctx.fillRect(0, 0, W, H);
     if (r.returnPct > 0) {
       const cols = ['#FFD54A', '#FF7FB8', '#7AD7FF', '#37DDA2', '#FF6A85'];
@@ -4000,15 +4110,15 @@ class Game {
     } else {
       this.text(titleTxt, W / 2, y + 14, 20, C.text, 'center', 'bold');
     }
-    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 10), W / 2, y + 46, 10, U.muted, 'center');
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 40, 12), W / 2, y + 46, 12, U.muted, 'center');
 
     const stars = '★'.repeat(Math.max(0, r.stars)) + '☆'.repeat(Math.max(0, 5 - r.stars));
-    this.text(stars, W / 2, y + 66, 26, U.light ? '#FFB020' : C.gold, 'center');
-    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 94, 9, U.muted, 'center');
+    this.text(stars, W / 2, y + 68, 26, U.light ? '#FFB020' : C.gold, 'center');
+    this.text(r.maxReturnPct > 0 ? '理论最大 +' + fmt(r.maxReturnPct) + '%' : '这一段没有可盈利的买入点', W / 2, y + 98, 11, U.muted, 'center');
 
     // 大数字与下面标签拉开行距，避免叠字
-    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 116, 26, up ? U.red : U.green, 'center', 'bold');
-    this.text('本关收益率', W / 2, y + 152, 9, U.muted, 'center');
+    this.text((up ? '+' : '') + fmt(r.returnPct) + '%', W / 2, y + 118, 30, up ? U.red : U.green, 'center', 'bold');
+    this.text('本关收益率', W / 2, y + 158, 11, U.muted, 'center');
 
     const gap = 8;
     const sw = (cw - 36 - gap * 2) / 3;
@@ -4020,65 +4130,66 @@ class Game {
     chips.forEach((it, i) => {
       const bx = x + 18 + i * (sw + gap);
       if (U.light) {
-        this.fillRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.96)');
-        this.strokeRound(bx, y + 168, sw, 50, 12, 'rgba(255,190,165,.55)', 1.2);
+        this.fillRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.96)');
+        this.strokeRound(bx, y + 172, sw, 52, 12, 'rgba(255,190,165,.55)', 1.2);
       } else {
-        this.fillRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.09)');
-        this.strokeRound(bx, y + 168, sw, 50, 12, 'rgba(255,255,255,.20)', 1.2);
+        this.fillRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.09)');
+        this.strokeRound(bx, y + 172, sw, 52, 12, 'rgba(255,255,255,.20)', 1.2);
       }
-      this.text(it.k, bx + sw / 2, y + 175, 9, U.muted, 'center');
-      this.text(it.v, bx + sw / 2, y + 190, 13, it.c, 'center', 'bold');
+      this.text(it.k, bx + sw / 2, y + 180, 10, U.muted, 'center');
+      this.text(it.v, bx + sw / 2, y + 196, 15, it.c, 'center', 'bold');
     });
 
     const note = r.earlyExit
       ? '中途退出，按当前价结算，剩余跳数不计入。'
       : (r.forcedClose ? '结束时仍持股，按最后一根收盘价结算。' : '已按你最后一次卖出结算。');
-    this.text(note + '收益会累加进总资产。', W / 2, y + 226, 9, U.muted, 'center');
+    this.text(note + '收益会累加进总资产。', W / 2, y + 232, 10, U.muted, 'center');
 
-    // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，文字严格居中
+    // 游戏化立体按钮：厚底边 + 渐变面 + 顶部高光，图标+文字整体居中
     const halfW = (cw - 44) / 2;
-    const by1 = y + 250;
+    const by1 = y + 254;
 
     this.chunkyBtn(x + 16, by1, halfW, 48, '再玩本关', U.light ? {
-      top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,236,228,.99)', edge: 0, radius: 16, size: 16,
+      icon: 'replay', top: 'rgba(255,255,255,.99)', bottom: 'rgba(255,236,228,.99)', edge: 0, radius: 16, size: 16,
       color: U.deep, strokeColor: 'rgba(255,150,120,.75)', lw: 1.8, gloss: true, soft: true, textStroke: 0
     } : {
-      top: '#4a7fb5', bottom: '#2d5480', edge: 6, radius: 16, size: 16, color: C.white, strokeColor: 'rgba(255,255,255,.55)'
+      icon: 'replay', top: '#4a7fb5', bottom: '#2d5480', edge: 6, radius: 16, size: 16, color: C.white, strokeColor: 'rgba(255,255,255,.55)'
     });
     this.hit.again = { x: x + 16, y: by1, w: halfW, h: 48 };
 
     const nx = x + 28 + halfW;
-    this.chunkyBtn(nx, by1, halfW, 48, this.levelIndex + 1 < this.levels.length ? '下一关 ▶' : '全部通关 ▶', U.light ? {
-      top: U.accent, bottom: U.deep, edge: 0, radius: 16, size: 17,
+    const isLast = this.levelIndex + 1 >= this.levels.length;
+    this.chunkyBtn(nx, by1, halfW, 48, isLast ? '全部通关' : '下一关', U.light ? {
+      icon: isLast ? 'check' : 'next', top: U.accent, bottom: U.deep, edge: 0, radius: 16, size: 16,
       color: U.onAccent, strokeColor: 'rgba(255,255,255,.85)', lw: 1.8, gloss: true, soft: true, textStroke: 0
     } : {
-      top: '#ffe488', bottom: '#efa11f', edge: 6, radius: 16, size: 17, color: '#2a1a02'
+      icon: isLast ? 'check' : 'next', top: '#ffe488', bottom: '#efa11f', edge: 6, radius: 16, size: 16, color: '#2a1a02'
     });
     this.hit.next = { x: nx, y: by1, w: halfW, h: 48 };
 
-    const by2 = y + 306;
+    const by2 = y + 308;
     const sx1 = x + 16, sx2 = x + 28 + halfW;
     this.chunkyBtn(sx1, by2, halfW, 42, '分享战绩图', U.light ? {
-      top: '#FFFFFF', bottom: '#FFE7E1', edge: 0, radius: 15, size: 14, color: '#B6251A',
+      icon: 'image', top: '#FFFFFF', bottom: '#FFE7E1', edge: 0, radius: 15, size: 15, color: '#B6251A',
       strokeColor: 'rgba(232,64,44,.42)', lw: 1.6, gloss: true, soft: true, textStroke: 0
     } : {
-      top: '#FF8A76', bottom: '#D93A25', edge: 5, radius: 15, size: 14, color: '#ffffff', strokeColor: 'rgba(255,255,255,.72)'
+      icon: 'image', top: '#FF8A76', bottom: '#D93A25', edge: 5, radius: 15, size: 15, color: '#ffffff', strokeColor: 'rgba(255,255,255,.72)'
     });
     this.hit.sharePic = { x: sx1, y: by2, w: halfW, h: 42 };
 
     this.chunkyBtn(sx2, by2, halfW, 42, this.videoPath ? '分享录屏' : (this.recording ? '录制中…' : '分享录屏'), U.light ? {
-      top: '#FFFFFF', bottom: '#E4F1FA', edge: 0, radius: 15, size: 14, color: '#1D6E96',
+      icon: 'video', top: '#FFFFFF', bottom: '#E4F1FA', edge: 0, radius: 15, size: 15, color: '#1D6E96',
       strokeColor: 'rgba(120,190,235,.65)', lw: 1.6, gloss: true, soft: true, textStroke: 0
     } : {
-      top: '#9fe4ff', bottom: '#3fa3da', edge: 5, radius: 15, size: 14, color: '#062a3a', strokeColor: 'rgba(255,255,255,.72)'
+      icon: 'video', top: '#9fe4ff', bottom: '#3fa3da', edge: 5, radius: 15, size: 15, color: '#062a3a', strokeColor: 'rgba(255,255,255,.72)'
     });
     this.hit.shareVideo = { x: sx2, y: by2, w: halfW, h: 42 };
 
     this.chunkyBtn(x + cw / 2 - 54, y + 358, 108, 32, '返回选关', U.light ? {
-      top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,244,241,.9)', edge: 0, radius: 14, size: 11,
+      icon: 'back', iconScale: 1.02, top: 'rgba(255,255,255,.92)', bottom: 'rgba(255,244,241,.9)', edge: 0, radius: 14, size: 13,
       color: U.muted, strokeColor: 'rgba(232,64,44,.32)', lw: 1.2, soft: true, textStroke: 0, gloss: false
     } : {
-      top: 'rgba(60,88,124,.95)', bottom: 'rgba(30,50,76,.95)', edge: 4, radius: 14, size: 11,
+      icon: 'back', iconScale: 1.02, top: 'rgba(60,88,124,.95)', bottom: 'rgba(30,50,76,.95)', edge: 4, radius: 14, size: 13,
       color: 'rgba(255,255,255,.85)', strokeColor: 'rgba(255,255,255,.14)', lw: 1.2
     });
     this.hit.toSelect = { x: x + cw / 2 - 54, y: y + 358, w: 108, h: 32 };
