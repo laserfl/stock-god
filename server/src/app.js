@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.20';
+const VERSION = '0.9.21';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -71,6 +71,8 @@ function createApp(options = {}) {
   const serviceMode = process.env.SERVICE_MODE || 'all';
 
   const store = new Store({ dataDir, levelsFile }).init();
+  // 指标库参数下发到计算层：后台改完，玩家端与预览同时生效
+  engine.setIndicatorLib(store.db.config.indicatorLib);
 
   function userAuth(req) {
     const payload = verifyToken(secret, bearer(req));
@@ -101,9 +103,10 @@ function createApp(options = {}) {
       gameName: store.db.config.gameName || '牛熊闯关',
       announcement: store.db.config.announcement || '',
       leaderboardEnabled: Boolean(store.db.config.leaderboardEnabled),
+      boardNote: store.db.config.boardNote || '',
       maintenance: Boolean(store.db.config.maintenance),
       adUnitId: store.db.config.adUnitId || '',
-      adItemDailyCap: 10
+      adItemDailyCap: Number(store.db.config.adItemDailyCap) > 0 ? Number(store.db.config.adItemDailyCap) : 10
     };
   }
 
@@ -277,8 +280,9 @@ function createApp(options = {}) {
     if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
     normalizeStepBars(level);
     if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
-    if (level.note !== undefined && String(level.note).length > 120) throw Object.assign(new Error('关卡说明最多 120 字'), { status: 400 });
+    if (level.note !== undefined && String(level.note).length > 240) throw Object.assign(new Error('形态解读最多 240 字'), { status: 400 });
     if (level.story !== undefined && String(level.story).length > 300) throw Object.assign(new Error('关卡故事最多 300 字'), { status: 400 });
+    if (level.kStory !== undefined && String(level.kStory).length > 800) throw Object.assign(new Error('K 线故事解读最多 800 字'), { status: 400 });
     if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
     for (const c of level.candles) {
       if (!c.date || !Number.isFinite(c.open) || !Number.isFinite(c.close) || !Number.isFinite(c.high) || !Number.isFinite(c.low)) {
@@ -704,14 +708,66 @@ function createApp(options = {}) {
           stepBars: body.stepBars,
           indicators: body.indicators,
           layout: body.layout,
-          dataDir: store.dataDir
+          dataDir: store.dataDir,
+          lib: store.db.config.indicatorLib
         });
         return send(res, 200, data);
       }
 
-      // 指标库：后台勾选列表与客户端 Tab 都读这一份元数据
+      // 服务器出口体检：哪家行情源能通，直接告诉后台，不用靠猜
+      if (req.method === 'GET' && path === '/api/admin/market/ping') {
+        const code = /^\d{6}$/.test(String(url.searchParams.get('code') || '')) ? url.searchParams.get('code') : '600519';
+        const r = await market.ping(code);
+        return send(res, 200, r);
+      }
+
+      // 指标库：清单 + 参数（后台勾选列表、客户端 Tab、指标库配置页都读这一份）
       if (req.method === 'GET' && path === '/api/admin/indicators') {
-        return send(res, 200, { indicators: indicators.list(), max: 5 });
+        return send(res, 200, { indicators: indicators.list(store.db.config.indicatorLib), max: 5 });
+      }
+
+      // 保存指标库参数：{ lib: { MACD: { enabled, params:{fast,slow,sig} } } }
+      if (req.method === 'POST' && path === '/api/admin/indicators') {
+        const body = await readBody(req);
+        const input = (body && body.lib) || {};
+        const clean = { ...(store.db.config.indicatorLib || {}) };
+        for (const rawId of Object.keys(input)) {
+          const id = String(rawId || '').toUpperCase();
+          if (!indicators.meta(id)) continue;
+          const conf = input[rawId] || {};
+          const prev = clean[id] || {};
+          const params = { ...(prev.params || {}) };
+          for (const k of Object.keys(conf.params || {})) {
+            const n = Number(conf.params[k]);
+            if (Number.isFinite(n) && n > 0 && n <= 500) params[k] = n;
+          }
+          clean[id] = { ...prev, ...(conf.enabled === undefined ? {} : { enabled: !!conf.enabled }), params };
+        }
+        store.updateConfig({ indicatorLib: clean });
+        engine.setIndicatorLib(clean);
+        return send(res, 200, { ok: true, indicators: indicators.list(clean), max: 5 });
+      }
+
+      // 恢复默认参数：清空整份指标库配置
+      if (req.method === 'POST' && path === '/api/admin/indicators/reset') {
+        store.updateConfig({ indicatorLib: {} });
+        engine.setIndicatorLib({});
+        return send(res, 200, { ok: true, indicators: indicators.list({}), max: 5 });
+      }
+
+      // 关卡排序：运营要把新关放到第一关，只改顺序不改 ID
+      if (req.method === 'POST' && path === '/api/admin/levels/reorder') {
+        const body = await readBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+        if (!ids.length) return send(res, 400, { error: 'ids 不能为空' });
+        await store.pullLevelsBeforeWrite();
+        const before = store.levels.map(l => l.id).join(',');
+        if (!store.reorderLevels(ids)) return send(res, 400, { error: '排序失败：关卡集合不一致' });
+        return send(res, 200, {
+          ok: true,
+          before,
+          levels: store.levels.map(({ candles, ...rest }) => ({ ...rest }))
+        });
       }
 
       if (req.method === 'GET' && path.startsWith('/api/admin/levels/')) {
@@ -719,13 +775,14 @@ function createApp(options = {}) {
         const level = store.getLevel(id);
         if (!level) return send(res, 404, { error: '关卡不存在' });
         const win = engine.sliceLevel(level);
+        const lib = store.db.config.indicatorLib;
         const picked = (level.indicators || []).filter(id => indicators.meta(id)).slice(0, 5);
         return send(res, 200, {
           level,
           indicators: indicators.computeAll(level.candles),
           picked,
-          pickedMeta: picked.map(id => indicators.meta(id)),
-          ind: indicators.computeFor(level.candles, picked),
+          pickedMeta: picked.map(id => indicators.meta(id, lib && lib[id] && lib[id].params)),
+          ind: indicators.computeFor(level.candles, picked, lib),
           indStart: level.layout === 'inside'
             ? level.candles.findIndex(c => c.date >= level.start)
             : Math.max(0, level.candles.findIndex(c => c.date >= level.start) - Number(level.before || 0)),
@@ -762,9 +819,15 @@ function createApp(options = {}) {
         const body = await readBody(req);
         const patch = {};
         if (typeof body.announcement === 'string') patch.announcement = body.announcement.slice(0, 200);
+        if (typeof body.boardNote === 'string') patch.boardNote = body.boardNote.slice(0, 120);
         if (typeof body.adUnitId === 'string') patch.adUnitId = body.adUnitId.slice(0, 64);
         if (typeof body.leaderboardEnabled === 'boolean') patch.leaderboardEnabled = body.leaderboardEnabled;
         if (typeof body.maintenance === 'boolean') patch.maintenance = body.maintenance;
+        if (body.adItemDailyCap !== undefined) {
+          const n = Math.floor(Number(body.adItemDailyCap));
+          if (Number.isFinite(n) && n >= 0 && n <= 50) patch.adItemDailyCap = n;
+        }
+        if (typeof body.gameName === 'string' && body.gameName.trim()) patch.gameName = body.gameName.trim().slice(0, 16);
         return send(res, 200, { ok: true, config: store.updateConfig(patch) });
       }
 

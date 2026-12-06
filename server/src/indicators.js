@@ -11,6 +11,15 @@ function round2(n) {
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
+// 参数取值：非法/缺省时回落到默认值，后台改参数不会把指标算崩
+function num(v, d) {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : d;
+}
+function ival(v, d) {
+  return Math.max(1, Math.round(num(v, d)));
+}
+
 function nums(candles, key) {
   return candles.map(c => Number(c[key]) || 0);
 }
@@ -113,20 +122,22 @@ function LLV(values, n) {
 
 // ---------- 指标实现：返回 { KEY: number[] } ----------
 
-function MACD(candles) {
+function MACD(candles, p = {}) {
+  const fast = ival(p.fast, 12), slow = ival(p.slow, 26), sig = ival(p.sig, 9);
   const closes = nums(candles, 'close');
-  const e12 = EMA(closes, 12);
-  const e26 = EMA(closes, 26);
+  const e12 = EMA(closes, fast);
+  const e26 = EMA(closes, slow);
   const dif = closes.map((_, i) => e12[i] - e26[i]);
-  const dea = EMA(dif, 9);
+  const dea = EMA(dif, sig);
   const hist = dif.map((v, i) => (v - dea[i]) * 2);
   return { DIF: dif.map(round2), DEA: dea.map(round2), HIST: hist.map(round2) };
 }
 
-function KDJ(candles) {
+function KDJ(candles, p = {}) {
+  const n = ival(p.n, 9), s1 = ival(p.s1, 3), s2 = ival(p.s2, 3);
   const rsv = [];
   for (let i = 0; i < candles.length; i++) {
-    const start = Math.max(0, i - 8);
+    const start = Math.max(0, i - (n - 1));
     let hh = -Infinity;
     let ll = Infinity;
     for (let j = start; j <= i; j++) {
@@ -135,8 +146,8 @@ function KDJ(candles) {
     }
     rsv.push(hh === ll ? 50 : (candles[i].close - ll) / (hh - ll) * 100);
   }
-  const k = SMACN(rsv, 3, 1);
-  const d = SMACN(k, 3, 1);
+  const k = SMACN(rsv, s1, 1);
+  const d = SMACN(k, s2, 1);
   const j = k.map((v, i) => 3 * v - 2 * d[i]);
   return { K: k.map(round2), D: d.map(round2), J: j.map(round2) };
 }
@@ -155,52 +166,58 @@ function RSI(candles, n = 14) {
   return { RSI: closes.map((_, i) => al[i] === 0 ? 100 : 100 - 100 / (1 + ag[i] / al[i])).map(round2) };
 }
 
-function BOLL(candles) {
+function BOLL(candles, p = {}) {
+  const n = ival(p.n, 20), k = num(p.k, 2);
   const closes = nums(candles, 'close');
-  const mid = MA(closes, 20);
-  const sd = stdev(closes, 20, mid);
+  const mid = MA(closes, n);
+  const sd = stdev(closes, n, mid);
   return {
-    UP: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] + 2 * sd[i])),
+    UP: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] + k * sd[i])),
     MID: mid.map(round2),
-    LOW: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] - 2 * sd[i]))
+    LOW: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] - k * sd[i]))
   };
 }
 
-// 标准差通道：收盘价 ± 2σ（20），与 BOLL 同源，单独列出方便对照
-function STDCH(candles) {
+// 标准差通道：收盘价 ± kσ（默认 20），与 BOLL 同源，单独列出方便对照
+function STDCH(candles, p = {}) {
+  const n = ival(p.n, 20), k = num(p.k, 2);
   const closes = nums(candles, 'close');
-  const mid = MA(closes, 20);
-  const sd = stdev(closes, 20, mid);
+  const mid = MA(closes, n);
+  const sd = stdev(closes, n, mid);
   return {
-    UPPER: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] + 2 * sd[i])),
+    UPPER: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] + k * sd[i])),
     MID: mid.map(round2),
-    LOWER: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] - 2 * sd[i]))
+    LOWER: closes.map((_, i) => mid[i] == null ? null : round2(mid[i] - k * sd[i]))
   };
 }
 
-function EXPMA(candles) {
+function EXPMA(candles, p = {}) {
+  const fast = ival(p.fast, 12), slow = ival(p.slow, 26);
   const closes = nums(candles, 'close');
-  return { EMA12: EMA(closes, 12).map(round2), EMA26: EMA(closes, 26).map(round2) };
+  return { ['EMA' + fast]: EMA(closes, fast).map(round2), ['EMA' + slow]: EMA(closes, slow).map(round2) };
 }
 
-function MA_LINES(candles) {
+function MA_LINES(candles, p = {}) {
+  const a = ival(p.a, 5), b = ival(p.b, 10), c = ival(p.c, 20);
   const closes = nums(candles, 'close');
-  return { MA5: MA(closes, 5).map(round2), MA10: MA(closes, 10).map(round2), MA20: MA(closes, 20).map(round2) };
+  return { ['MA' + a]: MA(closes, a).map(round2), ['MA' + b]: MA(closes, b).map(round2), ['MA' + c]: MA(closes, c).map(round2) };
 }
 
-function WMA_LINES(candles) {
+function WMA_LINES(candles, p = {}) {
+  const a = ival(p.a, 10), b = ival(p.b, 30);
   const closes = nums(candles, 'close');
-  return { WMA10: WMA(closes, 10).map(round2), WMA30: WMA(closes, 30).map(round2) };
+  return { ['WMA' + a]: WMA(closes, a).map(round2), ['WMA' + b]: WMA(closes, b).map(round2) };
 }
 
-function HMA_LINE(candles) {
+function HMA_LINE(candles, p = {}) {
+  const n = ival(p.n, 9);
   const closes = nums(candles, 'close');
-  return { HMA: HMA(closes, 9).map(round2) };
+  return { HMA: HMA(closes, n).map(round2) };
 }
 
-function KAMA(candles) {
+function KAMA(candles, p = {}) {
   const closes = nums(candles, 'close');
-  const n = 10, fast = 2, slow = 30;
+  const n = ival(p.n, 10), fast = ival(p.fast, 2), slow = ival(p.slow, 30);
   const out = [];
   let prev = closes[0];
   for (let i = 0; i < closes.length; i++) {
@@ -216,12 +233,13 @@ function KAMA(candles) {
   return { KAMA: out.map(round2) };
 }
 
-function PPO(candles) {
+function PPO(candles, p = {}) {
+  const fast = ival(p.fast, 12), slow = ival(p.slow, 26), sigN = ival(p.sig, 9);
   const closes = nums(candles, 'close');
-  const e12 = EMA(closes, 12);
-  const e26 = EMA(closes, 26);
+  const e12 = EMA(closes, fast);
+  const e26 = EMA(closes, slow);
   const ppo = closes.map((_, i) => e26[i] === 0 ? 0 : (e12[i] - e26[i]) / e26[i] * 100);
-  const sig = EMA(ppo, 9);
+  const sig = EMA(ppo, sigN);
   return {
     PPO: ppo.map(round2),
     SIGNAL: sig.map(round2),
@@ -229,18 +247,20 @@ function PPO(candles) {
   };
 }
 
-function TRIX(candles) {
+function TRIX(candles, p = {}) {
+  const n = ival(p.n, 12), sigN = ival(p.sig, 9);
   const closes = nums(candles, 'close');
-  const e1 = EMA(closes, 12);
-  const e2 = EMA(e1, 12);
-  const e3 = EMA(e2, 12);
+  const e1 = EMA(closes, n);
+  const e2 = EMA(e1, n);
+  const e3 = EMA(e2, n);
   const trix = e3.map((v, i) => i === 0 ? null : (v - e3[i - 1]) / (e3[i - 1] || 1) * 100);
   const filled = trix.map(v => v == null ? 0 : v);
-  const sig = MA(filled, 9);
+  const sig = MA(filled, sigN);
   return { TRIX: trix.map(round2), SIGNAL: sig.map(round2) };
 }
 
-function SAR(candles, step = 0.02, max = 0.2) {
+function SAR(candles, p = {}) {
+  const step = num(p.step, 0.02), max = num(p.max, 0.2);
   const out = [];
   let long = true;
   let af = step;
@@ -277,7 +297,8 @@ function ATR(candles, n = 14) {
   return RMA(tr, n).map(round2);
 }
 
-function SuperTrend(candles, n = 10, mul = 3) {
+function SuperTrend(candles, p = {}) {
+  const n = ival(p.n, 10), mul = num(p.mul, 3);
   const atr = ATR(candles, n);
   const closes = nums(candles, 'close');
   const upper = [], lower = [], line = [];
@@ -300,7 +321,8 @@ function SuperTrend(candles, n = 10, mul = 3) {
   return { ST: line, UPPER: upper, LOWER: lower };
 }
 
-function Ichimoku(candles) {
+function Ichimoku(candles, p = {}) {
+  const na = ival(p.a, 9), nb = ival(p.b, 26), nc = ival(p.c, 52);
   const highs = nums(candles, 'high');
   const lows = nums(candles, 'low');
   const mid = (n) => highs.map((_, i) => {
@@ -309,7 +331,7 @@ function Ichimoku(candles) {
     for (let j = i - n + 1; j <= i; j++) { h = Math.max(h, highs[j]); l = Math.min(l, lows[j]); }
     return round2((h + l) / 2);
   });
-  const tenkan = mid(9), kijun = mid(26), spanB = mid(52);
+  const tenkan = mid(na), kijun = mid(nb), spanB = mid(nc);
   const spanA = tenkan.map((v, i) => (v == null || kijun[i] == null) ? null : round2((v + kijun[i]) / 2));
   return { TENKAN: tenkan, KIJUN: kijun, SPANA: spanA, SPANB: spanB };
 }
@@ -377,24 +399,27 @@ function ROC(candles, n = 12) {
   return { ROC: closes.map((v, i) => i < n || !closes[i - n] ? null : round2((v - closes[i - n]) / closes[i - n] * 100)) };
 }
 
-function BIAS(candles) {
+function BIAS(candles, p = {}) {
+  const a = ival(p.a, 6), b = ival(p.b, 12);
   const closes = nums(candles, 'close');
-  const ma6 = MA(closes, 6), ma12 = MA(closes, 12);
+  const ma6 = MA(closes, a), ma12 = MA(closes, b);
   return {
-    BIAS6: closes.map((v, i) => ma6[i] ? round2((v - ma6[i]) / ma6[i] * 100) : null),
-    BIAS12: closes.map((v, i) => ma12[i] ? round2((v - ma12[i]) / ma12[i] * 100) : null)
+    ['BIAS' + a]: closes.map((v, i) => ma6[i] ? round2((v - ma6[i]) / ma6[i] * 100) : null),
+    ['BIAS' + b]: closes.map((v, i) => ma12[i] ? round2((v - ma12[i]) / ma12[i] * 100) : null)
   };
 }
 
-function TSI(candles) {
+function TSI(candles, p = {}) {
+  const long = ival(p.long, 25), short = ival(p.short, 13);
   const closes = nums(candles, 'close');
   const ch = closes.map((v, i) => i === 0 ? 0 : v - closes[i - 1]);
-  const e = EMA(EMA(ch, 25), 13);
-  const abs = EMA(EMA(ch.map(Math.abs), 25), 13);
+  const e = EMA(EMA(ch, long), short);
+  const abs = EMA(EMA(ch.map(Math.abs), long), short);
   return { TSI: e.map((v, i) => abs[i] === 0 ? 0 : round2(v / abs[i] * 100)) };
 }
 
-function UO(candles) {
+function UO(candles, p = {}) {
+  const n1 = ival(p.a, 7), n2 = ival(p.b, 14), n3 = ival(p.c, 28);
   const bp = [], tr = [];
   for (let i = 0; i < candles.length; i++) {
     if (i === 0) { bp.push(0); tr.push(candles[0].high - candles[0].low); continue; }
@@ -408,13 +433,14 @@ function UO(candles) {
     for (let j = i - n + 1; j <= i; j++) { b += bp[j]; t += tr[j]; }
     return t === 0 ? 0 : b / t;
   });
-  const a7 = avg(7), a14 = avg(14), a28 = avg(28);
+  const a7 = avg(n1), a14 = avg(n2), a28 = avg(n3);
   return { UO: a7.map((v, i) => (v == null || a14[i] == null || a28[i] == null) ? null : round2(100 * (4 * v + 2 * a14[i] + a28[i]) / 7)) };
 }
 
-function Awesome(candles) {
+function Awesome(candles, p = {}) {
+  const fast = ival(p.fast, 5), slow = ival(p.slow, 34);
   const med = candles.map(c => (c.high + c.low) / 2);
-  const a5 = MA(med, 5), a34 = MA(med, 34);
+  const a5 = MA(med, fast), a34 = MA(med, slow);
   return { AO: med.map((_, i) => (a5[i] == null || a34[i] == null) ? null : round2(a5[i] - a34[i])) };
 }
 
@@ -445,12 +471,13 @@ function Donchian(candles, n = 20) {
   };
 }
 
-function ATRPct(candles) {
-  const atr = ATR(candles, 14);
+function ATRPct(candles, p = {}) {
+  const n = ival(p.n, 14), look = ival(p.look, 100);
+  const atr = ATR(candles, n);
   return {
     ATRP: atr.map((v, i) => {
       if (v == null || i < 20) return null;
-      const from = Math.max(0, i - 100);
+      const from = Math.max(0, i - look);
       let cnt = 0;
       for (let j = from; j <= i; j++) if (atr[j] != null && atr[j] <= v) cnt++;
       return round2(cnt / (i - from + 1) * 100);
@@ -458,9 +485,10 @@ function ATRPct(candles) {
   };
 }
 
-function VolumeMA(candles) {
+function VolumeMA(candles, p = {}) {
+  const a = ival(p.a, 5), b = ival(p.b, 10);
   const vols = nums(candles, 'volume');
-  return { VMA5: MA(vols, 5).map(round2), VMA10: MA(vols, 10).map(round2), VOL: vols.map(round2) };
+  return { ['VMA' + a]: MA(vols, a).map(round2), ['VMA' + b]: MA(vols, b).map(round2), VOL: vols.map(round2) };
 }
 
 function OBV(candles) {
@@ -476,9 +504,10 @@ function OBV(candles) {
   return { OBV: out.map(round2) };
 }
 
-function VolRatio(candles) {
+function VolRatio(candles, p = {}) {
+  const n = ival(p.n, 5);
   const vols = nums(candles, 'volume');
-  const ma5 = MA(vols, 5);
+  const ma5 = MA(vols, n);
   return { RATIO: vols.map((v, i) => ma5[i] ? round2(v / ma5[i]) : null) };
 }
 
@@ -505,69 +534,101 @@ function MFI(candles, n = 14) {
 const GOLD = '#E8A317', BLUE = '#2F6FBF', PURPLE = '#8E56C4', RED = '#E5372A';
 const TEAL = '#1F9E8F', ORANGE = '#E5853C', GRAY = '#7A8794', PINK = '#D96A9A';
 
+// params: 后台可改的参数；keys(p) 决定线条名称与颜色
 const REGISTRY = [
-  { id: 'MA', name: 'MA 均线', type: 'overlay', desc: '5/10/20 日简单移动均线', fn: MA_LINES,
-    keys: [{ k: 'MA5', n: 'MA5', c: GOLD }, { k: 'MA10', n: 'MA10', c: BLUE }, { k: 'MA20', n: 'MA20', c: PURPLE }] },
-  { id: 'EXPMA', name: 'EXPMA 指数均线', type: 'overlay', desc: 'EMA12 / EMA26', fn: EXPMA,
-    keys: [{ k: 'EMA12', n: 'EMA12', c: ORANGE }, { k: 'EMA26', n: 'EMA26', c: TEAL }] },
-  { id: 'WMA', name: 'WMA 加权均线', type: 'overlay', desc: '10 / 30 日加权均线', fn: WMA_LINES,
-    keys: [{ k: 'WMA10', n: 'WMA10', c: GOLD }, { k: 'WMA30', n: 'WMA30', c: PURPLE }] },
-  { id: 'HMA', name: 'HMA 赫尔均线', type: 'overlay', desc: '9 日 Hull MA，跟随更紧', fn: HMA_LINE,
-    keys: [{ k: 'HMA', n: 'HMA9', c: RED }] },
-  { id: 'KAMA', name: 'KAMA 自适应均线', type: 'overlay', desc: 'Kaufman 10/2/30', fn: KAMA,
-    keys: [{ k: 'KAMA', n: 'KAMA', c: BLUE }] },
-  { id: 'BOLL', name: 'BOLL 布林带', type: 'overlay', desc: '20 日中轨 ± 2σ', fn: BOLL,
-    keys: [{ k: 'UP', n: 'UP', c: GOLD }, { k: 'MID', n: 'MID', c: BLUE }, { k: 'LOW', n: 'LOW', c: GOLD }] },
-  { id: 'STDCH', name: '标准差通道', type: 'overlay', desc: '收盘价 ± 2σ（20）', fn: STDCH,
-    keys: [{ k: 'UPPER', n: 'UP', c: PURPLE }, { k: 'MID', n: 'MID', c: GRAY }, { k: 'LOWER', n: 'LOW', c: PURPLE }] },
-  { id: 'DONCH', name: '唐奇安通道', type: 'overlay', desc: '20 日最高/最低通道', fn: Donchian,
-    keys: [{ k: 'UPPER', n: 'UP', c: RED }, { k: 'MID', n: 'MID', c: GRAY }, { k: 'LOWER', n: 'LOW', c: TEAL }] },
-  { id: 'SAR', name: 'SAR 抛物线', type: 'overlay', desc: '0.02/0.2 转向点', kind: 'dot', fn: SAR,
-    keys: [{ k: 'SAR', n: 'SAR', c: PURPLE, kind: 'dot' }] },
-  { id: 'ST', name: 'SuperTrend', type: 'overlay', desc: 'ATR10 × 3 趋势线', fn: SuperTrend,
-    keys: [{ k: 'ST', n: 'ST', c: RED }, { k: 'UPPER', n: 'UP', c: GRAY }, { k: 'LOWER', n: 'LOW', c: GRAY }] },
+  { id: 'MA', name: 'MA 均线', type: 'overlay', desc: '简单移动均线（默认 5/10/20）', fn: MA_LINES,
+    params: [{ k: 'a', label: '短周期', def: 5 }, { k: 'b', label: '中周期', def: 10 }, { k: 'c', label: '长周期', def: 20 }],
+    keys: p => [{ k: 'MA' + p.a, n: 'MA' + p.a, c: GOLD }, { k: 'MA' + p.b, n: 'MA' + p.b, c: BLUE }, { k: 'MA' + p.c, n: 'MA' + p.c, c: PURPLE }] },
+  { id: 'EXPMA', name: 'EXPMA 指数均线', type: 'overlay', desc: '指数均线（默认 12/26）', fn: EXPMA,
+    params: [{ k: 'fast', label: '快线', def: 12 }, { k: 'slow', label: '慢线', def: 26 }],
+    keys: p => [{ k: 'EMA' + p.fast, n: 'EMA' + p.fast, c: ORANGE }, { k: 'EMA' + p.slow, n: 'EMA' + p.slow, c: TEAL }] },
+  { id: 'WMA', name: 'WMA 加权均线', type: 'overlay', desc: '加权均线（默认 10/30）', fn: WMA_LINES,
+    params: [{ k: 'a', label: '短周期', def: 10 }, { k: 'b', label: '长周期', def: 30 }],
+    keys: p => [{ k: 'WMA' + p.a, n: 'WMA' + p.a, c: GOLD }, { k: 'WMA' + p.b, n: 'WMA' + p.b, c: PURPLE }] },
+  { id: 'HMA', name: 'HMA 赫尔均线', type: 'overlay', desc: 'Hull MA，跟随更紧', fn: HMA_LINE,
+    params: [{ k: 'n', label: '周期', def: 9 }],
+    keys: p => [{ k: 'HMA', n: 'HMA' + p.n, c: RED }] },
+  { id: 'KAMA', name: 'KAMA 自适应均线', type: 'overlay', desc: 'Kaufman 自适应均线', fn: KAMA,
+    params: [{ k: 'n', label: '效率周期', def: 10 }, { k: 'fast', label: '快', def: 2 }, { k: 'slow', label: '慢', def: 30 }],
+    keys: () => [{ k: 'KAMA', n: 'KAMA', c: BLUE }] },
+  { id: 'BOLL', name: 'BOLL 布林带', type: 'overlay', desc: '中轨 ± kσ', fn: BOLL,
+    params: [{ k: 'n', label: '周期', def: 20 }, { k: 'k', label: '倍数', def: 2 }],
+    keys: () => [{ k: 'UP', n: 'UP', c: GOLD }, { k: 'MID', n: 'MID', c: BLUE }, { k: 'LOW', n: 'LOW', c: GOLD }] },
+  { id: 'STDCH', name: '标准差通道', type: 'overlay', desc: '收盘价 ± kσ，与 BOLL 同源', fn: STDCH,
+    params: [{ k: 'n', label: '周期', def: 20 }, { k: 'k', label: '倍数', def: 2 }],
+    keys: () => [{ k: 'UPPER', n: 'UP', c: PURPLE }, { k: 'MID', n: 'MID', c: GRAY }, { k: 'LOWER', n: 'LOW', c: PURPLE }] },
+  { id: 'DONCH', name: '唐奇安通道', type: 'overlay', desc: 'N 日最高/最低通道', fn: (c, p) => Donchian(c, ival(p.n, 20)),
+    params: [{ k: 'n', label: '周期', def: 20 }],
+    keys: () => [{ k: 'UPPER', n: 'UP', c: RED }, { k: 'MID', n: 'MID', c: GRAY }, { k: 'LOWER', n: 'LOW', c: TEAL }] },
+  { id: 'SAR', name: 'SAR 抛物线', type: 'overlay', desc: '转向点（默认 0.02/0.2）', fn: SAR,
+    params: [{ k: 'step', label: '步长', def: 0.02, step: 0.01 }, { k: 'max', label: '极限', def: 0.2, step: 0.05 }],
+    keys: () => [{ k: 'SAR', n: 'SAR', c: PURPLE, kind: 'dot' }] },
+  { id: 'ST', name: 'SuperTrend', type: 'overlay', desc: 'ATR × 倍数 趋势线', fn: SuperTrend,
+    params: [{ k: 'n', label: 'ATR 周期', def: 10 }, { k: 'mul', label: '倍数', def: 3, step: 0.5 }],
+    keys: () => [{ k: 'ST', n: 'ST', c: RED }, { k: 'UPPER', n: 'UP', c: GRAY }, { k: 'LOWER', n: 'LOW', c: GRAY }] },
   { id: 'ICHIMOKU', name: 'Ichimoku 一目均衡', type: 'overlay', desc: '转换/基准/先行带', fn: Ichimoku,
-    keys: [{ k: 'TENKAN', n: '转换', c: RED }, { k: 'KIJUN', n: '基准', c: BLUE }, { k: 'SPANA', n: '先A', c: TEAL }, { k: 'SPANB', n: '先B', c: ORANGE }] },
-  { id: 'MACD', name: 'MACD', type: 'pane', zero: true, desc: '12/26/9', fn: MACD,
-    keys: [{ k: 'DIF', n: 'DIF', c: GOLD }, { k: 'DEA', n: 'DEA', c: BLUE }, { k: 'HIST', n: 'MACD', c: RED, kind: 'bar' }] },
-  { id: 'KDJ', name: 'KDJ', type: 'pane', range: [0, 100], desc: '9/3/3', fn: KDJ,
-    keys: [{ k: 'K', n: 'K', c: GOLD }, { k: 'D', n: 'D', c: BLUE }, { k: 'J', n: 'J', c: PURPLE }] },
-  { id: 'RSI', name: 'RSI 相对强弱', type: 'pane', range: [0, 100], desc: '14 日', fn: RSI,
-    keys: [{ k: 'RSI', n: 'RSI14', c: RED }] },
-  { id: 'MFI', name: 'MFI 资金流量（FMI）', type: 'pane', range: [0, 100], desc: '14 日量价资金流', fn: MFI,
-    keys: [{ k: 'MFI', n: 'MFI14', c: PURPLE }] },
+    params: [{ k: 'a', label: '转换', def: 9 }, { k: 'b', label: '基准', def: 26 }, { k: 'c', label: '先行', def: 52 }],
+    keys: () => [{ k: 'TENKAN', n: '转换', c: RED }, { k: 'KIJUN', n: '基准', c: BLUE }, { k: 'SPANA', n: '先A', c: TEAL }, { k: 'SPANB', n: '先B', c: ORANGE }] },
+  { id: 'MACD', name: 'MACD', type: 'pane', zero: true, desc: '默认 12/26/9', fn: MACD,
+    params: [{ k: 'fast', label: '快线', def: 12 }, { k: 'slow', label: '慢线', def: 26 }, { k: 'sig', label: '信号', def: 9 }],
+    keys: () => [{ k: 'DIF', n: 'DIF', c: GOLD }, { k: 'DEA', n: 'DEA', c: BLUE }, { k: 'HIST', n: 'MACD', c: RED, kind: 'bar' }] },
+  { id: 'KDJ', name: 'KDJ', type: 'pane', range: [0, 100], desc: '默认 9/3/3', fn: KDJ,
+    params: [{ k: 'n', label: '周期', def: 9 }, { k: 's1', label: 'K 平滑', def: 3 }, { k: 's2', label: 'D 平滑', def: 3 }],
+    keys: () => [{ k: 'K', n: 'K', c: GOLD }, { k: 'D', n: 'D', c: BLUE }, { k: 'J', n: 'J', c: PURPLE }] },
+  { id: 'RSI', name: 'RSI 相对强弱', type: 'pane', range: [0, 100], desc: '默认 14 日', fn: (c, p) => RSI(c, ival(p.n, 14)),
+    params: [{ k: 'n', label: '周期', def: 14 }],
+    keys: p => [{ k: 'RSI', n: 'RSI' + p.n, c: RED }] },
+  { id: 'MFI', name: 'MFI 资金流量（FMI）', type: 'pane', range: [0, 100], desc: '量价资金流', fn: (c, p) => MFI(c, ival(p.n, 14)),
+    params: [{ k: 'n', label: '周期', def: 14 }],
+    keys: p => [{ k: 'MFI', n: 'MFI' + p.n, c: PURPLE }] },
   { id: 'PPO', name: 'PPO', type: 'pane', zero: true, desc: '百分比化 MACD', fn: PPO,
-    keys: [{ k: 'PPO', n: 'PPO', c: GOLD }, { k: 'SIGNAL', n: 'SIG', c: BLUE }, { k: 'HIST', n: '柱', c: RED, kind: 'bar' }] },
-  { id: 'TRIX', name: 'TRIX 三重指数', type: 'pane', zero: true, desc: '12/9', fn: TRIX,
-    keys: [{ k: 'TRIX', n: 'TRIX', c: TEAL }, { k: 'SIGNAL', n: 'MA9', c: ORANGE }] },
-  { id: 'AROON', name: 'Aroon 阿隆', type: 'pane', range: [0, 100], desc: '25 日', fn: Aroon,
-    keys: [{ k: 'UP', n: 'UP', c: RED }, { k: 'DOWN', n: 'DOWN', c: TEAL }] },
-  { id: 'VORTEX', name: 'Vortex 涡流', type: 'pane', zero: true, desc: '14 日 VI+/VI−', fn: Vortex,
-    keys: [{ k: 'VIP', n: 'VI+', c: RED }, { k: 'VIM', n: 'VI−', c: TEAL }] },
-  { id: 'WILLR', name: 'Williams %R', type: 'pane', range: [-100, 0], desc: '14 日威廉指标', fn: Williams,
-    keys: [{ k: 'W%R', n: 'W%R', c: PURPLE }] },
-  { id: 'CCI', name: 'CCI 顺势指标', type: 'pane', zero: true, desc: '20 日', fn: CCI,
-    keys: [{ k: 'CCI', n: 'CCI', c: ORANGE }] },
-  { id: 'ROC', name: 'ROC 变动率', type: 'pane', zero: true, desc: '12 日', fn: ROC,
-    keys: [{ k: 'ROC', n: 'ROC', c: BLUE }] },
-  { id: 'BIAS', name: 'BIAS 乖离率', type: 'pane', zero: true, desc: '6 / 12 日', fn: BIAS,
-    keys: [{ k: 'BIAS6', n: 'BIAS6', c: GOLD }, { k: 'BIAS12', n: 'BIAS12', c: PURPLE }] },
-  { id: 'TSI', name: 'TSI 真实强弱', type: 'pane', zero: true, desc: '25/13', fn: TSI,
-    keys: [{ k: 'TSI', n: 'TSI', c: TEAL }] },
-  { id: 'UO', name: 'Ultimate Oscillator', type: 'pane', range: [0, 100], desc: '7/14/28', fn: UO,
-    keys: [{ k: 'UO', n: 'UO', c: ORANGE }] },
-  { id: 'AO', name: 'Awesome Oscillator', type: 'pane', zero: true, desc: '5/34 中价差', fn: Awesome,
-    keys: [{ k: 'AO', n: 'AO', c: RED, kind: 'bar' }] },
-  { id: 'FISHER', name: 'Fisher Transform', type: 'pane', zero: true, desc: '10 日', fn: Fisher,
-    keys: [{ k: 'FISHER', n: 'FISHER', c: PURPLE }] },
-  { id: 'ATRP', name: 'ATR 分位', type: 'pane', range: [0, 100], desc: 'ATR14 的 100 日分位', fn: ATRPct,
-    keys: [{ k: 'ATRP', n: 'ATR%', c: BLUE }] },
-  { id: 'VOLMA', name: '成交量 MA', type: 'pane', desc: '5 / 10 日均量', fn: VolumeMA,
-    keys: [{ k: 'VMA5', n: 'VMA5', c: GOLD }, { k: 'VMA10', n: 'VMA10', c: BLUE }] },
-  { id: 'OBV', name: 'OBV 能量潮', type: 'pane', zero: true, desc: '累计成交量', fn: OBV,
-    keys: [{ k: 'OBV', n: 'OBV', c: TEAL }] },
-  { id: 'VOLR', name: '量比', type: 'pane', desc: '当日量 / 5 日均量', fn: VolRatio,
-    keys: [{ k: 'RATIO', n: '量比', c: ORANGE }] }
+    params: [{ k: 'fast', label: '快线', def: 12 }, { k: 'slow', label: '慢线', def: 26 }, { k: 'sig', label: '信号', def: 9 }],
+    keys: () => [{ k: 'PPO', n: 'PPO', c: GOLD }, { k: 'SIGNAL', n: 'SIG', c: BLUE }, { k: 'HIST', n: '柱', c: RED, kind: 'bar' }] },
+  { id: 'TRIX', name: 'TRIX 三重指数', type: 'pane', zero: true, desc: '三重平滑平滑率', fn: TRIX,
+    params: [{ k: 'n', label: '周期', def: 12 }, { k: 'sig', label: '信号', def: 9 }],
+    keys: () => [{ k: 'TRIX', n: 'TRIX', c: TEAL }, { k: 'SIGNAL', n: 'MA9', c: ORANGE }] },
+  { id: 'AROON', name: 'Aroon 阿隆', type: 'pane', range: [0, 100], desc: '默认 25 日', fn: (c, p) => Aroon(c, ival(p.n, 25)),
+    params: [{ k: 'n', label: '周期', def: 25 }],
+    keys: () => [{ k: 'UP', n: 'UP', c: RED }, { k: 'DOWN', n: 'DOWN', c: TEAL }] },
+  { id: 'VORTEX', name: 'Vortex 涡流', type: 'pane', zero: true, desc: 'VI+/VI−', fn: (c, p) => Vortex(c, ival(p.n, 14)),
+    params: [{ k: 'n', label: '周期', def: 14 }],
+    keys: () => [{ k: 'VIP', n: 'VI+', c: RED }, { k: 'VIM', n: 'VI−', c: TEAL }] },
+  { id: 'WILLR', name: 'Williams %R', type: 'pane', range: [-100, 0], desc: '威廉指标', fn: (c, p) => Williams(c, ival(p.n, 14)),
+    params: [{ k: 'n', label: '周期', def: 14 }],
+    keys: () => [{ k: 'W%R', n: 'W%R', c: PURPLE }] },
+  { id: 'CCI', name: 'CCI 顺势指标', type: 'pane', zero: true, desc: '顺势指标', fn: (c, p) => CCI(c, ival(p.n, 20)),
+    params: [{ k: 'n', label: '周期', def: 20 }],
+    keys: () => [{ k: 'CCI', n: 'CCI', c: ORANGE }] },
+  { id: 'ROC', name: 'ROC 变动率', type: 'pane', zero: true, desc: '变动率', fn: (c, p) => ROC(c, ival(p.n, 12)),
+    params: [{ k: 'n', label: '周期', def: 12 }],
+    keys: () => [{ k: 'ROC', n: 'ROC', c: BLUE }] },
+  { id: 'BIAS', name: 'BIAS 乖离率', type: 'pane', zero: true, desc: '默认 6/12', fn: BIAS,
+    params: [{ k: 'a', label: '短周期', def: 6 }, { k: 'b', label: '长周期', def: 12 }],
+    keys: p => [{ k: 'BIAS' + p.a, n: 'BIAS' + p.a, c: GOLD }, { k: 'BIAS' + p.b, n: 'BIAS' + p.b, c: PURPLE }] },
+  { id: 'TSI', name: 'TSI 真实强弱', type: 'pane', zero: true, desc: '双平滑动量', fn: TSI,
+    params: [{ k: 'long', label: '长', def: 25 }, { k: 'short', label: '短', def: 13 }],
+    keys: () => [{ k: 'TSI', n: 'TSI', c: TEAL }] },
+  { id: 'UO', name: 'Ultimate Oscillator', type: 'pane', range: [0, 100], desc: '默认 7/14/28', fn: UO,
+    params: [{ k: 'a', label: '短', def: 7 }, { k: 'b', label: '中', def: 14 }, { k: 'c', label: '长', def: 28 }],
+    keys: () => [{ k: 'UO', n: 'UO', c: ORANGE }] },
+  { id: 'AO', name: 'Awesome Oscillator', type: 'pane', zero: true, desc: '中价差', fn: Awesome,
+    params: [{ k: 'fast', label: '快', def: 5 }, { k: 'slow', label: '慢', def: 34 }],
+    keys: () => [{ k: 'AO', n: 'AO', c: RED, kind: 'bar' }] },
+  { id: 'FISHER', name: 'Fisher Transform', type: 'pane', zero: true, desc: '费雪变换', fn: (c, p) => Fisher(c, ival(p.n, 10)),
+    params: [{ k: 'n', label: '周期', def: 10 }],
+    keys: () => [{ k: 'FISHER', n: 'FISHER', c: PURPLE }] },
+  { id: 'ATRP', name: 'ATR 分位', type: 'pane', range: [0, 100], desc: 'ATR 的历史分位', fn: ATRPct,
+    params: [{ k: 'n', label: 'ATR 周期', def: 14 }, { k: 'look', label: '回看窗口', def: 100 }],
+    keys: () => [{ k: 'ATRP', n: 'ATR%', c: BLUE }] },
+  { id: 'VOLMA', name: '成交量 MA', type: 'pane', desc: '均量线', fn: VolumeMA,
+    params: [{ k: 'a', label: '短', def: 5 }, { k: 'b', label: '长', def: 10 }],
+    keys: p => [{ k: 'VMA' + p.a, n: 'VMA' + p.a, c: GOLD }, { k: 'VMA' + p.b, n: 'VMA' + p.b, c: BLUE }] },
+  { id: 'OBV', name: 'OBV 能量潮', type: 'pane', zero: true, desc: '累计成交量', fn: (c) => OBV(c),
+    params: [],
+    keys: () => [{ k: 'OBV', n: 'OBV', c: TEAL }] },
+  { id: 'VOLR', name: '量比', type: 'pane', desc: '当日量 / N 日均量', fn: VolRatio,
+    params: [{ k: 'n', label: '均量周期', def: 5 }],
+    keys: () => [{ k: 'RATIO', n: '量比', c: ORANGE }] }
 ];
 
 const BY_ID = new Map(REGISTRY.map(r => [r.id, r]));
@@ -580,39 +641,105 @@ function shortName(name, id) {
   return s.slice(0, 6);
 }
 
-function meta(id) {
+// 指标库配置：{ MACD:{enabled:true, params:{fast:12,...}}, ... }
+function defaultsOf(def) {
+  const p = {};
+  for (const it of def.params || []) p[it.k] = it.def;
+  return p;
+}
+
+function resolveParams(def, params) {
+  const p = defaultsOf(def);
+  for (const it of def.params || []) {
+    const v = Number(params && params[it.k]);
+    if (Number.isFinite(v) && v > 0) { p[it.k] = v; continue; }
+    if (it.def !== undefined) p[it.k] = it.def;
+  }
+  return p;
+}
+
+function keysOf(def, p) {
+  const raw = typeof def.keys === 'function' ? def.keys(p) : def.keys;
+  return (raw || []).map(k => ({ k: k.k, n: k.n, c: k.c, kind: k.kind || 'line' }));
+}
+
+// 参数的可读写法：MACD(6,13,5) 这类，给后台和前端图例用
+const PARAM_ORDER = {
+  MA: p => [p.a, p.b, p.c], EXPMA: p => [p.fast, p.slow], WMA: p => [p.a, p.b],
+  BOLL: p => [p.n, p.k], STDCH: p => [p.n, p.k], DONCH: p => [p.n],
+  SAR: p => [p.step, p.max], ST: p => [p.n, p.mul], ICHIMOKU: p => [p.a, p.b, p.c],
+  MACD: p => [p.fast, p.slow, p.sig], KDJ: p => [p.n, p.s1, p.s2], BIAS: p => [p.a, p.b],
+  TSI: p => [p.long, p.short], UO: p => [p.a, p.b, p.c], AO: p => [p.fast, p.slow],
+  ATRP: p => [p.n, p.look], VOLMA: p => [p.a, p.b], KAMA: p => [p.n, p.fast, p.slow],
+  TRIX: p => [p.n, p.sig], PPO: p => [p.fast, p.slow, p.sig]
+};
+
+function paramText(id, p) {
+  const def = BY_ID.get(String(id || '').toUpperCase());
+  if (!def || !(def.params || []).length) return '';
+  const pick = PARAM_ORDER[def.id];
+  const arr = pick ? pick(p) : (def.params || []).map(it => p[it.k]);
+  return '(' + arr.filter(v => v !== undefined).join(',') + ')';
+}
+
+function meta(id, params) {
   const r = BY_ID.get(String(id || '').toUpperCase());
   if (!r) return null;
+  const p = resolveParams(r, params);
   return {
     id: r.id,
-    name: r.name,
+    name: r.name + paramText(r.id, p),
     short: shortName(r.name, r.id),
     type: r.type,
     desc: r.desc,
-    keys: r.keys.map(k => ({ k: k.k, n: k.n, c: k.c, kind: k.kind || 'line' }))
+    params: p,
+    keys: keysOf(r, p)
   };
 }
 
-function list() {
-  return REGISTRY.map(r => ({ id: r.id, name: r.name, type: r.type, desc: r.desc }));
+// lib: 指标库配置（可空）；返回给后台的完整指标清单
+function list(lib) {
+  return REGISTRY.map(r => {
+    const cur = (lib && lib[r.id]) || {};
+    const p = resolveParams(r, cur.params);
+    return {
+      id: r.id,
+      name: r.name + paramText(r.id, p),
+      type: r.type,
+      desc: r.desc,
+      enabled: cur.enabled === undefined ? true : !!cur.enabled,
+      params: (r.params || []).map(it => ({
+        k: it.k, label: it.label, def: it.def, step: it.step || 1,
+        value: p[it.k]
+      }))
+    };
+  });
 }
 
-// 计算指定指标，返回 { ID: {type, zero, range, keys, series} }
-function computeFor(candles, ids) {
+function libParams(lib, id) {
+  const def = BY_ID.get(String(id || '').toUpperCase());
+  if (!def) return {};
+  return resolveParams(def, lib && lib[def.id] && lib[def.id].params);
+}
+
+// 计算指定指标，返回 { ID: {type, zero, range, keys, series, params} }
+function computeFor(candles, ids, lib) {
   const out = {};
   const wanted = Array.isArray(ids) && ids.length ? ids : REGISTRY.map(r => r.id);
   for (const raw of wanted) {
     const id = String(raw || '').toUpperCase();
     const def = BY_ID.get(id);
     if (!def) continue;
+    const p = resolveParams(def, lib && lib[id] && lib[id].params);
     let series;
-    try { series = def.fn(candles); } catch (e) { continue; }
+    try { series = def.fn(candles, p); } catch (e) { continue; }
     out[id] = {
       id,
       type: def.type,
       zero: !!def.zero,
       range: def.range || null,
-      keys: def.keys.map(k => ({ k: k.k, n: k.n, c: k.c, kind: k.kind || 'line' })),
+      params: p,
+      keys: keysOf(def, p),
       series
     };
   }
@@ -677,5 +804,5 @@ function tailSnapshot(candles, ids) {
 
 module.exports = {
   MA, EMA, RMA, SMACN, WMA, HMA, MACD, KDJ, RSI, BOLL, ATR, volumeMA: VolumeMA,
-  computeAll, snapshot, computeFor, list, meta, tailSnapshot, REGISTRY
+  computeAll, snapshot, computeFor, list, meta, tailSnapshot, REGISTRY, libParams, paramText
 };

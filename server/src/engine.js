@@ -2,15 +2,26 @@ const { randomId, round, clamp, nowIso, weekKey } = require('./util');
 const indicators = require('./indicators');
 
 const indCache = new WeakMap();
+let IND_LIB = null;
+let IND_GEN = 0;
+
+// 指标库参数由后台配置，改完立刻对所有关卡生效（缓存按代际失效）
+function setIndicatorLib(lib) {
+  IND_LIB = lib || null;
+  IND_GEN += 1;
+}
+function indicatorParams(id) {
+  return IND_LIB && IND_LIB[String(id || '').toUpperCase()] ? IND_LIB[String(id || '').toUpperCase()].params : null;
+}
 
 // 关卡选中的指标（最多 5 个）在服务端算一次，随开局数据一起下发。
 // 客户端只负责画，不再自己算指标，保证后台预览和真机完全一致。
 function levelIndicators(level) {
   if (!level || !Array.isArray(level.candles)) return {};
   const hit = indCache.get(level);
-  if (hit) return hit;
-  const pack = indicators.computeFor(level.candles, level.indicators);
-  indCache.set(level, pack);
+  if (hit && hit.gen === IND_GEN) return hit.pack;
+  const pack = indicators.computeFor(level.candles, level.indicators, IND_LIB);
+  indCache.set(level, { gen: IND_GEN, pack });
   return pack;
 }
 
@@ -67,12 +78,12 @@ function sliceLevel(level) {
     stepBars = normalizeStepBars(level, end);
     if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
     const need = stepBars.reduce((x, y) => x + y, 0);
-    if (end <= need) {
+    if (end < need) {
       throw new Error(`关卡 ${level.id} 时间窗口只有 ${end} 根 K 线，少于闯关区需要的 ${need} 根（每跳合计），请拉长窗口`);
     }
     const inside = end - need;
-    history = candles.slice(a, a + inside);
-    play = candles.slice(a + inside, b + 1);
+    history = inside > 0 ? candles.slice(a, a + inside) : [];
+    play = candles.slice(b + 1 - need, b + 1);
     before = inside;
   } else {
     play = candles.slice(a, b + 1);
@@ -81,10 +92,18 @@ function sliceLevel(level) {
     history = candles.slice(a - before, a);
     stepBars = normalizeStepBars(level, play.length);
     if (stepBars.length < 1 || stepBars.length > 50) throw new Error(`关卡 ${level.id} 决策跳数必须在 1~50`);
+    // 自适应：窗口比闯关区多出来的 K 线并入前置展示，只有窗口不够闯关区才报错
+    const needL = stepBars.reduce((x, y) => x + y, 0);
+    if (needL < play.length) {
+      const extra = play.length - needL;
+      history = history.concat(play.slice(0, extra));
+      before += extra;
+      play = play.slice(extra);
+    }
   }
   const total = stepBars.reduce((x, y) => x + y, 0);
-  if (total !== play.length) {
-    throw new Error(`关卡 ${level.id} 每跳 K 线根数之和应为 ${play.length}，当前 ${total}`);
+  if (total > play.length) {
+    throw new Error(`关卡 ${level.id} 每跳合计 ${total} 根，超过时间窗口的 ${play.length} 根 K 线`);
   }
   // 指标预热：取可见区间之前的一段真实 K 线，仅作为老客户端本地算指标的兜底
   const histStart = level.layout === 'inside' ? a : a - before;
@@ -173,12 +192,13 @@ function startPayload(run, level) {
       pattern: level.pattern,
       note: level.note,
       story: level.story || '',
+      kStory: level.kStory || '',
       frames: run.stepBars.length,
       before: run.history.length,
       stepBars: run.stepBars,
       totalBars: run.totalBars,
       indicators: level.indicators || [],
-      indicatorMeta: (level.indicators || []).map(id => indicators.meta(id)).filter(Boolean)
+      indicatorMeta: (level.indicators || []).map(id => indicators.meta(id, indicatorParams(id))).filter(Boolean)
     },
     totalFrames: run.stepBars.length,
     totalBars: run.totalBars,
@@ -344,6 +364,8 @@ function resultPayload(result, level, run) {
     levelName: level.name,
     pattern: level.pattern,
     story: level.story || '',
+    kStory: level.kStory || '',
+    note: level.note || '',
     returnPct: result.returnPct,
     maxReturnPct: result.maxReturnPct,
     stars: result.stars,
@@ -362,5 +384,6 @@ function resultPayload(result, level, run) {
 module.exports = {
   BASE_CASH,
   avgPrice, publicCandle, sliceLevel, portfolio, createRun, startPayload,
-  applyAction, calculateResult, resultPayload, groupOf, abandon
+  applyAction, calculateResult, resultPayload, groupOf, abandon,
+  setIndicatorLib, levelIndicators
 };

@@ -1394,6 +1394,8 @@ class Game {
   chooseLevel(id) {
     const i = this.levels.findIndex(l => l.id === id);
     if (i < 0) return;
+    this.kStoryOpen = false;
+    this.kStoryPage = 0;
     const lv = this.levels[i];
     this.levelIndex = i;
     if (!this.levelUnlocked(i)) return this.askUnlockAll(i);
@@ -2257,6 +2259,7 @@ class Game {
     }
     if (this.error) this.drawError();
     if (this.busy && !this.state && !this.error) this.drawLoading();
+    if (this.kStoryOpen) this.drawKStoryOverlay();
     if (this.sidebar && this.sidebar.show) this.drawSidebar();
     if (this.settings) this.drawSettings();
     if (this.dialog) this.drawDialog();
@@ -4090,7 +4093,8 @@ class Game {
       }
     }
     const cw = Math.min(W - 32, 344);
-    const ch = 404;
+    const hasKStory = Boolean(String(r.kStory || '').trim());
+    const ch = hasKStory ? 434 : 404;
     const x = (W - cw) / 2, y = Math.max(18, (H - ch) / 2);
     if (U.light) {
       this.fillRound(x, y + 6, cw, ch, 24, 'rgba(217,95,61,.14)');
@@ -4194,9 +4198,86 @@ class Game {
     });
     this.hit.toSelect = { x: x + cw / 2 - 54, y: y + 358, w: 108, h: 32 };
 
-    if (this.shareMsg) {
-      this.text(this.shareMsg, W / 2, y + 386, 8, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
+    // K 线故事解读入口：只在这一关配了解读文案时出现
+    if (hasKStory) {
+      const lw = Math.min(cw - 40, 236);
+      const lx = x + (cw - lw) / 2;
+      const cy = y + 408;
+      if (U.light) {
+        this.fillRound(lx, y + 396, lw, 24, 12, 'rgba(232,64,44,.10)');
+        this.strokeRound(lx, y + 396, lw, 24, 12, 'rgba(232,64,44,.28)', 1.2);
+      } else {
+        this.fillRound(lx, y + 396, lw, 24, 12, 'rgba(255,255,255,.10)');
+        this.strokeRound(lx, y + 396, lw, 24, 12, 'rgba(255,255,255,.24)', 1.2);
+      }
+      const label = '看这段行情怎么走的';
+      const tw = this.measureGame(label, 10);
+      const chevW = 6;
+      const gx = x + cw / 2 - (tw + 6 + chevW) / 2;
+      this.text(label, gx, cy - 5, 10, U.light ? U.deep : 'rgba(255,255,255,.92)', 'left', 'bold');
+      // 右侧小箭头，表示可展开
+      const cxh = gx + tw + 6;
+      ctx.save();
+      ctx.strokeStyle = U.light ? U.deep : 'rgba(255,255,255,.92)';
+      ctx.lineWidth = 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cxh, cy - 3.2);
+      ctx.lineTo(cxh + 4.2, cy);
+      ctx.lineTo(cxh, cy + 3.2);
+      ctx.stroke();
+      ctx.restore();
+      this.hit.kStory = { x: lx, y: y + 396, w: lw, h: 24 };
     }
+
+    if (this.shareMsg) {
+      this.text(this.shareMsg, W / 2, y + (hasKStory ? ch - 10 : 386), 8, this.shareMsg.indexOf('失败') >= 0 ? '#ffb3c0' : C.mint, 'center');
+    }
+  }
+
+  // K 线故事解读：一段形态与后续走势的完整说明，分页展示，点任意处翻页/关闭
+  drawKStoryOverlay() {
+    const W = this.W, H = this.H;
+    const U = this.ui();
+    const r = this.result || {};
+    const text = String(r.kStory || '');
+    ctx.fillStyle = 'rgba(6,10,18,.88)';
+    ctx.fillRect(0, 0, W, H);
+    const cw = Math.min(W - 28, 352);
+    const lineH = 18;
+    const maxCh = Math.min(H - 48, 566);
+    const lines = this.wrap(text, cw - 40, 11);
+    const perPage = Math.max(4, Math.floor((maxCh - 106) / lineH));
+    const pages = Math.max(1, Math.ceil(lines.length / perPage));
+    this.kStoryPages = pages;
+    this.kStoryPage = Math.min(this.kStoryPage || 0, pages - 1);
+    // 单页时按内容收高，避免大片留白；多页时用满高度
+    const showLines = Math.min(lines.length, perPage);
+    const ch = pages > 1 ? maxCh : Math.min(maxCh, 120 + showLines * lineH);
+    const x = (W - cw) / 2, y = (H - ch) / 2;
+    this.fillRound(x, y + 5, cw, ch, 20, 'rgba(0,0,0,.25)');
+    this.fillRound(x, y, cw, ch, 20, U.light ? 'rgba(255,255,255,.99)' : 'rgba(16,27,46,.99)');
+    this.strokeRound(x, y, cw, ch, 20, U.light ? 'rgba(232,64,44,.30)' : 'rgba(255,255,255,.28)', 1.6);
+    this.text('K 线故事解读', W / 2, y + 16, 17, U.light ? U.deep : C.text, 'center', 'bold');
+    this.text('第 ' + (this.levelIndex + 1) + ' 关 · ' + this.ellipsis(r.levelName || '', cw - 60, 11), W / 2, y + 40, 10, U.muted, 'center');
+
+    const top = y + 64;
+    const slice = lines.slice(this.kStoryPage * perPage, (this.kStoryPage + 1) * perPage);
+    slice.forEach((ln, i) => {
+      this.text(ln, x + 20, top + i * lineH, 11, U.light ? U.text : 'rgba(232,240,252,.94)');
+    });
+
+    const last = this.kStoryPage + 1 >= pages;
+    const bw = 132, bh = 32;
+    const bx = x + (cw - bw) / 2, by = y + ch - 58;
+    this.chunkyBtn(bx, by, bw, bh, last ? '收起' : '继续', U.light ? {
+      top: U.accent, bottom: U.deep, edge: 0, radius: 14, size: 13, color: U.onAccent,
+      strokeColor: 'rgba(255,255,255,.85)', lw: 1.4, gloss: true, soft: true, textStroke: 0
+    } : {
+      top: '#ffe488', bottom: '#efa11f', edge: 4, radius: 14, size: 13, color: '#2a1a02'
+    });
+    this.hit.kStoryNext = { x: bx, y: by, w: bw, h: bh };
+    this.text(last ? '点任意处关闭' : '点任意处翻下一页', W / 2, y + ch - 20, 9, U.muted, 'center');
   }
 
   drawError() {
@@ -4232,6 +4313,17 @@ class Game {
       this.draw();
     }
     this.resetIdle();
+    // K 线故事解读浮层：整屏吃掉点击，点任意处翻页，最后一页再点关闭
+    if (this.kStoryOpen) {
+      if ((this.kStoryPage || 0) + 1 >= (this.kStoryPages || 1)) {
+        this.kStoryOpen = false;
+        this.kStoryPage = 0;
+      } else {
+        this.kStoryPage = (this.kStoryPage || 0) + 1;
+      }
+      this.draw();
+      return;
+    }
     // 设置浮层优先吃掉点击
     if (this.settings) {
       if (this.inside(this.hit.setClose, x, y)) { this.settings = false; this.draw(); return; }
@@ -4348,6 +4440,10 @@ class Game {
           return;
         }
         this.shareResult('video');
+      } else if (this.hit.kStory && this.inside(this.hit.kStory, x, y)) {
+        this.kStoryOpen = true;
+        this.kStoryPage = 0;
+        this.draw();
       }
       return;
     }

@@ -8,61 +8,98 @@
   :root{--bg:#080c18;--panel:#101828;--panel2:#0c1322;--line:#24304a;--text:#e8eefc;--muted:#8a9ab8;--gold:#f7c948;--red:#ff4d5e;--green:#20c997;--blue:#6ea8ff}
   *{box-sizing:border-box}
   html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
-  .shell{max-width:1220px;margin:0 auto;min-height:100vh;display:grid;grid-template-columns:286px 1fr;gap:0}
-  aside{background:#0b1220;border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:14px}
-  .brand{display:flex;align-items:center;gap:9px}
+  .shell{min-height:100vh;display:grid;grid-template-columns:232px 1fr}
+  aside{background:#0b1220;border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;gap:12px;position:sticky;top:0;height:100vh;overflow:auto}
+  .brand{display:flex;align-items:center;gap:9px;padding:0 4px}
   .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#2b3d68,#151d33);display:grid;place-items:center;border:1px solid #34456b;font-size:18px}
-  .brand h1{margin:0;font-size:17px}
+  .brand h1{margin:0;font-size:16px}
   .brand p{margin:2px 0 0;font-size:10px;color:var(--muted)}
-  .stats{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-  .stat{background:#111a2d;border:1px solid var(--line);border-radius:9px;padding:8px}
-  .stat .k{font-size:10px;color:var(--muted)} .stat .v{font-size:17px;font-weight:800;margin-top:2px}
-  .side-title{font-size:11px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;margin-top:2px}
-  .side-title button{font-size:10px;padding:5px 8px}
-  .level-list{display:flex;flex-direction:column;gap:6px;overflow:auto;flex:1;min-height:100px}
-  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:9px 26px 9px 10px;cursor:pointer}
-.lv .del{position:absolute;right:6px;top:6px;width:18px;height:18px;line-height:16px;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:12px;cursor:pointer}
-.lv .del:hover{border-color:#e0555a;color:#ff8a8f}
-  .lv.on{border-color:var(--gold);background:#1a2135}
-  .lv .id{font-size:10px;color:var(--gold);font-weight:700}
-  .lv .nm{font-size:13px;font-weight:600;margin-top:2px}
-  .lv .sub{font-size:10px;color:var(--muted);margin-top:2px}
-  main{padding:18px 22px 28px;min-width:0}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .stat{background:#111a2d;border:1px solid var(--line);border-radius:9px;padding:7px}
+  .stat .k{font-size:10px;color:var(--muted)} .stat .v{font-size:16px;font-weight:800;margin-top:1px}
+  nav{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  nav button{display:flex;align-items:center;gap:8px;text-align:left;background:transparent;border:1px solid transparent;color:#c3cfe6;padding:9px 10px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
+  nav button .ic{width:16px;text-align:center;font-size:13px;opacity:.85}
+  nav button:hover{background:#111a2d;border-color:#202c46}
+  nav button.on{background:linear-gradient(180deg,#1b2743,#141d33);border-color:#3a4d75;color:#fff}
+  nav button.on .ic{opacity:1}
+  .side-foot{margin-top:auto;display:flex;gap:6px}
+  main{padding:16px 22px 40px;min-width:0}
   .top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
-  .top h2{margin:0;font-size:21px}
+  .top h2{margin:0;font-size:20px}
   .top p{margin:4px 0 0;font-size:11px;color:var(--muted)}
-  .badge{font-size:10px;color:#9fb3ff;border:1px solid #33456e;background:#16203a;border-radius:999px;padding:5px 9px}
+  .badge{font-size:10px;color:#9fb3ff;border:1px solid #33456e;background:#16203a;border-radius:999px;padding:5px 9px;white-space:nowrap}
+  .page{display:none}
+  .page.on{display:block}
   .card{background:linear-gradient(180deg,#111a2d,#0d1424);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h3{margin:0 0 3px;font-size:15px}
+  .card .sub{margin:0 0 10px;font-size:11px;color:var(--muted)}
   .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
   label{display:block;font-size:11px;color:var(--muted);margin-bottom:4px}
-  input,textarea,select{width:100%;border:1px solid #2a3754;background:#0b1220;color:var(--text);border-radius:8px;padding:9px 10px;font-size:12px;font-family:inherit;outline:none}
+  input,textarea,select{width:100%;border:1px solid #2a3754;background:#0b1220;color:var(--text);border-radius:8px;padding:8px 10px;font-size:12px;font-family:inherit;outline:none}
   input:focus,textarea:focus{border-color:#4c6799}
-  textarea{min-height:62px;resize:vertical}
-  .span2{grid-column:span 2}.span4{grid-column:span 4}
+  textarea{min-height:62px;resize:vertical;line-height:1.55}
+  .span2{grid-column:span 2}.span3{grid-column:span 3}.span4{grid-column:span 4}
   .actions{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-  button{border:0;border-radius:9px;padding:9px 13px;font-size:12px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
+  button{border:0;border-radius:9px;padding:8px 13px;font-size:12px;font-weight:700;color:#fff;font-family:inherit;cursor:pointer}
   button:disabled{opacity:.4;cursor:not-allowed}
   .primary{background:linear-gradient(180deg,#6f9dff,#3d6fe0)}
   .gold{background:linear-gradient(180deg,#ffd35e,#e6a700);color:#1a1400}
   .ghost{background:#1b2438;color:#dbe4f5;border:1px solid #2c3a58}
   .danger{background:#4a2030;color:#ffb3c0;border:1px solid #6b2d42}
+  .mini{padding:5px 8px;font-size:11px;border-radius:7px}
   .status{font-size:11px;color:var(--muted);margin-left:auto}
   .status.ok{color:var(--green)} .status.err{color:#ff8a9a}
+  .hint{font-size:10px;color:#6f7f9d;line-height:1.55;margin-top:6px}
+  .count{font-size:10px;color:#6f7f9d;text-align:right;margin-top:2px}
+  .lv-layout{display:grid;grid-template-columns:284px 1fr;gap:12px;align-items:start}
+  .lv-box{background:#0d1424;border:1px solid var(--line);border-radius:14px;padding:12px;position:sticky;top:16px}
+  .lv-box .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .lv-box .hd span{font-size:12px;font-weight:700}
+  .list{display:flex;flex-direction:column;gap:6px;max-height:66vh;overflow:auto}
+  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:8px 54px 8px 26px;cursor:pointer}
+  .lv.on{border-color:var(--gold);background:#1a2135}
+  .lv.drag{opacity:.4}
+  .lv .grip{position:absolute;left:7px;top:0;bottom:0;display:flex;align-items:center;color:#5b6b8c;font-size:12px;cursor:grab}
+  .lv .idx{font-size:10px;color:var(--gold);font-weight:700}
+  .lv .nm{font-size:13px;font-weight:600;margin-top:1px}
+  .lv .sub{font-size:10px;color:var(--muted);margin-top:1px}
+  .lv .tools{position:absolute;right:5px;top:6px;display:flex;gap:3px}
+  .lv .tools button{width:19px;height:19px;line-height:1;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:11px}
+  .lv .tools button:hover{border-color:#6f9dff;color:#cfe0ff}
+  .lv .tools button.del:hover{border-color:#e0555a;color:#ff8a8f}
   .chart-wrap{border:1px solid var(--line);border-radius:12px;background:#0b1120;overflow:hidden}
   #chart{display:block;width:100%;height:330px}
   .ind{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
   .ind .cell{background:#0b1220;border:1px solid #1e2942;border-radius:8px;padding:7px 8px}
   .ind .k{font-size:9px;color:var(--muted)} .ind .v{font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
-  .config card{margin-top:0}
-  .row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
-  .indchecks{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+  .indchecks{display:flex;flex-direction:column;gap:8px;padding:4px 0}
   .indchecks .indgroup{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .indchecks .gname{width:100%;font-size:10px;color:#6f7f9c;letter-spacing:.04em;margin-top:2px}
+  .indchecks .gname{width:100%;font-size:10px;color:#6f7f9c;letter-spacing:.04em}
   .indchecks label{display:inline-flex;align-items:center;gap:4px;margin:0;padding:5px 7px;border:1px solid #2a3754;border-radius:7px;background:#0b1220;color:#c7d3ea;font-size:11px;cursor:pointer}
   .indchecks label:hover{border-color:#3f5c92}
   .indchecks input{width:auto;margin:0}
-  .check{display:flex;gap:6px;align-items:center;font-size:12px;color:#c7d3ea}
+  .check{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:#c7d3ea;margin:0}
   .check input{width:auto}
+  .tbl{width:100%;border-collapse:collapse;font-size:12px}
+  .tbl th{text-align:left;font-size:10px;color:var(--muted);font-weight:600;padding:6px 8px;border-bottom:1px solid var(--line)}
+  .tbl td{padding:6px 8px;border-bottom:1px solid #1a2437;vertical-align:middle}
+  .tbl tr:hover td{background:#0f1728}
+  .tbl .id{font-family:ui-monospace,Consolas,monospace;font-size:11px;color:#9fb3ff}
+  .tbl .pname{font-size:12px}
+  .tbl .ptype{font-size:10px;color:var(--muted)}
+  .pinputs{display:flex;gap:6px;flex-wrap:wrap}
+  .pinputs .pi{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted)}
+  .pinputs input{width:58px;padding:4px 6px;font-size:11px}
+  .sw{width:34px;height:19px;border-radius:999px;background:#2a3754;position:relative;cursor:pointer;border:0;padding:0;flex:none}
+  .sw:after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8a9ab8;transition:.16s}
+  .sw.on{background:#2f6fbf}
+  .sw.on:after{left:17px;background:#fff}
+  .switch-row{display:flex;align-items:center;gap:10px;font-size:12px}
+  .switch-row .txt{font-size:12px}
+  .err-detail{margin-top:8px;font-size:11px;color:#ffb3c0;background:#2a1620;border:1px solid #5a2634;border-radius:9px;padding:8px 10px;white-space:pre-wrap;line-height:1.6;display:none}
+  .err-detail.on{display:block}
   .login{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:grid;place-items:center;z-index:30}
   .login.hide{display:none}
   .login .box{width:340px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:16px;padding:20px}
@@ -70,10 +107,10 @@
   .login p{margin:6px 0 14px;font-size:11px;color:var(--muted);text-align:center}
   .login input{margin-bottom:9px}
   .login button{width:100%}
-  .hint{font-size:10px;color:#6f7f9d;line-height:1.5;margin-top:8px}
   .toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#18233c;border:1px solid #35486f;color:#e8eefc;border-radius:10px;padding:9px 14px;font-size:12px;z-index:40;display:none}
   .toast.on{display:block}
-  @media(max-width:900px){.shell{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line)}.level-list{flex:none;max-height:170px}.grid{grid-template-columns:1fr 1fr}.ind{grid-template-columns:1fr 1fr}}
+  @media(max-width:1080px){.shell{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center}nav{flex-direction:row;flex-wrap:wrap;margin:0}.side-foot{margin:0}.lv-layout{grid-template-columns:1fr}.lv-box{position:static}}
+  @media(max-width:760px){.grid,.grid2{grid-template-columns:1fr 1fr}.ind{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -89,67 +126,174 @@
       <div class="stat"><div class="k">成绩</div><div class="v" id="statResults">-</div></div>
       <div class="stat"><div class="k">关卡</div><div class="v" id="statLevels">-</div></div>
     </div>
-    <div class="side-title"><span>关卡库</span><button class="ghost" id="btnNew">+ 新建</button></div>
-    <div class="level-list" id="levelList"></div>
-    <div class="side-title"><span>系统</span><button class="ghost" id="btnLogout">退出</button></div>
+    <nav id="nav">
+      <button data-page="overview"><span class="ic">📊</span>概览</button>
+      <button data-page="levels" class="on"><span class="ic">🎯</span>关卡配置</button>
+      <button data-page="indicators"><span class="ic">📐</span>指标库</button>
+      <button data-page="ops"><span class="ic">📣</span>运营配置</button>
+      <button data-page="ads"><span class="ic">🎬</span>广告配置</button>
+    </nav>
+    <div class="side-foot">
+      <button class="ghost mini" id="btnLogout">退出登录</button>
+    </div>
   </aside>
 
   <main>
-    <div class="top">
-      <div>
-        <h2 id="pageTitle">关卡编辑器</h2>
-        <p id="pageSub">输入股票代码与时间窗口，抓取真实 K 线，自动计算常用指标，再保存成关卡。</p>
+    <!-- 概览 -->
+    <section class="page" id="page-overview">
+      <div class="top">
+        <div><h2>概览</h2><p>玩家、对局、关卡的整体情况；发布 0.9.21 后配置改完立即生效，不用发版。</p></div>
+        <div class="badge" id="ovBadge">—</div>
       </div>
-      <div class="badge" id="stockBadge">未选择数据</div>
-    </div>
-
-    <div class="card">
-      <div class="grid">
-        <div><label>关卡 ID（自动生成）</label><input id="fId" readonly></div>
-        <div><label>关卡名称</label><input id="fName" placeholder="步步登高"></div>
-        <div class="span2"><label>股票代码</label><input id="fCode" placeholder="600519" maxlength="6"></div>
-
-        <div><label>开始日期（第 1 根）</label><input id="fStart" placeholder="2024-01-02"></div>
-        <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2024-02-29"></div>
-        <div><label>提示次数（免费）</label><input id="fHints" type="number" min="0" max="10" value="1"><div class="hint">默认 1 次；第 2 次起消耗“提示道具”。</div></div>
-
-        <div class="span2"><label>每跳 K 线根数（逗号分隔）</label><input id="fStepBars" placeholder="留空自动均分"><div class="hint">填几跳都行。前置展示根数自动 = 窗口总 K 线数 − 每跳合计，无需凑数；只有窗口总交易日少于每跳合计时才不允许保存。留空则按窗口总量的 60% 展示、剩余平均分 5 跳。</div></div>
-        <div class="span2"><label>本关提示指标（从指标库任选 5 个）</label><div class="indchecks" id="indChecks"></div><div class="hint">勾选的就是本关的提示指标，主图叠加画在主图、副图画在下方；玩家第 1 次免费解锁，第 2 次起用提示道具。</div></div>
-
-        <div class="span4"><label>关卡故事（前台最下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么，导致后面这段趋势。例：2019 年四季度，公司三季报后回调，年末渠道改革预期升温，股价重拾升势。"></textarea></div>
-        <div class="span4"><label>形态解读 / 备注</label><textarea id="fNote" placeholder="这段行情的特征，前台会展示给玩家。不要写个股名、收益承诺。"></textarea></div>
+      <div class="card">
+        <h3>基础数据</h3>
+        <p class="sub">服务端模式、周次与关卡数</p>
+        <div class="ind" id="ovGrid"></div>
       </div>
-      <div class="actions">
-        <button class="primary" id="btnPreview">抓取并预览</button>
-        <button class="gold" id="btnSave">保存关卡</button>
-        <span class="status" id="status">等待操作</span>
+      <div class="card">
+        <h3>最近 10 条成绩</h3>
+        <p class="sub">按结束时间倒序</p>
+        <div style="overflow:auto"><table class="tbl" id="ovRecent"><thead><tr><th>时间</th><th>玩家</th><th>关卡</th><th>收益率</th><th>星级</th></tr></thead><tbody></tbody></table></div>
       </div>
-      <div class="hint">数据源：腾讯行情不复权日 K，成交价用典型价（高+低+收）/3。正式商用前需解决行情授权；当前仅用于内部开发与关卡制作。</div>
-    </div>
+    </section>
 
-    <div class="card">
-      <div class="chart-wrap"><canvas id="chart"></canvas></div>
-      <div class="ind" id="indBox"></div>
-      <div class="hint" id="dataMeta">尚未抓取数据。</div>
-      <div class="hint" id="retentionMeta"></div>
-    </div>
+    <!-- 关卡配置 -->
+    <section class="page on" id="page-levels">
+      <div class="top">
+        <div><h2>关卡配置</h2><p>抓取真实 K 线、设置每跳根数与本关指标；左侧列表可拖动排序，排在第 1 位的就是第一关。</p></div>
+        <div class="badge" id="stockBadge">未选择数据</div>
+      </div>
 
-    <div class="card">
-      <div class="top" style="margin-bottom:8px">
-        <div><h2 style="font-size:17px">运营配置</h2><p>改完立即生效，不需要发版。</p></div>
+      <div class="lv-layout">
+        <div class="lv-box">
+          <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><button class="ghost mini" id="btnNew">+ 新建</button></div>
+          <div class="hint" style="margin:0 0 8px">按住左侧「⠿」拖动，或点 ↑ ↓ 调整顺序；顺序会自动保存。</div>
+          <div class="list" id="levelList"></div>
+          <div class="status" id="orderStatus" style="margin:8px 0 0;text-align:left"></div>
+        </div>
+
+        <div>
+          <div class="card">
+            <div class="grid">
+              <div><label>关卡 ID（自动生成）</label><input id="fId" readonly></div>
+              <div><label>关卡名称</label><input id="fName" placeholder="步步登高" maxlength="20"></div>
+              <div class="span2"><label>股票代码</label><input id="fCode" placeholder="600519" maxlength="6"></div>
+
+              <div><label>开始日期（第 1 根）</label><input id="fStart" placeholder="2024-01-02"></div>
+              <div><label>结束日期（最后一根）</label><input id="fEnd" placeholder="2024-02-29"></div>
+              <div><label>提示次数（免费）</label><input id="fHints" type="number" min="0" max="10" value="1"></div>
+              <div><label>每跳 K 线根数</label><input id="fStepBars" placeholder="留空自动均分"></div>
+
+              <div class="span4">
+                <label>每跳说明</label>
+                <div class="hint" style="margin:0">填几跳都行。前置展示根数自动 = 窗口总 K 线数 − 每跳合计，不用凑数；只有「窗口总交易日 &lt; 每跳合计」时才不允许保存。留空则按窗口总量 60% 展示、剩余平均分 5 跳。</div>
+              </div>
+
+              <div class="span4"><label>本关提示指标（从指标库任选 5 个）</label><div class="indchecks" id="indChecks"></div>
+                <div class="hint">勾选的就是本关的提示指标：主图叠加画在主图、副图画在下方；玩家第 1 次免费解锁，第 2 次起用提示道具。指标参数在「指标库」页统一改。</div>
+              </div>
+
+              <div class="span4"><label>关卡故事（前台关卡下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么。例：1999 年「5·19」行情前夕，科网热潮刚起，公司宣布进军网络，股价连续放量拉升。"></textarea><div class="count" id="cStory"></div></div>
+              <div class="span4"><label>形态解读 / 盘面提示</label><textarea id="fNote" maxlength="240" placeholder="量价特征、形态要点，前台以「盘面提示」展示。例：放量上攻量比 ≥1.5、MACD 金叉、突破 20 日新高。"></textarea><div class="count" id="cNote"></div></div>
+              <div class="span4"><label>K 线故事解读（结算页展示，讲清全貌）</label><textarea id="fKStory" maxlength="800" style="min-height:96px" placeholder="这段走势怎么来的、背后发生了什么、后来又怎么走。玩家闯关结束后才看到，用来复盘整段行情。"></textarea><div class="count" id="cKStory"></div></div>
+            </div>
+            <div class="actions">
+              <button class="primary" id="btnPreview">抓取并预览</button>
+              <button class="gold" id="btnSave">保存关卡</button>
+              <button class="ghost" id="btnPing" title="从服务器视角测试行情源是否可用">行情源体检</button>
+              <span class="status" id="status">等待操作</span>
+            </div>
+            <div class="err-detail" id="errBox"></div>
+            <div class="hint">数据源：腾讯行情 → 东方财富 → 新浪财经 依次尝试，不复权日 K；成交价用典型价（高+低+收）/3。正式商用前需解决行情授权。</div>
+          </div>
+
+          <div class="card">
+            <div class="chart-wrap"><canvas id="chart"></canvas></div>
+            <div class="ind" id="indBox"></div>
+            <div class="hint" id="dataMeta">尚未抓取数据。</div>
+            <div class="hint" id="retentionMeta"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 指标库 -->
+    <section class="page" id="page-indicators">
+      <div class="top">
+        <div><h2>指标库</h2><p>31 个指标的参数都在这里改：周期、倍数、平滑系数。改完保存，后台预览和玩家端同时按新参数计算。</p></div>
+        <div class="badge" id="indBadge">—</div>
+      </div>
+      <div class="card">
+        <div class="actions" style="margin:0 0 10px">
+          <button class="gold" id="btnIndSave">保存指标库</button>
+          <button class="ghost" id="btnIndReset">恢复默认参数</button>
+          <span class="status" id="indStatus"></span>
+        </div>
+        <div style="overflow:auto">
+          <table class="tbl">
+            <thead><tr><th style="width:74px">ID</th><th style="width:190px">指标</th><th style="width:70px">类型</th><th>参数</th><th style="width:66px">启用</th></tr></thead>
+            <tbody id="indTable"></tbody>
+          </table>
+        </div>
+        <div class="hint">参数留空或填 0 会回落到默认值；周期类建议 2~250，倍数类 0.5~5。关掉「启用」后，关卡编辑器里就不再出现这个指标（已配置的关卡仍保留原 ID）。</div>
+      </div>
+    </section>
+
+    <!-- 运营配置 -->
+    <section class="page" id="page-ops">
+      <div class="top">
+        <div><h2>运营配置</h2><p>公告、排行榜、维护模式，改完立即生效，不需要发版。</p></div>
         <div class="badge">公共配置</div>
       </div>
-      <label>游戏公告</label>
-      <textarea id="cfgAnnounce" maxlength="200" placeholder="例如：本周新增 10 关，欢迎挑战。"></textarea>
-      <label>激励视频广告位 ID</label>
-      <input id="cfgAdUnit" maxlength="64" placeholder="例如 adunit-xxxxxxxx；留空则玩家端不弹广告">
-      <div class="actions">
-        <label class="check"><input type="checkbox" id="cfgBoard"> 开启排行榜</label>
-        <label class="check"><input type="checkbox" id="cfgMaint"> 维护模式（玩家端暂停开局）</label>
-        <button class="gold" id="btnCfg">保存配置</button>
-        <span class="status" id="cfgStatus"></span>
+
+      <div class="card">
+        <h3>公告配置</h3>
+        <p class="sub">玩家端闯关页顶部展示一条，最多 200 字，留空则不展示。</p>
+        <textarea id="cfgAnnounce" maxlength="200" placeholder="例如：本周新增 3 关，第一名奖励 1000 金币。"></textarea>
+        <div class="count" id="cAnnounce"></div>
+        <div class="actions"><button class="gold" id="btnSaveAnnounce">保存公告</button><span class="status" id="announceStatus"></span></div>
       </div>
-    </div>
+
+      <div class="card">
+        <h3>排行榜配置</h3>
+        <p class="sub">关闭后玩家端排行榜入口不可用；榜单说明会显示在榜单标题下方。</p>
+        <div class="switch-row" style="margin-bottom:10px">
+          <button class="sw" id="cfgBoard" aria-label="排行榜开关"></button>
+          <span class="txt" id="cfgBoardTxt">未开启</span>
+        </div>
+        <label>榜单说明（最多 120 字）</label>
+        <input id="cfgBoardNote" maxlength="120" placeholder="例如：资金榜按累计总资产排序，每周一重置周榜。">
+        <div class="actions"><button class="gold" id="btnSaveBoard">保存排行榜配置</button><span class="status" id="boardStatus"></span></div>
+      </div>
+
+      <div class="card">
+        <h3>维护模式</h3>
+        <p class="sub">开启后玩家端开局返回「维护中」，已开局的对局不受影响。</p>
+        <div class="switch-row" style="margin-bottom:10px">
+          <button class="sw" id="cfgMaint" aria-label="维护模式开关"></button>
+          <span class="txt" id="cfgMaintTxt">未开启</span>
+        </div>
+        <div class="actions"><button class="gold" id="btnSaveMaint">保存维护状态</button><span class="status" id="maintStatus"></span></div>
+      </div>
+    </section>
+
+    <!-- 广告配置 -->
+    <section class="page" id="page-ads">
+      <div class="top">
+        <div><h2>广告配置</h2><p>激励视频广告位与道具发放上限。</p></div>
+        <div class="badge">商业化</div>
+      </div>
+      <div class="card">
+        <h3>激励视频</h3>
+        <p class="sub">玩家看激励视频换道具（提示 / 反悔 / 重演）。留空则客户端不弹广告。</p>
+        <div class="grid2">
+          <div><label>广告位 ID</label><input id="cfgAdUnit" maxlength="64" placeholder="adunit-xxxxxxxx"></div>
+          <div><label>每人每日最多看几次（0~50）</label><input id="cfgAdCap" type="number" min="0" max="50" value="10"></div>
+        </div>
+        <div class="actions"><button class="gold" id="btnSaveAd">保存广告配置</button><span class="status" id="adStatus"></span></div>
+        <div class="hint">抖音小游戏的激励视频广告位在「抖音开放平台 → 变现能力 → 激励视频」创建；建议先在体验版验证加白名单后再上正式版。</div>
+      </div>
+    </section>
   </main>
 </div>
 
@@ -159,7 +303,7 @@
     <p>牛熊闯关 · 关卡与运营配置</p>
     <input id="pwd" type="password" placeholder="管理员密码" autocomplete="current-password">
     <button class="primary" id="btnLogin">登录</button>
-    <div class="hint">密码由服务端环境变量 ADMIN_PASSWORD 配置；生产环境必须改掉默认值。</div>
+    <div class="hint">密码由服务端环境变量 ADMIN_PASSWORD 配置。</div>
   </div>
 </div>
 
@@ -168,94 +312,23 @@
 <script>
 const $ = id => document.getElementById(id);
 const API = location.origin;
+const DEFAULT_INDS = ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'];
+const IND_MAX = 5;
 let token = localStorage.getItem('nz_admin_token') || '';
 let levels = [];
-let current = null;      // {level, indicators, snapshot, play}
-let preview = null;      // market preview result
+let current = null;
+let preview = null;
+let currentLevelId = null;
 let busy = false;
-let IND_LIST = [];       // 指标库（服务端返回）
-// 服务端指标库拿不到时的兜底，保证勾选区永远不是只有 5 个固定指标
-const IND_FALLBACK = [
-  ['MA', 'MA 均线', 'overlay'], ['EXPMA', 'EXPMA 指数均线', 'overlay'], ['WMA', 'WMA 加权均线', 'overlay'],
-  ['HMA', 'HMA 赫尔均线', 'overlay'], ['KAMA', 'KAMA 自适应均线', 'overlay'], ['BOLL', 'BOLL 布林带', 'overlay'],
-  ['STDCH', '标准差通道', 'overlay'], ['DONCH', '唐奇安通道', 'overlay'], ['SAR', 'SAR 抛物线', 'overlay'],
-  ['ST', 'SuperTrend', 'overlay'], ['ICHIMOKU', '一目均衡表', 'overlay'],
-  ['MACD', 'MACD', 'pane'], ['KDJ', 'KDJ', 'pane'], ['RSI', 'RSI', 'pane'], ['MFI', 'MFI 资金流量', 'pane'],
-  ['PPO', 'PPO', 'pane'], ['TRIX', 'TRIX', 'pane'], ['AROON', 'AROON 阿隆', 'pane'], ['VORTEX', 'VORTEX 涡旋', 'pane'],
-  ['WILLR', 'W%R 威廉', 'pane'], ['CCI', 'CCI 顺势', 'pane'], ['ROC', 'ROC 变动率', 'pane'], ['BIAS', 'BIAS 乖离', 'pane'],
-  ['TSI', 'TSI 真实强弱', 'pane'], ['UO', 'UO 终极震荡', 'pane'], ['AO', 'AO 动量', 'pane'], ['FISHER', 'FISHER 费雪', 'pane'],
-  ['ATRP', 'ATRP 波幅占比', 'pane'], ['VOLMA', 'VOLMA 均量', 'pane'], ['OBV', 'OBV 能量潮', 'pane'], ['VOLR', '量比', 'pane']
-].map(([id, name, type]) => ({ id, name, type }));
-const IND_MAX = 5;
+let IND_LIST = [];
+let IND_LIB = {};
+let cfg = {};
+let curPage = 'levels';
 
-function indName(id) {
-  const hit = IND_LIST.find(x => x.id === id);
-  return hit ? hit.name : id;
+/* ---------------- 基础工具 ---------------- */
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
-
-function renderIndicatorChecks(selected) {
-  if (!IND_LIST.length) IND_LIST = IND_FALLBACK.slice();
-  const set = new Set((selected || []).map(s => String(s).toUpperCase()));
-  const groups = [
-    ['overlay', '主图叠加'],
-    ['pane', '副图']
-  ];
-  $('indChecks').innerHTML = groups.map(([type, label]) => {
-    const items = IND_LIST.filter(x => x.type === type);
-    if (!items.length) return '';
-    return '<div class="indgroup"><div class="gname">' + label + '</div>' + items.map(x =>
-      '<label title="' + (x.desc || '') + '"><input type="checkbox" value="' + x.id + '"' +
-      (set.has(x.id) ? ' checked' : '') + '>' + x.name + '</label>'
-    ).join('') + '</div>';
-  }).join('') + '<div class="gname" id="indCount"></div>';
-  bindIndChecks();
-  updateIndCount();
-}
-
-function bindIndChecks() {
-  let order = selectedIndicators();   // 勾选先后顺序，用来决定满了以后替换谁
-  document.querySelectorAll('#indChecks input').forEach(el => {
-    el.addEventListener('change', () => {
-      if (el.checked) {
-        order = order.filter(v => v !== el.value);
-        order.push(el.value);
-        // 选满 5 个后继续点新的：自动顶掉最早选的那个，而不是把新点的弹回去
-        while (order.length > IND_MAX) {
-          const drop = order.shift();
-          const box = document.querySelector('#indChecks input[value="' + drop + '"]');
-          if (box) box.checked = false;
-          toast('最多 ' + IND_MAX + ' 个，已自动取消「' + indName(drop) + '」', false);
-        }
-      } else {
-        order = order.filter(v => v !== el.value);
-      }
-      updateIndCount();
-      if (preview) {
-        clearTimeout(bindIndChecks.timer);
-        bindIndChecks.timer = setTimeout(() => { if (preview) doPreview(); }, 500);
-      }
-    });
-  });
-}
-
-function updateIndCount() {
-  const n = selectedIndicators().length;
-  const box = $('indCount');
-  if (box) box.textContent = '已选 ' + n + ' / ' + IND_MAX + ' 个指标';
-}
-
-function selectedIndicators() {
-  return Array.from(document.querySelectorAll('#indChecks input:checked')).map(el => el.value);
-}
-
-function parseStepBars(text) {
-  const raw = String(text || '').trim();
-  if (!raw) return null;
-  const arr = raw.split(/[,，\s]+/).filter(Boolean).map(n => Number(n));
-  if (!arr.length || arr.some(n => !Number.isInteger(n) || n < 1)) return false;
-  return arr;
-}
-
 function toast(msg, ok) {
   const t = $('toast');
   t.textContent = msg;
@@ -264,7 +337,6 @@ function toast(msg, ok) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.classList.remove('on'), 2600);
 }
-
 async function api(path, opts = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = 'Bearer ' + token;
@@ -278,13 +350,22 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
   return j;
 }
-
-function status(msg, kind) {
-  const el = $('status');
-  el.textContent = msg;
-  el.className = 'status ' + (kind || '');
+function setStatus(el, msg, kind) {
+  const node = $(el);
+  node.textContent = msg;
+  node.className = 'status ' + (kind || '');
+}
+function page(name) {
+  curPage = name;
+  document.querySelectorAll('.page').forEach(el => el.classList.toggle('on', el.id === 'page-' + name));
+  document.querySelectorAll('#nav button').forEach(el => el.classList.toggle('on', el.dataset.page === name));
+  if (name === 'levels') requestAnimationFrame(() => {
+    if (preview) drawChart(preview.candles, preview.play, preview);
+    else if (current) drawChart(current.level.candles, current.play, current);
+  });
 }
 
+/* ---------------- 登录与加载 ---------------- */
 async function login() {
   const pwd = $('pwd').value.trim();
   if (!pwd) return;
@@ -303,64 +384,143 @@ async function loadAll() {
   try {
     const hs = await fetch(API + '/api/health').then(r => r.json());
     if (hs && hs.version) $('verTag').textContent = 'v' + hs.version;
+    if (hs) {
+      $('ovBadge').textContent = hs.mode + ' · ' + hs.week;
+      renderOverviewGrid(hs);
+    }
   } catch {}
   const ov = await api('/api/admin/overview');
   $('statUsers').textContent = ov.users;
   $('statRuns').textContent = ov.runs;
   $('statResults').textContent = ov.results;
   $('statLevels').textContent = ov.levels;
-  $('cfgAnnounce').value = ov.config.announcement || '';
-  $('cfgAdUnit').value = ov.config.adUnitId || '';
-  $('cfgBoard').checked = Boolean(ov.config.leaderboardEnabled);
-  $('cfgMaint').checked = Boolean(ov.config.maintenance);
+  cfg = ov.config || {};
+  fillOps();
+  fillAds();
+  renderRecent(ov.recent || []);
 
   const r = await api('/api/admin/levels');
   levels = r.levels;
+  $('lvCount').textContent = levels.length;
   renderLevelList();
-  try {
-    const meta = await api('/api/admin/indicators');
-    IND_LIST = (meta.indicators && meta.indicators.length) ? meta.indicators : IND_FALLBACK.slice();
-  } catch { IND_LIST = IND_FALLBACK.slice(); }
+
+  await loadIndicators();
+
   try {
     const ds = await api('/api/admin/market/datasets');
-    $('retentionMeta').textContent = '已留存行情数据 ' + ds.datasets.length + ' 份，保存在 server/data/market/；抓取即落盘。';
+    $('retentionMeta').textContent = '已留存行情数据 ' + ds.datasets.length + ' 份（server/data/market/），抓取即落盘。';
   } catch { $('retentionMeta').textContent = ''; }
-  if (levels.length) selectLevel(levels[0].id);
+
+  if (levels.length) await selectLevel(currentLevelId && levels.some(l => l.id === currentLevelId) ? currentLevelId : levels[0].id);
   else newLevel();
 }
 
+async function loadIndicators() {
+  try {
+    const meta = await api('/api/admin/indicators');
+    IND_LIST = meta.indicators || [];
+  } catch {
+    IND_LIST = [];
+  }
+  IND_LIB = {};
+  renderIndicatorTable();
+  renderIndicatorChecks(selectedIndicators().length ? selectedIndicators() : DEFAULT_INDS);
+  $('indBadge').textContent = IND_LIST.length + ' 个指标 · 每关最多 ' + IND_MAX;
+}
+
+function renderOverviewGrid(hs) {
+  const cells = [
+    ['版本', 'v' + (hs.version || '?')],
+    ['服务模式', hs.mode === 'mock' ? '本地 mock 登录' : '抖音登录'],
+    ['周次', hs.week || '—'],
+    ['关卡数', hs.levels == null ? '—' : hs.levels]
+  ];
+  $('ovGrid').innerHTML = cells.map(([k, v]) => '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>').join('');
+}
+function renderRecent(list) {
+  $('ovRecent').querySelector('tbody').innerHTML = list.length ? list.map(r =>
+    '<tr><td>' + esc(String(r.createdAt || '').replace('T', ' ').slice(0, 16)) + '</td><td>' + esc(r.nickname) +
+    '</td><td>' + esc(r.levelId) + '</td><td style="color:' + (r.returnPct >= 0 ? '#ff8b96' : '#5fe3bf') + '">' +
+    (r.returnPct >= 0 ? '+' : '') + Number(r.returnPct).toFixed(2) + '%</td><td>' + esc(r.stars) + '★</td></tr>'
+  ).join('') : '<tr><td colspan="5" style="color:#6f7f9d">暂无成绩</td></tr>';
+}
+
+/* ---------------- 关卡列表与排序 ---------------- */
 function renderLevelList() {
-  $('levelList').innerHTML = levels.map(l =>
-    '<div class="lv" data-id="' + l.id + '">' +
-      '<div class="id">' + l.id + '</div>' +
+  $('levelList').innerHTML = levels.map((l, i) =>
+    '<div class="lv' + (l.id === currentLevelId ? ' on' : '') + '" data-id="' + esc(l.id) + '" draggable="true">' +
+      '<div class="grip" title="按住拖动排序">⠿</div>' +
+      '<div class="idx">' + (i + 1) + ' · ' + esc(l.id) + '</div>' +
       '<div class="nm">' + esc(l.name) + '</div>' +
-      '<div class="sub">' + esc(l.source?.name || '未知标的') + '</div>' +
-      '<button class="del" data-del="' + l.id + '" title="删除关卡">×</button>' +
+      '<div class="sub">' + esc((l.source && l.source.name) || '未知标的') + ' · ' + esc(l.start) + '~' + esc(l.end) + '</div>' +
+      '<div class="tools"><button data-up="' + esc(l.id) + '" title="上移">↑</button><button data-down="' + esc(l.id) + '" title="下移">↓</button>' +
+      '<button class="del" data-del="' + esc(l.id) + '" title="删除">×</button></div>' +
     '</div>'
   ).join('');
-  document.querySelectorAll('.lv').forEach(el => el.onclick = () => selectLevel(el.dataset.id));
-  document.querySelectorAll('.lv .del').forEach(el => el.onclick = (ev) => {
-    ev.stopPropagation();
-    removeLevel(el.dataset.del);
+
+  document.querySelectorAll('#levelList .lv').forEach(el => {
+    const id = el.dataset.id;
+    el.onclick = ev => { if (ev.target.closest('button')) return; selectLevel(id); };
+    el.ondragstart = ev => { dragId = id; el.classList.add('drag'); ev.dataTransfer.effectAllowed = 'move'; try { ev.dataTransfer.setData('text/plain', id); } catch {} };
+    el.ondragend = () => { el.classList.remove('drag'); dragId = null; };
+    el.ondragover = ev => ev.preventDefault();
+    el.ondrop = ev => {
+      ev.preventDefault();
+      const from = dragId || '';
+      if (from && from !== id) moveLevelTo(from, id);
+    };
   });
+  document.querySelectorAll('#levelList [data-up]').forEach(el => el.onclick = ev => { ev.stopPropagation(); stepLevel(el.dataset.up, -1); });
+  document.querySelectorAll('#levelList [data-down]').forEach(el => el.onclick = ev => { ev.stopPropagation(); stepLevel(el.dataset.down, 1); });
+  document.querySelectorAll('#levelList .del').forEach(el => el.onclick = ev => { ev.stopPropagation(); removeLevel(el.dataset.del); });
+}
+let dragId = null;
+
+function stepLevel(id, dir) {
+  const i = levels.findIndex(l => l.id === id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= levels.length) return;
+  const arr = levels.slice();
+  const [x] = arr.splice(i, 1);
+  arr.splice(j, 0, x);
+  levels = arr;
+  renderLevelList();
+  persistOrder();
+}
+function moveLevelTo(fromId, toId) {
+  const i = levels.findIndex(l => l.id === fromId);
+  const j = levels.findIndex(l => l.id === toId);
+  if (i < 0 || j < 0 || i === j) return;
+  const arr = levels.slice();
+  const [x] = arr.splice(i, 1);
+  arr.splice(j, 0, x);
+  levels = arr;
+  renderLevelList();
+  persistOrder();
+}
+async function persistOrder() {
+  setStatus('orderStatus', '保存顺序中…');
+  try {
+    await api('/api/admin/levels/reorder', { method: 'POST', body: JSON.stringify({ ids: levels.map(l => l.id) }) });
+    setStatus('orderStatus', '顺序已保存：' + levels.map(l => l.id).join(' → '), 'ok');
+  } catch (e) {
+    setStatus('orderStatus', '顺序保存失败：' + e.message, 'err');
+  }
 }
 
 async function removeLevel(id) {
   if (!confirm('删除关卡 ' + id + '？删除后不可恢复。')) return;
   try {
     await api('/api/admin/levels/' + encodeURIComponent(id), { method: 'DELETE' });
-    status('已删除 ' + id);
+    setStatus('status', '已删除 ' + id, 'ok');
     if (currentLevelId === id) currentLevelId = null;
     await loadAll();
   } catch (e) {
-    status(e.message, 'err');
+    setStatus('status', e.message, 'err');
   }
 }
 
-function esc(s) {
-  return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-}
-
+/* ---------------- 关卡编辑 ---------------- */
 async function selectLevel(id) {
   if (busy) return;
   busy = true;
@@ -368,38 +528,36 @@ async function selectLevel(id) {
     const r = await api('/api/admin/levels/' + encodeURIComponent(id));
     current = r;
     preview = null;
-    fillForm(r.level);
     currentLevelId = id;
-    renderLevelListActive(id);
+    fillForm(r.level);
+    renderLevelList();
     drawChart(r.level.candles, r.play, r);
     renderIndicators(r);
-    $('stockBadge').textContent = (r.level.source?.name || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;
-    $('dataMeta').textContent = `窗口 K 线 ${(r.level.before || 0) + (r.level.stepBars || []).reduce((a, b) => a + b, 0)} 根 · 默认展示 ${r.level.before} 根 · 决策 ${r.level.frames} 跳 · 标的 ${r.level.source?.code || '—'} ｜ ${r.level.layout === 'inside' ? '新窗口' : '旧窗口'}`;
-    status('已载入 ' + r.level.id);
+    $('stockBadge').textContent = ((r.level.source && r.level.source.name) || '未知') + ' · ' + r.level.start + ' ~ ' + r.level.end;
+    $('dataMeta').textContent = '窗口 K 线 ' + ((r.level.before || 0) + (r.level.stepBars || []).reduce((a, b) => a + b, 0)) +
+      ' 根 · 前置展示 ' + r.level.before + ' 根 · 决策 ' + r.level.frames + ' 跳 · 标的 ' + ((r.level.source && r.level.source.code) || '—');
+    hideErr();
+    setStatus('status', '已载入 ' + r.level.id, 'ok');
   } catch (e) {
-    status(e.message, 'err');
+    setStatus('status', e.message, 'err');
   } finally {
     busy = false;
   }
 }
 
-let currentLevelId = null;
-
-function renderLevelListActive(id) {
-  document.querySelectorAll('.lv').forEach(el => el.classList.toggle('on', el.dataset.id === id));
-}
-
 function fillForm(l) {
   $('fId').value = l.id || '';
   $('fName').value = l.name || '';
-  $('fNote').value = l.note || '';
-  $('fStory').value = l.story || '';
-  $('fCode').value = l.source?.code || '';
+  $('fCode').value = (l.source && l.source.code) || '';
   $('fStart').value = l.start || '';
   $('fEnd').value = l.end || '';
   $('fHints').value = l.hints === undefined ? 1 : l.hints;
   $('fStepBars').value = (l.stepBars || []).join(',');
-  renderIndicatorChecks(l.indicators);
+  $('fStory').value = l.story || '';
+  $('fNote').value = l.note || '';
+  $('fKStory').value = l.kStory || '';
+  renderIndicatorChecks(l.indicators || DEFAULT_INDS);
+  updateCounts();
 }
 
 function nextLevelId() {
@@ -415,29 +573,103 @@ function newLevel() {
   current = null;
   preview = null;
   currentLevelId = null;
-  const next = nextLevelId();
-  fillForm({ id: next, name: '', note: '', start: '', end: '', hints: 1, stepBars: [], layout: 'inside', indicators: ['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA'], source: {} });
+  fillForm({ id: nextLevelId(), name: '', note: '', story: '', kStory: '', start: '', end: '', hints: 1, stepBars: [], layout: 'inside', indicators: DEFAULT_INDS, source: {} });
   $('fStepBars').value = '';
-  renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
-  $('fCode').value = '600519';
+  renderIndicatorChecks(DEFAULT_INDS);
   $('stockBadge').textContent = '未选择数据';
   $('dataMeta').textContent = '尚未抓取数据。';
   $('indBox').innerHTML = '';
   drawChart([], []);
-  renderLevelListActive('');
-  status('新建关卡，先抓取数据');
+  renderLevelList();
+  hideErr();
+  setStatus('status', '新建关卡，先填代码和日期再抓取');
 }
+
+function updateCounts() {
+  $('cStory').textContent = $('fStory').value.length + ' / 300';
+  $('cNote').textContent = $('fNote').value.length + ' / 240';
+  $('cKStory').textContent = $('fKStory').value.length + ' / 800';
+  $('cAnnounce').textContent = $('cfgAnnounce').value.length + ' / 200';
+}
+
+function parseStepBars(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return null;
+  const arr = raw.split(/[,，\s]+/).filter(Boolean).map(Number);
+  if (!arr.length || arr.some(n => !Number.isInteger(n) || n < 1)) return false;
+  return arr;
+}
+
+/* ---------------- 指标勾选 ---------------- */
+function renderIndicatorChecks(selected) {
+  const set = new Set((selected || []).map(s => String(s).toUpperCase()));
+  const usable = IND_LIST.filter(x => x.enabled !== false);
+  const groups = [['overlay', '主图叠加'], ['pane', '副图']];
+  const html = groups.map(([type, label]) => {
+    const items = usable.filter(x => x.type === type);
+    if (!items.length) return '';
+    return '<div class="indgroup"><div class="gname">' + label + '</div>' + items.map(x =>
+      '<label title="' + esc(x.desc || '') + '"><input type="checkbox" value="' + esc(x.id) + '"' +
+      (set.has(x.id) ? ' checked' : '') + '>' + esc(x.name) + '</label>'
+    ).join('') + '</div>';
+  }).join('');
+  $('indChecks').innerHTML = html + '<div class="gname" id="indCount"></div>';
+  bindIndChecks();
+  updateIndCount();
+}
+
+function bindIndChecks() {
+  let order = selectedIndicators();
+  document.querySelectorAll('#indChecks input').forEach(el => {
+    el.addEventListener('change', () => {
+      if (el.checked) {
+        order = order.filter(v => v !== el.value);
+        order.push(el.value);
+        while (order.length > IND_MAX) {
+          const drop = order.shift();
+          const box = document.querySelector('#indChecks input[value="' + drop + '"]');
+          if (box) box.checked = false;
+          toast('最多 ' + IND_MAX + ' 个，已自动取消「' + drop + '」', false);
+        }
+      } else {
+        order = order.filter(v => v !== el.value);
+      }
+      updateIndCount();
+      if (preview) {
+        clearTimeout(bindIndChecks.timer);
+        bindIndChecks.timer = setTimeout(() => { if (preview) doPreview(); }, 500);
+      }
+    });
+  });
+}
+function updateIndCount() {
+  const n = selectedIndicators().length;
+  const box = $('indCount');
+  if (box) box.textContent = '已选 ' + n + ' / ' + IND_MAX + ' 个指标';
+}
+function selectedIndicators() {
+  return Array.from(document.querySelectorAll('#indChecks input:checked')).map(el => el.value);
+}
+
+/* ---------------- 抓取 / 保存 ---------------- */
+function showErr(text) {
+  const box = $('errBox');
+  box.textContent = text;
+  box.classList.toggle('on', !!text);
+}
+function hideErr() { $('errBox').classList.remove('on'); }
 
 async function doPreview() {
   const code = $('fCode').value.trim();
   const start = $('fStart').value.trim();
   const end = $('fEnd').value.trim();
   const stepBars = parseStepBars($('fStepBars').value);
-  if (stepBars === false) return status('每跳根数必须是正整数，逗号分隔', 'err');
-  if (!/^\d{6}$/.test(code)) return status('股票代码必须是 6 位数字', 'err');
-  if (!start || !end) return status('开始/结束日期必填', 'err');
+  if (stepBars === false) return setStatus('status', '每跳根数必须是正整数，逗号分隔', 'err');
+  if (!/^\d{6}$/.test(code)) return setStatus('status', '股票代码必须是 6 位数字', 'err');
+  if (!start || !end) return setStatus('status', '开始/结束日期必填', 'err');
   setBusy(true);
-  status('抓取中…');
+  hideErr();
+  setStatus('status', '抓取中…');
   try {
     const r = await api('/api/admin/market/preview', {
       method: 'POST',
@@ -447,12 +679,31 @@ async function doPreview() {
     $('fStepBars').value = r.stepBars.join(',');
     if (!$('fName').value.trim()) $('fName').value = r.suggestedName;
     $('stockBadge').textContent = r.stockName + ' · ' + r.start + ' ~ ' + r.end;
-    $('dataMeta').textContent = `总 K 线 ${r.windowBars} 根 · 默认展示 ${r.before} 根 · 可决策 ${r.totalBars} 根 · 决策 ${r.stepBars.length} 跳（${r.stepBars.join('+')}） · 标的 ${r.symbol}`;
+    $('dataMeta').textContent = '总 K 线 ' + r.windowBars + ' 根 · 前置展示 ' + r.before + ' 根 · 可决策 ' + r.totalBars +
+      ' 根 · 决策 ' + r.stepBars.length + ' 跳（' + r.stepBars.join('+') + '） · 标的 ' + r.symbol + ' · 数据源 ' + (r.source || '—');
     drawChart(r.candles, r.play, r);
     renderIndicators(r);
-    status('抓取成功，可保存', 'ok');
+    setStatus('status', '抓取成功，可保存', 'ok');
   } catch (e) {
-    status(e.message, 'err');
+    setStatus('status', '抓取失败', 'err');
+    showErr(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function doPing() {
+  setBusy(true);
+  hideErr();
+  setStatus('status', '正在从服务器测三家行情源…');
+  try {
+    const r = await api('/api/admin/market/ping?code=' + encodeURIComponent($('fCode').value.trim() || '600519'));
+    const lines = (r.probes || []).map(p => (p.ok ? '✅ ' : '❌ ') + p.label + ' · ' + p.ms + 'ms' + (p.ok ? ' · ' + p.rows + ' 根' : ' · ' + p.error));
+    showErr(lines.join('\n'));
+    const okCount = (r.probes || []).filter(p => p.ok).length;
+    setStatus('status', okCount ? ('可用行情源 ' + okCount + ' 个') : '三家都不通，检查服务器出网', okCount ? 'ok' : 'err');
+  } catch (e) {
+    setStatus('status', e.message, 'err');
   } finally {
     setBusy(false);
   }
@@ -461,21 +712,21 @@ async function doPreview() {
 async function saveLevel() {
   const id = $('fId').value.trim();
   const name = $('fName').value.trim();
-  if (!/^L\d{3,6}$/.test(id)) return status('关卡 ID 必须形如 L001', 'err');
-  if (!name) return status('关卡名称必填', 'err');
-  if (!preview && (!current || current.level.layout !== 'inside')) {
-    return status('旧窗口关卡需要重新抓取一次，再保存', 'err');
-  }
+  if (!/^L\d{3,6}$/.test(id)) return setStatus('status', '关卡 ID 必须形如 L001', 'err');
+  if (!name) return setStatus('status', '关卡名称必填', 'err');
+  if (!preview && (!current || current.level.layout !== 'inside')) return setStatus('status', '旧窗口关卡需要重新抓取一次，再保存', 'err');
   const stepBars = parseStepBars($('fStepBars').value);
-  if (stepBars === false || !stepBars) return status('每跳根数必须填写，逗号分隔', 'err');
+  if (stepBars === false || !stepBars) return setStatus('status', '每跳根数必须填写，逗号分隔', 'err');
   const selected = selectedIndicators();
+  if (!selected.length) return setStatus('status', '至少勾 1 个提示指标', 'err');
   setBusy(true);
-  status('保存中…');
+  hideErr();
+  setStatus('status', '保存中…');
   try {
     const base = preview || {
-      code: current.level.source?.code || '',
-      stockName: current.level.source?.name || '',
-      symbol: current.level.source?.market === '沪市' ? 'sh' + current.level.source?.code : 'sz' + current.level.source?.code,
+      code: (current.level.source && current.level.source.code) || '',
+      stockName: (current.level.source && current.level.source.name) || '',
+      symbol: (current.level.source && current.level.source.market) === '沪市' ? 'sh' + current.level.source.code : 'sz' + (current.level.source && current.level.source.code),
       start: current.level.start,
       end: current.level.end,
       before: current.level.before,
@@ -487,6 +738,7 @@ async function saveLevel() {
       pattern: '',
       note: $('fNote').value.trim(),
       story: $('fStory').value.trim(),
+      kStory: $('fKStory').value.trim(),
       start: base.start,
       end: base.end,
       before: Number(base.before || 20),
@@ -504,49 +756,123 @@ async function saveLevel() {
       candles: base.candles
     };
     await api('/api/admin/levels', { method: 'POST', body: JSON.stringify({ level }) });
-    status('已保存 ' + id, 'ok');
+    setStatus('status', '已保存 ' + id, 'ok');
     toast('关卡已保存：' + name, true);
     const r = await api('/api/admin/levels');
     levels = r.levels;
+    $('lvCount').textContent = levels.length;
     renderLevelList();
     await selectLevel(id);
   } catch (e) {
-    status(e.message, 'err');
+    setStatus('status', '保存失败', 'err');
+    showErr(e.message);
   } finally {
     setBusy(false);
   }
 }
 
-async function saveConfig() {
-  try {
-    await api('/api/admin/config', {
-      method: 'POST',
-      body: JSON.stringify({
-        announcement: $('cfgAnnounce').value.trim(),
-        adUnitId: $('cfgAdUnit').value.trim(),
-        leaderboardEnabled: $('cfgBoard').checked,
-        maintenance: $('cfgMaint').checked
-      })
+function setBusy(v) {
+  busy = v;
+  ['btnPreview', 'btnSave', 'btnNew', 'btnPing', 'btnIndSave', 'btnIndReset'].forEach(id => { if ($(id)) $(id).disabled = v; });
+}
+
+/* ---------------- 指标库表格 ---------------- */
+function renderIndicatorTable() {
+  const rows = IND_LIST.map(x => {
+    const params = (x.params || []).map(p =>
+      '<span class="pi">' + esc(p.label) + '<input type="number" step="' + (p.step || 1) + '" min="0" data-id="' + esc(x.id) + '" data-k="' + esc(p.k) + '" value="' + esc(p.value) + '"></span>'
+    ).join('') || '<span style="color:#6f7f9d;font-size:11px">无参数</span>';
+    return '<tr><td class="id">' + esc(x.id) + '</td><td><div class="pname">' + esc(x.name) + '</div><div class="ptype">' + esc(x.desc || '') + '</div></td>' +
+      '<td class="ptype">' + (x.type === 'overlay' ? '主图' : '副图') + '</td>' +
+      '<td><div class="pinputs">' + params + '</div></td>' +
+      '<td><button class="sw' + (x.enabled !== false ? ' on' : '') + '" data-toggle="' + esc(x.id) + '" aria-label="启用"></button></td></tr>';
+  }).join('');
+  $('indTable').innerHTML = rows;
+  document.querySelectorAll('#indTable [data-toggle]').forEach(btn => {
+    btn.onclick = () => btn.classList.toggle('on');
+  });
+}
+
+async function saveIndicators() {
+  const lib = {};
+  document.querySelectorAll('#indTable tbody tr').forEach(tr => {
+    const idCell = tr.querySelector('.id');
+    if (!idCell) return;
+    const id = idCell.textContent.trim();
+    const params = {};
+    tr.querySelectorAll('input[data-k]').forEach(inp => {
+      const v = Number(inp.value);
+      if (Number.isFinite(v) && v > 0) params[inp.dataset.k] = v;
     });
-    $('cfgStatus').textContent = '已保存';
-    toast('配置已保存', true);
+    const sw = tr.querySelector('[data-toggle]');
+    lib[id] = { params, enabled: sw ? sw.classList.contains('on') : true };
+  });
+  setBusy(true);
+  setStatus('indStatus', '保存中…');
+  try {
+    const r = await api('/api/admin/indicators', { method: 'POST', body: JSON.stringify({ lib }) });
+    IND_LIST = r.indicators || [];
+    renderIndicatorTable();
+    renderIndicatorChecks(selectedIndicators().length ? selectedIndicators() : DEFAULT_INDS);
+    setStatus('indStatus', '已保存，参数即时生效', 'ok');
+    toast('指标库已保存', true);
+    if (currentLevelId) await selectLevel(currentLevelId);
   } catch (e) {
-    $('cfgStatus').textContent = '保存失败：' + e.message;
-    toast('配置保存失败', false);
+    setStatus('indStatus', '保存失败：' + e.message, 'err');
+  } finally {
+    setBusy(false);
   }
 }
 
-function setBusy(v) {
-  busy = v;
-  ['btnPreview', 'btnSave', 'btnNew', 'btnCfg'].forEach(id => $(id).disabled = v);
+async function resetIndicators() {
+  if (!confirm('恢复全部指标默认参数？自定义周期会丢失。')) return;
+  setBusy(true);
+  try {
+    const r = await api('/api/admin/indicators/reset', { method: 'POST' });
+    IND_LIST = r.indicators || [];
+    renderIndicatorTable();
+    renderIndicatorChecks(selectedIndicators().length ? selectedIndicators() : DEFAULT_INDS);
+    setStatus('indStatus', '已恢复默认参数', 'ok');
+    if (currentLevelId) await selectLevel(currentLevelId);
+  } catch (e) {
+    setStatus('indStatus', e.message, 'err');
+  } finally {
+    setBusy(false);
+  }
 }
 
+/* ---------------- 运营 / 广告 ---------------- */
+function fillOps() {
+  $('cfgAnnounce').value = cfg.announcement || '';
+  $('cfgBoardNote').value = cfg.boardNote || '';
+  $('cfgBoard').classList.toggle('on', Boolean(cfg.leaderboardEnabled));
+  $('cfgMaint').classList.toggle('on', Boolean(cfg.maintenance));
+  $('cfgBoardTxt').textContent = cfg.leaderboardEnabled ? '排行榜已开启' : '排行榜已关闭';
+  $('cfgMaintTxt').textContent = cfg.maintenance ? '维护中（玩家端暂停开局）' : '正常运营';
+  updateCounts();
+}
+function fillAds() {
+  $('cfgAdUnit').value = cfg.adUnitId || '';
+  $('cfgAdCap').value = cfg.adItemDailyCap == null ? 10 : cfg.adItemDailyCap;
+}
+async function saveConfig(patch, statusEl, okMsg) {
+  try {
+    const r = await api('/api/admin/config', { method: 'POST', body: JSON.stringify(patch) });
+    cfg = r.config || cfg;
+    fillOps(); fillAds();
+    setStatus(statusEl, okMsg || '已保存', 'ok');
+    toast('配置已保存', true);
+  } catch (e) {
+    setStatus(statusEl, '保存失败：' + e.message, 'err');
+  }
+}
+
+/* ---------------- 图表 ---------------- */
 function lastNonNull(arr) {
   if (!Array.isArray(arr)) return null;
   for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i];
   return null;
 }
-
 function renderIndicators(pack) {
   if (!pack) { $('indBox').innerHTML = ''; return; }
   const ind = pack.ind || {};
@@ -556,20 +882,19 @@ function renderIndicators(pack) {
   picked.forEach(id => {
     const def = ind[id];
     if (!def) return;
-    const name = (IND_LIST.find(x => x.id === id) || {}).name || id;
-    def.keys.forEach(k => {
-      cells.push([name + ' ' + k.n, f(lastNonNull(def.series[k.k]))]);
-    });
+    const meta = IND_LIST.find(x => x.id === id) || { name: id };
+    def.keys.forEach(k => cells.push([meta.name + ' ' + k.n, f(lastNonNull(def.series[k.k]))]));
   });
   if (!cells.length) { $('indBox').innerHTML = '<div class="hint">先勾选指标并抓取预览</div>'; return; }
-  $('indBox').innerHTML = cells.map(([k, v]) => '<div class="cell"><div class="k">' + k + '</div><div class="v">' + v + '</div></div>').join('');
+  $('indBox').innerHTML = cells.map(([k, v]) => '<div class="cell"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>').join('');
 }
 
 function drawChart(candles, play, pack) {
   const canvas = $('chart');
+  if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = Math.max(360, rect.width);
+  const W = Math.max(360, rect.width || 620);
   const ind = (pack && pack.ind) || {};
   const picked = (pack && pack.picked) || [];
   const panes = picked.filter(id => ind[id] && ind[id].type === 'pane');
@@ -580,6 +905,7 @@ function drawChart(candles, play, pack) {
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
   }
+  canvas.style.height = H + 'px';
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -589,22 +915,15 @@ function drawChart(candles, play, pack) {
   const pw = W - pad.l - pad.r, ph = priceH;
   let hi = -Infinity, lo = Infinity, vmax = 0;
   for (const c of candles) { hi = Math.max(hi, c.high); lo = Math.min(lo, c.low); vmax = Math.max(vmax, c.volume || 0); }
-  // 主图叠加类指标参与上下界计算，别画出框
   for (const id of overlays) {
     const def = ind[id];
-    for (const k of def.keys) {
-      for (const v of (def.series[k.k] || [])) {
-        if (v == null) continue;
-        hi = Math.max(hi, v); lo = Math.min(lo, v);
-      }
-    }
+    for (const k of def.keys) for (const v of (def.series[k.k] || [])) { if (v == null) continue; hi = Math.max(hi, v); lo = Math.min(lo, v); }
   }
   const span = Math.max(0.01, hi - lo);
   hi += span * .06; lo -= span * .06;
   const y = v => pad.t + (hi - v) / (hi - lo) * ph;
   const x = i => pad.l + (candles.length <= 1 ? pw / 2 : i / (candles.length - 1) * pw);
 
-  // play window shading
   if (play && play.length) {
     const i0 = candles.findIndex(c => c.date === play[0].date);
     const i1 = candles.findIndex(c => c.date === play[play.length - 1].date);
@@ -648,7 +967,6 @@ function drawChart(candles, play, pack) {
     ctx.fillRect(cx - cw / 2, volTop - vh, cw, vh);
   }
 
-  // ---------- 通用指标绘制 ----------
   function line(vals, color, width, dash) {
     ctx.save();
     ctx.strokeStyle = color; ctx.lineWidth = width || 1.2;
@@ -677,7 +995,6 @@ function drawChart(candles, play, pack) {
     });
   });
 
-  // 副图：选中几个副图指标就叠几个，各自独立缩放
   const lastOf = arr => { for (let i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i]; return null; };
   function drawPane(def, top) {
     const hh = paneH;
@@ -687,11 +1004,7 @@ function drawChart(candles, play, pack) {
     ctx.strokeRect(pad.l, top, pw, hh);
     let a = Infinity, b = -Infinity;
     def.keys.forEach(k => {
-      for (const v of (def.series[k.k] || [])) {
-        if (v == null) continue;
-        if (v < a) a = v;
-        if (v > b) b = v;
-      }
+      for (const v of (def.series[k.k] || [])) { if (v == null) continue; if (v < a) a = v; if (v > b) b = v; }
     });
     if (def.range) { a = def.range[0]; b = def.range[1]; }
     else if (def.zero) { a = Math.min(a, 0); b = Math.max(b, 0); }
@@ -736,7 +1049,6 @@ function drawChart(candles, play, pack) {
   }
   panes.forEach((id, i) => drawPane(ind[id], pad.t + ph + 42 + i * (paneH + 8)));
 
-  // 主图指标名
   ctx.textBaseline = 'top'; ctx.textAlign = 'left';
   ctx.font = '9px -apple-system,BlinkMacSystemFont,Segoe UI,sans-serif';
   let lx0 = pad.l;
@@ -759,23 +1071,41 @@ function drawChart(candles, play, pack) {
   ctx.textAlign = 'left';
 }
 
+/* ---------------- 绑定 ---------------- */
 $('btnLogin').onclick = login;
 $('pwd').onkeydown = e => { if (e.key === 'Enter') login(); };
-renderIndicatorChecks(['MACD', 'KDJ', 'BOLL', 'RSI', 'EXPMA']);
+document.querySelectorAll('#nav button').forEach(el => el.onclick = () => page(el.dataset.page));
+$('btnNew').onclick = newLevel;
+$('btnPreview').onclick = doPreview;
+$('btnPing').onclick = doPing;
+$('btnSave').onclick = saveLevel;
+$('btnIndSave').onclick = saveIndicators;
+$('btnIndReset').onclick = resetIndicators;
+$('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };
+
+$('btnSaveAnnounce').onclick = () => saveConfig({ announcement: $('cfgAnnounce').value.trim() }, 'announceStatus', '公告已保存');
+$('btnSaveBoard').onclick = () => saveConfig({ leaderboardEnabled: $('cfgBoard').classList.contains('on'), boardNote: $('cfgBoardNote').value.trim() }, 'boardStatus', '排行榜配置已保存');
+$('btnSaveMaint').onclick = () => saveConfig({ maintenance: $('cfgMaint').classList.contains('on') }, 'maintStatus', '维护状态已保存');
+$('btnSaveAd').onclick = () => saveConfig({
+  adUnitId: $('cfgAdUnit').value.trim(),
+  adItemDailyCap: Number($('cfgAdCap').value || 10)
+}, 'adStatus', '广告配置已保存');
+
+$('cfgBoard').onclick = function () { this.classList.toggle('on'); $('cfgBoardTxt').textContent = this.classList.contains('on') ? '排行榜已开启' : '排行榜已关闭'; };
+$('cfgMaint').onclick = function () { this.classList.toggle('on'); $('cfgMaintTxt').textContent = this.classList.contains('on') ? '维护中（玩家端暂停开局）' : '正常运营'; };
+
 ['fCode', 'fStart', 'fEnd', 'fStepBars'].forEach(id => {
   $(id).addEventListener('input', () => {
     if (preview) {
       preview = null;
-      status('抓取参数已改，请重新抓取再保存', 'err');
+      setStatus('status', '抓取参数已改，请重新抓取再保存', 'err');
     }
   });
 });
-$('btnNew').onclick = newLevel;
-$('btnPreview').onclick = doPreview;
-$('btnSave').onclick = saveLevel;
-$('btnCfg').onclick = saveConfig;
-$('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };
+['fStory', 'fNote', 'fKStory', 'cfgAnnounce'].forEach(id => $(id).addEventListener('input', updateCounts));
+
 window.addEventListener('resize', () => {
+  if (curPage !== 'levels') return;
   if (preview) drawChart(preview.candles, preview.play, preview);
   else if (current) drawChart(current.level.candles, current.play, current);
 });
@@ -785,6 +1115,9 @@ window.addEventListener('resize', () => {
   try {
     $('login').classList.add('hide');
     await loadAll();
+    // 支持 ?p=indicators / ops / ads 直接落到某一页，方便分享和排查
+    const want = new URLSearchParams(location.search).get('p');
+    if (want && document.querySelector('#nav button[data-page="' + want + '"]')) page(want);
   } catch (e) {
     $('login').classList.remove('hide');
     toast('会话失效：' + e.message, false);

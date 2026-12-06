@@ -2,8 +2,16 @@ const fs = require('fs');
 const path = require('path');
 const indicators = require('./indicators');
 
-const API = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
-const HEADERS = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' };
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0 Safari/537.36',
+  'Accept': 'application/json,text/plain,*/*',
+  'Accept-Language': 'zh-CN,zh;q=0.9',
+  'Referer': 'https://gu.qq.com/'
+};
+
+const API_TENCENT = 'https://web.ifzq.gtimg.cn/appstock/app/fqkline/get';
+const API_EASTMONEY = 'https://push2his.eastmoney.com/api/qt/stock/kline/get';
+const API_SINA = 'https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData';
 
 function marketPrefix(code) {
   return String(code).startsWith('6') || String(code).startsWith('5') || String(code).startsWith('9') ? 'sh' : 'sz';
@@ -39,7 +47,7 @@ function parseRows(rows, code, name) {
 }
 
 function validate(candles) {
-  if (!Array.isArray(candles) || candles.length < 10) throw Object.assign(new Error('有效 K 线不足 10 根'), { status: 502 });
+  if (!Array.isArray(candles) || candles.length < 10) throw Object.assign(new Error('日期区间内的交易日不足 10 根，请把日期范围拉长'), { status: 400 });
   let prev = null;
   for (const c of candles) {
     if (c.high < Math.max(c.open, c.close) || c.low > Math.min(c.open, c.close)) {
@@ -85,11 +93,19 @@ function sliceWindow(candles, start, end, before, stepBars) {
   const bars = normalizeStepBars(stepBars, play.length);
   if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
   const total = bars.reduce((x, y) => x + y, 0);
-  if (total !== play.length) {
-    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}，当前 ${total}`), { status: 400 });
+  // 自适应：窗口内 K 线比闯关区多，就把多出的并进前置展示；只有不够闯关区才报错
+  if (total > play.length) {
+    throw Object.assign(new Error(`时间窗口只有 ${play.length} 根 K 线，少于闯关区需要的 ${total} 根（每跳合计），请把日期范围拉长`), { status: 400 });
   }
-  if (a < before) throw Object.assign(new Error(`历史背景不足 ${before} 根，请把 start 往后挪或减少 before`), { status: 400 });
-  return { a, b, beforeN: before, play, history: candles.slice(a - before, a), stepBars: bars, totalBars: play.length };
+  const playStart = b + 1 - total;
+  let beforeN = total < play.length ? play.length - total : Number(before) || 0;
+  beforeN = Math.min(Math.max(0, beforeN), playStart);
+  return {
+    a: playStart, b, beforeN,
+    play: candles.slice(playStart, b + 1),
+    history: candles.slice(playStart - beforeN, playStart),
+    stepBars: bars, totalBars: total
+  };
 }
 
 // 前置展示根数不再写死：窗口总根数 - 每跳根数之和 = 前置展示根数
@@ -116,7 +132,7 @@ function sliceWindowInside(candles, start, end, stepBars, historyBars) {
     if (bars.length < 1 || bars.length > 50) throw Object.assign(new Error('决策跳数必须在 1~50'), { status: 400 });
     const total = bars.reduce((x, y) => x + y, 0);
     // 自适应：前置展示根数 = 窗口总根数 − 每跳合计；只有窗口 K 线数不够闯关区才报错
-    if (windowBars <= total) {
+    if (windowBars < total) {
       throw Object.assign(new Error(`时间窗口只有 ${windowBars} 根 K 线，少于闯关区需要的 ${total} 根（每跳合计），请把日期范围拉长`), { status: 400 });
     }
     beforeN = windowBars - total;
@@ -125,13 +141,15 @@ function sliceWindowInside(candles, start, end, stepBars, historyBars) {
     beforeN = Math.min(Math.max(MIN_BEFORE, want), Math.max(MIN_BEFORE, windowBars - MIN_BEFORE));
     bars = defaultStepBars(windowBars - beforeN, 5);
   }
-  const history = candles.slice(a, a + beforeN);
-  const play = candles.slice(a + beforeN, b + 1);
   const total = bars.reduce((x, y) => x + y, 0);
-  if (total !== play.length) {
-    throw Object.assign(new Error(`每跳 K 线根数之和应为 ${play.length}（总 ${windowBars} 根 - 前置展示 ${beforeN} 根），当前 ${total}`), { status: 400 });
-  }
-  return { a, b, beforeN, windowBars, play, history, stepBars: bars, totalBars: play.length };
+  const playStart = b + 1 - total;
+  const nBefore = Math.min(Math.max(0, beforeN), playStart - a);
+  return {
+    a: playStart, b, beforeN: nBefore, windowBars,
+    play: candles.slice(playStart, b + 1),
+    history: candles.slice(playStart - nBefore, playStart),
+    stepBars: bars, totalBars: total
+  };
 }
 
 function guessPattern(seg) {
@@ -157,24 +175,111 @@ function guessPattern(seg) {
   return { name: '震荡前行', pattern: '阴阳交错 · 方向未明' };
 }
 
+// 腾讯：日 K 带日期区间，最稳；部分云机房 IP 会被挡（返回 4xx/501）
+async function fromTencent(symbol, beg, end, count) {
+  const url = `${API_TENCENT}?param=${symbol},day,${beg},${end},${count},`;
+  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+  const body = await resp.text();
+  if (!resp.ok) throw upstream('腾讯行情', resp.status, body);
+  const data = JSON.parse(body);
+  const node = data && data.data && data.data[symbol];
+  const rows = (node && (node.day || node.qfqday)) || [];
+  if (!rows.length) throw upstream('腾讯行情', 200, body, '无 day 数据');
+  return { symbol, name: (node.qt && node.qt[symbol] && node.qt[symbol][1]) || '' , rows };
+}
+
+// 东方财富：返回 klines 字符串，按 日期,开,收,高,低,量,...
+async function fromEastmoney(symbol, beg, end) {
+  const code = symbol.slice(2);
+  const secid = (symbol.startsWith('sh') ? '1.' : '0.') + code;
+  const b = beg.replace(/-/g, '');
+  const e = end.replace(/-/g, '');
+  const url = `${API_EASTMONEY}?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=0&beg=${b}&end=${e}`;
+  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
+  const body = await resp.text();
+  if (!resp.ok) throw upstream('东方财富', resp.status, body);
+  const data = JSON.parse(body);
+  const klines = (data && data.data && data.data.klines) || [];
+  if (!klines.length) throw upstream('东方财富', 200, body, '无 klines 数据');
+  const rows = klines.map(s => {
+    const p = String(s).split(',');
+    return [p[0], p[1], p[2], p[3], p[4], p[5]];
+  });
+  return { symbol, name: (data.data && data.data.name) || '', rows };
+}
+
+// 新浪：只有最近 N 根，按 datalen 取，再本地裁到窗口
+async function fromSina(symbol, start, end) {
+  const url = `${API_SINA}?symbol=${symbol}&scale=240&ma=no&datalen=6000`;
+  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
+  const body = await resp.text();
+  if (!resp.ok) throw upstream('新浪财经', resp.status, body);
+  const arr = JSON.parse(body);
+  if (!Array.isArray(arr) || !arr.length) throw upstream('新浪财经', 200, body, '无 K 线数据');
+  const rows = arr
+    .filter(r => r && r.day)
+    .map(r => [r.day, r.open, r.close, r.high, r.low, r.volume]);
+  return { symbol, name: '', rows };
+}
+
+function upstream(label, status, body, extra) {
+  const snippet = String(body || '').replace(/\s+/g, ' ').slice(0, 120);
+  const msg = `${label} HTTP ${status}${extra ? ' · ' + extra : ''}${snippet ? ' · ' + snippet : ''}`;
+  return Object.assign(new Error(msg), { status: 502, upstream: label });
+}
+
+// 依次尝试多个行情源，任意一个成功即可；全失败时把每家失败原因都带出来，方便判断是网络还是接口
 async function fetchRaw(code, start, end, before, inside) {
   const symbol = symbolOf(code);
   const extra = Math.round(before * 1.6) + 40;
   const beg = inside ? start : daysBefore(start, extra);
   const span = Math.max(1, Math.ceil((Date.parse(end) - Date.parse(start)) / 86400000) + 40);
   const count = inside ? Math.max(80, span) : before + 40;
-  const url = `${API}?param=${symbol},day,${beg},${end},${count},`;
-  const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
-  if (!resp.ok) throw Object.assign(new Error(`行情接口 HTTP ${resp.status}`), { status: 502 });
-  const data = await resp.json();
-  const node = data?.data?.[symbol];
-  const rows = node?.day;
-  if (!rows || !rows.length) throw Object.assign(new Error(`行情接口无 day 数据: ${symbol}`), { status: 502 });
-  const name = node?.qt?.[symbol]?.[1] || code;
-  return { symbol, name, rows };
+  const attempts = [];
+  const tryOne = async (label, run) => {
+    const t0 = Date.now();
+    try {
+      const r = await run();
+      if (!r.rows || !r.rows.length) throw new Error('返回空数据');
+      attempts.push({ label, ok: true, ms: Date.now() - t0 });
+      return r;
+    } catch (e) {
+      attempts.push({ label, ok: false, ms: Date.now() - t0, error: e.message });
+      return null;
+    }
+  };
+  let hit = await tryOne('腾讯行情', () => fromTencent(symbol, beg, end, count));
+  if (!hit) hit = await tryOne('东方财富', () => fromEastmoney(symbol, beg, end));
+  if (!hit) hit = await tryOne('新浪财经', () => fromSina(symbol, start, end));
+  if (!hit) {
+    const detail = attempts.map(a => `${a.label}: ${a.error}`).join(' ； ');
+    throw Object.assign(new Error(`所有行情源都失败（${detail}）`), { status: 502, attempts });
+  }
+  return { symbol: hit.symbol, name: hit.name || code, rows: hit.rows, attempts, source: (attempts.find(a => a.ok) || {}).label };
 }
 
-async function preview({ code, start, end, before = 20, frames = 5, stepBars, indicators: picked, dataDir, layout = 'legacy' }) {
+// 后台「测出口」：从服务器视角看哪家行情源能通、每家返回了什么
+async function ping(code = '600519') {
+  const symbol = symbolOf(code);
+  const probes = [
+    ['腾讯行情', () => fromTencent(symbol, '2024-01-02', '2024-01-31', 40)],
+    ['东方财富', () => fromEastmoney(symbol, '2024-01-02', '2024-01-31')],
+    ['新浪财经', () => fromSina(symbol, '2024-01-02', '2024-01-31')]
+  ];
+  const out = [];
+  for (const [label, run] of probes) {
+    const t0 = Date.now();
+    try {
+      const r = await run();
+      out.push({ label, ok: true, ms: Date.now() - t0, rows: r.rows.length });
+    } catch (e) {
+      out.push({ label, ok: false, ms: Date.now() - t0, error: e.message });
+    }
+  }
+  return { checkedAt: new Date().toISOString(), probes: out };
+}
+
+async function preview({ code, start, end, before = 20, frames = 5, stepBars, indicators: picked, dataDir, layout = 'legacy', lib }) {
   if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('股票代码必须是 6 位数字'), { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) throw Object.assign(new Error('日期格式必须是 YYYY-MM-DD'), { status: 400 });
   if (start > end) throw Object.assign(new Error('start 不能晚于 end'), { status: 400 });
@@ -200,7 +305,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     .map(x => String(x || '').toUpperCase())
     .filter((id, i, arr) => indicators.meta(id) && arr.indexOf(id) === i)
     .slice(0, 5);
-  const indPack = indicators.computeFor(parsed.candles, pickedIds);
+  const indPack = indicators.computeFor(parsed.candles, pickedIds, lib);
   const indStart = inside ? win.a : win.a - win.beforeN;
 
   if (dataDir) {
@@ -216,7 +321,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
       layout: inside ? 'inside' : 'legacy',
       stepBars: win.stepBars,
       fetchedAt: new Date().toISOString(),
-      source: 'web.ifzq.gtimg.cn 不复权日K',
+      source: `${raw.source || '行情源'} 不复权日K`,
       candles: parsed.candles
     }, null, 2) + '\n', 'utf8');
   }
@@ -225,6 +330,8 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     code: String(code),
     symbol: raw.symbol,
     stockName: raw.name,
+    source: raw.source || '',
+    attempts: raw.attempts || [],
     start,
     end,
     before: win.beforeN,
@@ -240,7 +347,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     suggestedPattern: pattern.pattern,
     indicators: allIndicators,
     picked: pickedIds,
-    pickedMeta: pickedIds.map(id => indicators.meta(id)).filter(Boolean),
+    pickedMeta: pickedIds.map(id => indicators.meta(id, lib && lib[id] && lib[id].params)).filter(Boolean),
     ind: indPack,
     indStart,
     snapshot: snap
@@ -267,4 +374,4 @@ function buildLevel({ id, name, pattern, note, preview, before, hints = 1, layou
   };
 }
 
-module.exports = { preview, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars };
+module.exports = { preview, ping, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars };

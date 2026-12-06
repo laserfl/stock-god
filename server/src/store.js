@@ -42,8 +42,11 @@ function defaultDb() {
       gameName: '牛熊闯关',
       announcement: '',
       leaderboardEnabled: true,
+      boardNote: '',
       maintenance: false,
       adUnitId: '',
+      adItemDailyCap: 10,
+      indicatorLib: {},
       updatedAt: new Date().toISOString()
     }
   };
@@ -139,6 +142,7 @@ class Store {
       pattern: l.pattern,
       note: l.note,
       story: l.story || '',
+      kStory: l.kStory || '',
       frames: l.frames,
       before: l.before,
       stepBars: l.stepBars,
@@ -146,6 +150,26 @@ class Store {
       indicators: l.indicators,
       hints: l.hints
     };
+  }
+
+  // 关卡顺序就是运营顺序：玩家端、解锁链、后台列表都按这个数组走
+  reorderLevels(ids) {
+    const want = (Array.isArray(ids) ? ids : []).map(String);
+    const map = new Map(this.levels.map(l => [l.id, l]));
+    const ordered = [];
+    for (const id of want) {
+      const lv = map.get(id);
+      if (lv) { ordered.push(lv); map.delete(id); }
+    }
+    // 没传到的关卡按原顺序补在末尾，避免漏关
+    for (const l of this.levels) if (map.has(l.id)) ordered.push(l);
+    if (ordered.length !== this.levels.length) return false;
+    this.levels = ordered;
+    writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
+    return true;
   }
 
   upsertLevel(level) {
