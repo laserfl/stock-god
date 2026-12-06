@@ -210,17 +210,22 @@ async function fromEastmoney(symbol, beg, end) {
   return { symbol, name: (data.data && data.data.name) || '', rows };
 }
 
-// 新浪：只有最近 N 根，按 datalen 取，再本地裁到窗口
+// 新浪：按 datalen 取最近 N 根，再本地裁到窗口。
+// 云端只有新浪能通，且该接口最大可回溯到个股上市首日（datalen 给 12000 够用），
+// 所以 datalen 按「起点到今天的大致交易日数」动态算，既够早也不白拉。
 async function fromSina(symbol, start, end) {
-  const url = `${API_SINA}?symbol=${symbol}&scale=240&ma=no&datalen=6000`;
+  const days = Math.max(1, Math.ceil((Date.now() - Date.parse(start)) / 86400000));
+  const datalen = Math.min(12000, Math.max(800, Math.round(days * 0.72) + 400));
+  const url = `${API_SINA}?symbol=${symbol}&scale=240&ma=no&datalen=${datalen}`;
   const resp = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(20000) });
   const body = await resp.text();
   if (!resp.ok) throw upstream('新浪财经', resp.status, body);
   const arr = JSON.parse(body);
   if (!Array.isArray(arr) || !arr.length) throw upstream('新浪财经', 200, body, '无 K 线数据');
   const rows = arr
-    .filter(r => r && r.day)
+    .filter(r => r && r.day && r.day >= start && r.day <= end)
     .map(r => [r.day, r.open, r.close, r.high, r.low, r.volume]);
+  if (!rows.length) throw upstream('新浪财经', 200, body, `该区间无数据（最早只回溯到 ${arr[0] && arr[0].day}）`);
   return { symbol, name: '', rows };
 }
 
@@ -252,7 +257,7 @@ async function fetchRaw(code, start, end, before, inside) {
   };
   let hit = await tryOne('腾讯行情', () => fromTencent(symbol, beg, end, count));
   if (!hit) hit = await tryOne('东方财富', () => fromEastmoney(symbol, beg, end));
-  if (!hit) hit = await tryOne('新浪财经', () => fromSina(symbol, start, end));
+  if (!hit) hit = await tryOne('新浪财经', () => fromSina(symbol, beg, end));
   if (!hit) {
     const detail = attempts.map(a => `${a.label}: ${a.error}`).join(' ； ');
     throw Object.assign(new Error(`所有行情源都失败（${detail}）`), { status: 502, attempts });
