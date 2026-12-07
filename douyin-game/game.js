@@ -2847,7 +2847,7 @@ class Game {
   // 开始页主旨条：「妖」印章 + 一句主张 + 一条上冲的主升浪
   drawMotto(top, light) {
     const W = this.W, T = this.theme();
-    const x = 24, w = W - 48, h = 112;
+    const x = 24, w = W - 48, h = 108;
     const c = light ? {
       fill: 'rgba(255,255,255,.94)', stroke: 'rgba(232,64,44,.24)',
       title: T.deep || '#A8200F', sub: 'rgba(46,49,56,.60)', shadow: 'rgba(120,32,20,.16)'
@@ -2867,7 +2867,7 @@ class Game {
     this.textM('本作主旨', x + 50, top, 9.5, '#FFFFFF', 'center', 'bold');
 
     // 印章：歪一点，像手盖上去的
-    const ss = 46, sx = x + 22 + ss / 2, sy = top + h / 2 + 6;
+    const ss = 46, sx = x + 22 + ss / 2, sy = top + 54;
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(-0.085);
@@ -2879,15 +2879,24 @@ class Game {
     this.textM('妖', 0, 1, 27, '#FFFFFF', 'center', 'bold');
     ctx.restore();
 
-    // 主张：主标一句，副标两句
-    const tx = x + 22 + ss + 13;
-    this.text('复盘妖股，预演操盘', tx, top + 30, 18, c.title, 'left', 'bold');
-    this.text('1999 年至今的妖股，一关一段', tx, top + 60, 9.8, c.sub, 'left');
-    this.text('它怎么飞、怎么杀——这段行情练你的盘感', tx, top + 79, 9.8, c.sub, 'left');
+    // 主张：主标一句，副标两句。正文与右上角的走势图分栏，中间留 10px 气道，避免字被图压住
+    const tx = x + 22 + ss + 12;
+    const gw = 40, gh = 56, gx = x + w - 16 - gw, gy = top + 24;
+    const avail = gx - 10 - tx;
+    const fitSize = (str, size) => {
+      let s = size;
+      ctx.font = 'normal ' + s + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+      while (s > 8 && ctx.measureText(str).width > avail) s = Math.round((s - 0.2) * 10) / 10;
+      return s;
+    };
+    this.text('复盘妖股，预演操盘', tx, top + 21, 20, c.title, 'left', 'bold');
+    const l1 = '1999 年至今的妖股，一关一段';
+    const l2 = '它怎么飞、怎么杀——这段行情练你的盘感';
+    this.text(l1, tx, top + 54, fitSize(l1, 10), c.sub, 'left');
+    this.text(l2, tx, top + 74, fitSize(l2, 10), c.sub, 'left');
 
     // 右上角一条上冲的主升浪：涨中有杀，末根拉高
-    const gx = x + w - 76, gy = top + 26, gw = 52, gh = 60;
-    const pts = [[0, 0.86], [8, 0.62], [15, 0.72], [24, 0.44], [31, 0.54], [39, 0.26], [46, 0.14], [52, 0.02]];
+    const pts = [[0, 0.88], [6, 0.66], [11, 0.74], [18, 0.48], [23, 0.57], [29, 0.30], [34, 0.17], [gw, 0.04]];
     const pp = pts.map(([dx, dy]) => [gx + dx, gy + gh * dy]);
     const ag = ctx.createLinearGradient(0, gy, 0, gy + gh);
     ag.addColorStop(0, 'rgba(232,64,44,.30)');
