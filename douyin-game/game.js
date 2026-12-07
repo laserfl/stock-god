@@ -2881,9 +2881,9 @@ class Game {
 
     // 主张：主标一句，副标两句
     const tx = x + 22 + ss + 13;
-    this.text('复盘妖王，顺势敢上', tx, top + 30, 18, c.title, 'left', 'bold');
+    this.text('复盘妖王，盘感渐强', tx, top + 30, 18, c.title, 'left', 'bold');
     this.text('1999 年至今的妖股行情，一关一段', tx, top + 60, 9.8, c.sub, 'left');
-    this.text('它怎么飞、怎么杀——这一跳你来判断', tx, top + 79, 9.8, c.sub, 'left');
+    this.text('它怎么飞、怎么杀——这段行情你来判断', tx, top + 79, 9.8, c.sub, 'left');
 
     // 右上角一条上冲的主升浪：涨中有杀，末根拉高
     const gx = x + w - 76, gy = top + 26, gw = 52, gh = 60;
