@@ -2844,6 +2844,75 @@ class Game {
     this.hit.setClose = { x: x + 18, y: y + ch - 54, w: cw - 36, h: 38 };
   }
 
+  // 开始页主旨条：「妖」印章 + 一句主张 + 一条上冲的主升浪
+  drawMotto(top, light) {
+    const W = this.W, T = this.theme();
+    const x = 24, w = W - 48, h = 112;
+    const c = light ? {
+      fill: 'rgba(255,255,255,.94)', stroke: 'rgba(232,64,44,.24)',
+      title: T.deep || '#A8200F', sub: 'rgba(46,49,56,.60)', shadow: 'rgba(120,32,20,.16)'
+    } : {
+      fill: 'rgba(9,20,36,.74)', stroke: 'rgba(255,214,140,.28)',
+      title: '#FFD9A0', sub: 'rgba(255,255,255,.62)', shadow: 'rgba(0,0,0,.40)'
+    };
+    ctx.save();
+    ctx.shadowColor = c.shadow; ctx.shadowBlur = 12; ctx.shadowOffsetY = 5;
+    this.fillRound(x, top, w, h, 20, c.fill);
+    ctx.restore();
+    this.strokeRound(x, top, w, h, 20, c.stroke, 1.4);
+
+    // 左上角小签：标明这是「主旨」，不是玩法说明
+    this.fillRound(x + 18, top - 10, 64, 20, 10, '#E8402C');
+    this.strokeRound(x + 18, top - 10, 64, 20, 10, 'rgba(255,255,255,.85)', 1);
+    this.textM('本作主旨', x + 50, top, 9.5, '#FFFFFF', 'center', 'bold');
+
+    // 印章：歪一点，像手盖上去的
+    const ss = 46, sx = x + 22 + ss / 2, sy = top + h / 2 + 6;
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(-0.085);
+    const sg = ctx.createLinearGradient(-ss / 2, -ss / 2, ss / 2, ss / 2);
+    sg.addColorStop(0, '#F1553C');
+    sg.addColorStop(1, '#9C1E12');
+    this.fillRound(-ss / 2, -ss / 2, ss, ss, 12, sg);
+    this.strokeRound(-ss / 2 + 2.5, -ss / 2 + 2.5, ss - 5, ss - 5, 9, 'rgba(255,226,170,.85)', 1.4);
+    this.textM('妖', 0, 1, 27, '#FFFFFF', 'center', 'bold');
+    ctx.restore();
+
+    // 主张：主标一句，副标两句
+    const tx = x + 22 + ss + 13;
+    this.text('复盘妖王，练盘感', tx, top + 30, 18, c.title, 'left', 'bold');
+    this.text('1999 年至今的妖股行情，一关一段', tx, top + 60, 9.8, c.sub, 'left');
+    this.text('它怎么飞、怎么杀——这一跳你来判断', tx, top + 79, 9.8, c.sub, 'left');
+
+    // 右上角一条上冲的主升浪：涨中有杀，末根拉高
+    const gx = x + w - 76, gy = top + 26, gw = 52, gh = 60;
+    const pts = [[0, 0.86], [8, 0.62], [15, 0.72], [24, 0.44], [31, 0.54], [39, 0.26], [46, 0.14], [52, 0.02]];
+    const pp = pts.map(([dx, dy]) => [gx + dx, gy + gh * dy]);
+    const ag = ctx.createLinearGradient(0, gy, 0, gy + gh);
+    ag.addColorStop(0, 'rgba(232,64,44,.30)');
+    ag.addColorStop(1, 'rgba(232,64,44,0)');
+    ctx.beginPath();
+    ctx.moveTo(pp[0][0], gy + gh);
+    pp.forEach(([px, py]) => ctx.lineTo(px, py));
+    ctx.lineTo(pp[pp.length - 1][0], gy + gh);
+    ctx.closePath();
+    ctx.fillStyle = ag;
+    ctx.fill();
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(232,64,44,.95)';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    pp.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
+    ctx.stroke();
+    ctx.restore();
+    const [lx, ly] = pp[pp.length - 1];
+    ctx.beginPath(); ctx.arc(lx, ly, 3.6, 0, Math.PI * 2); ctx.fillStyle = '#FFC24D'; ctx.fill();
+    ctx.beginPath(); ctx.arc(lx, ly, 1.5, 0, Math.PI * 2); ctx.fillStyle = '#FFFFFF'; ctx.fill();
+  }
+
   drawStart() {
     const W = this.W, H = this.H;
     const t = this.topPad;
@@ -2934,6 +3003,9 @@ class Game {
         this.text(txt, nx, ny + nr + 12, 10.5, T.deep, 'center', 'bold');
       });
     }
+
+    // 主旨条：说清这游戏在练什么——复盘历史妖王，练一身捉妖盘感
+    this.drawMotto(t + (light ? 356 : 186), light);
 
     // 「开始游戏」落到屏幕下 1/4，紧贴健康游戏忠告上方
     const bx = 40, bw = W - 80, by = light ? H - 248 : H * 0.46;
