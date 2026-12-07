@@ -211,7 +211,7 @@ const STYLES = [
       plot: 'rgba(255,246,241,.96)', pane: 'rgba(247,248,250,.94)',
       dim: 'rgba(150,108,90,.75)', line: 'rgba(232,64,44,.24)',
       ma5: '#E09A2E', ma10: '#4C86CE', ma20: '#A25FC8',
-      up: '#E0574F', down: '#2E93CC',
+      up: '#E0574F', down: '#2FA36B',
       tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
       box: 'rgba(255,255,255,.97)', boxText: '#5B3B2E'
     }
@@ -316,7 +316,7 @@ const STYLES = [
       { f1: '#FFFFFF', f2: '#E6F4FB', col: '#0F7BA6', stroke: 'rgba(15,123,166,.32)' },
       { f1: '#FFFFFF', f2: '#E9EEF6', col: '#33415C', stroke: 'rgba(51,65,92,.30)' }
     ],
-    up: '#E5372A', down: '#2E93CC',
+    up: '#E5372A', down: '#2FA36B',
     line: 'rgba(90,86,84,.12)', chip: 'rgba(253,251,251,.94)',
     logo: { tile: ['#FF8E6E', '#EC3E2C', '#A81C10'], line: '#4E130C', ink: '#3E0E08', ear: '#FFD3C4', hornA: '#2EC49D', hornB: '#FFC24B' },
     chart: {
@@ -326,7 +326,7 @@ const STYLES = [
       plot: 'rgba(253,252,252,.97)', pane: 'rgba(248,247,247,.94)',
       dim: 'rgba(110,105,102,.75)', line: 'rgba(232,64,44,.22)',
       ma5: '#D98A16', ma10: '#2F6FBF', ma20: '#8E56C4',
-      up: '#E5372A', down: '#2E93CC',
+      up: '#E5372A', down: '#2FA36B',
       tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
       box: 'rgba(255,255,255,.97)', boxText: '#3A3634'
     }
@@ -429,6 +429,8 @@ class Game {
     this.cross = null;
     this.drag = null;
     this.geo = null;
+    this.kAnim = 1;
+    this._kAnimTimer = null;
     const stTop = (sys.safeArea && sys.safeArea.top) || sys.statusBarHeight || 0;
     this.topPad = Math.max(10, Math.min(stTop + 8, 56));
     this.initAudio();
@@ -1000,6 +1002,7 @@ class Game {
       this.startRecording();
       this.resetIdle();
       this.draw();
+      this.playCandleAnim();
     } catch (e) {
       this.error = e.message || '关卡加载失败';
       this.busy = false;
@@ -1032,8 +1035,25 @@ class Game {
       this.log = '操作失败：' + (e.message || '未知错误');
     }).then(() => {
       this.busy = false;
-      this.draw();
+      if (this.state && this.state.frame !== frame) this.playCandleAnim();
+      else this.draw();
     });
+  }
+
+  // 本跳 K 线逐根长出来的动效：0 → 1 的进度喂给 drawChartPro，~0.45s 一版
+  playCandleAnim() {
+    if (this._kAnimTimer) { clearTimeout(this._kAnimTimer); this._kAnimTimer = null; }
+    const dur = 460;
+    const t0 = Date.now();
+    this.kAnim = 0;
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - t0) / dur);
+      this.kAnim = t;
+      this.draw();
+      if (t < 1) this._kAnimTimer = setTimeout(tick, 32);
+      else { this._kAnimTimer = null; this.kAnim = 1; }
+    };
+    this._kAnimTimer = setTimeout(tick, 16);
   }
 
   // 结算落地：正常打完 / 中途退出共用一套，保证两种路径的账户与榜单刷新一致
@@ -3076,18 +3096,17 @@ class Game {
     if (this.result) this.drawResult();
   }
 
-  // 关卡说明：一段真实行情的来龙去脉 + 一句盘面提示，放在最下面，不再在 K 线下面重复
+  // 关卡说明：只取后台的【关卡故事】，不再混入盘面提示
   drawStory(y) {
     const W = this.W;
     const U = this.ui();
     const st = this.state;
     if (!st) return y;
     const story = String(st.story || '');
-    const note = String(st.note || '');
+    if (!story.trim()) return y; // 没写关卡故事就不占位，别留个空壳卡片
     const maxW = W - 48;
     const storyLines = story ? this.wrap(story, maxW, 10).slice(0, 3) : [];
-    const noteLines = note ? this.wrap('盘面提示：' + note, maxW, 9).slice(0, 2) : [];
-    const h = 24 + storyLines.length * 15 + (noteLines.length ? 8 + noteLines.length * 13 : 0);
+    const h = 24 + storyLines.length * 15;
     if (U.light) {
       this.fillRound(14, y, W - 28, h, 12, U.panel);
       this.strokeRound(14, y, W - 28, h, 12, 'rgba(255,255,255,.98)', 1.2);
@@ -3097,10 +3116,6 @@ class Game {
     this.text('关卡说明', 24, y + 4, 9, U.accent, 'left', 'bold');
     let ty = y + 21;
     storyLines.forEach(l => { this.text(l, 24, ty, 10, U.light ? U.text : '#e9e1fb'); ty += 15; });
-    if (noteLines.length) {
-      ty += 4;
-      noteLines.forEach(l => { this.text(l, 24, ty, 9, U.muted); ty += 13; });
-    }
     return y + h + 6;
   }
 
@@ -3207,7 +3222,7 @@ class Game {
       plot: 'rgba(7,14,26,.60)', pane: 'rgba(9,15,27,.72)',
       dim: 'rgba(160,178,210,.8)', line: 'rgba(247,201,72,.18)',
       ma5: 'rgba(247,201,72,.9)', ma10: 'rgba(110,168,255,.82)', ma20: 'rgba(190,120,255,.75)',
-      up: '#ff4d5e', down: '#20c997',
+      up: '#ff4d5e', down: '#23C06B',
       tag: 'rgba(255,216,77,.92)', tagInk: '#2a1a02',
       box: 'rgba(9,4,26,.9)', boxText: 'rgba(255,255,255,.88)'
     };
@@ -3221,7 +3236,7 @@ class Game {
     }
     const st = this.state;
     const cs = st ? st.visible : [];
-    const stripW = Math.round(w * 0.25); // 右侧 1/4 留白：放决策键，K 线只占左边 3/4
+    const stripW = Math.round(w * 0.25); // 右侧 1/4 = 决策窗口（本跳 K 线）；左侧 3/4 = 历史 K 线
     const cw2 = w - stripW;
     if (!cs.length) {
       this.text('行情加载中…', x + cw2 / 2, y + h / 2 - 8, 12, this.ui().muted, 'center');
@@ -3229,6 +3244,13 @@ class Game {
     }
     const n = cs.length;
     const histN = st.historyN || 0;
+    // 本跳根数：第 frame 跳对应 stepBars[frame-1]。这 N 根只画在右侧决策窗口，
+    // 之前的 K 线（历史 + 已走过的跳）画在左侧 3/4，不会再挤进右侧留白。
+    const stepBarsArr = (st.stepBars && st.stepBars.length) ? st.stepBars : [];
+    const frameNo = Math.max(1, Number(st.frame) || 1);
+    let curN = stepBarsArr.length ? Math.max(1, Number(stepBarsArr[Math.min(frameNo, stepBarsArr.length) - 1]) || 1) : 0;
+    curN = Math.min(curN, Math.max(0, n - 1));
+    const m = n - curN; // 主图（3/4）根数
     const active = st.activeIndicator || '';
     const indMap = (st.ind && typeof st.ind === 'object') ? st.ind : null;
     const indOff = (st && st.indStart) || 0;
@@ -3248,7 +3270,7 @@ class Game {
     const paneTop = mainBot + 4;
     const volTop = hasPane ? paneTop + paneH + 4 : mainBot + 4;
     const volBot = volTop + volH;
-    const padL = 34, padR = 4;
+    const padL = 34, padR = 6;
     const chartX = x + 2;
     const pw = cw2 - padL - padR - 2;
     // 优先用服务端按整段真实行情算好的指标值（candle.ind），保证每一根都是“那一段的真实值”；
@@ -3335,9 +3357,22 @@ class Game {
     const span = Math.max(0.01, hi - lo);
     hi += span * 0.07; lo -= span * 0.07;
     const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
-    const px = i => chartX + padL + (n <= 1 ? pw / 2 : i / (n - 1) * pw);
-    const cw = Math.max(3, Math.min(12, pw / Math.max(1, n) * 0.7));
-    this.geo = { x: chartX, padL, pw, n, mainTop, mainH, hi, lo, volTop, volBot, volH };
+    const px = i => chartX + padL + (m <= 1 ? pw / 2 : i / Math.max(1, m - 1) * pw);
+    const cw = Math.max(3, Math.min(12, pw / Math.max(1, m) * 0.7));
+    // 决策窗口：占右侧 1/4，横向独立排布本跳的 curN 根，纵向沿用同一价格刻度
+    const dLeft = x + cw2;
+    const dW = stripW;
+    const dPad = 6;
+    const dInnerL = dLeft + dPad;
+    const dInnerW = Math.max(20, dW - dPad * 2);
+    const pxw = i => dInnerL + dInnerW * ((i - m) + 0.5) / Math.max(1, curN);
+    const cwd = Math.max(5, Math.min(15, dInnerW / Math.max(1, curN) * 0.56));
+    // 决策窗口自己的价格带：顶部 34px 留给「本跳几根 / 现价」，下面按同一组 hi/lo 重新拉伸，
+    // 这样即使本跳那根正好是本段最高价，也不会被标题挡掉或被裁掉。
+    const stripTop = mainTop + 34;
+    const stripPlotH = Math.max(20, mainBot - stripTop);
+    const py2 = v => stripTop + (hi - v) / (hi - lo) * stripPlotH;
+    this.geo = { x: chartX, padL, pw, n: m, mainTop, mainH, hi, lo, volTop, volBot, volH, stripTop };
     this.drawDecisionStrip(x, w, cw2);
 
     // 主图横向网格与价格
@@ -3350,6 +3385,11 @@ class Game {
       ctx.strokeStyle = CP.grid;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(chartX + padL, yy); ctx.lineTo(chartX + padL + pw, yy); ctx.stroke();
+      // 决策窗口里铺自己的价格网格（随本窗口价格带拉伸），本跳那根才不会显得“悬空”
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath(); ctx.moveTo(dLeft + 6, py2(v)); ctx.lineTo(dLeft + dW - 8, py2(v)); ctx.stroke();
+      ctx.restore();
       ctx.fillStyle = CP.axis;
       ctx.fillText(v.toFixed(1), chartX + padL - 4, Math.max(mainTop + 7, Math.min(mainBot - 8, yy)));
     }
@@ -3360,7 +3400,7 @@ class Game {
     let stop = histN;
     for (let i = 0; i < bars.length; i++) {
       stop += bars[i];
-      if (stop >= n) break;
+      if (stop >= m) break;
       const bx = px(stop - 1) + 4;
       ctx.strokeStyle = CP.line;
       ctx.setLineDash && ctx.setLineDash([3, 3]);
@@ -3368,42 +3408,63 @@ class Game {
       ctx.setLineDash && ctx.setLineDash([]);
     }
 
-    // 3D 蜡烛：高光、暗面、投影
-    for (let i = 0; i < n; i++) {
-      const c = cs[i];
+    // 3D 蜡烛：高光、暗面、投影。决策窗口里的本跳 K 线按 kAnim 从开盘价逐渐长出来
+    const animK = (this.kAnim == null) ? 1 : this.kAnim;
+    const grow = 1 - Math.pow(1 - Math.max(0, Math.min(1, animK)), 3);
+    const drawOne = (c, cx, width, alpha, growK, isLast, pyFn) => {
       const up = c.close >= c.open;
-      const isHist = i < histN;
-      const isLast = i === n - 1;
-      const cx = px(i);
-      const top = py(Math.max(c.open, c.close));
-      const bot = py(Math.min(c.open, c.close));
-      const bodyH = Math.max(2, bot - top);
-      const light = LT ? (up ? '#F79B93' : '#83C6E8') : (up ? '#ff7d89' : '#4fe7bd');
+      const pyf = pyFn || py;
+      const oy = pyf(c.open);
+      const gk = growK == null ? 1 : growK;
+      const closeY = oy + (pyf(c.close) - oy) * gk;
+      const highY = oy + (pyf(c.high) - oy) * gk;
+      const lowY = oy + (pyf(c.low) - oy) * gk;
+      const top = Math.min(oy, closeY);
+      const bot = Math.max(oy, closeY);
+      const bodyH = Math.max(1.6, bot - top);
+      const light = LT ? (up ? '#F79B93' : '#84D3AE') : (up ? '#ff7d89' : '#5FE3A6');
       const mid = up ? CP.up : CP.down;
-      const dark = LT ? (up ? '#BE3B33' : '#1F6C99') : (up ? '#a92438' : '#0c7f62');
+      const dark = LT ? (up ? '#BE3B33' : '#1F7A55') : (up ? '#a92438' : '#0B6B46');
       ctx.save();
-      ctx.globalAlpha = isHist ? (LT ? 0.42 : 0.5) : 1;
-      ctx.strokeStyle = up ? (LT ? 'rgba(200,64,58,.95)' : 'rgba(255,96,112,.9)') : (LT ? 'rgba(31,108,153,.95)' : 'rgba(34,220,170,.9)');
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = up ? (LT ? 'rgba(200,64,58,.95)' : 'rgba(255,96,112,.9)') : (LT ? 'rgba(31,122,85,.95)' : 'rgba(35,192,107,.9)');
       ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(cx, py(c.high)); ctx.lineTo(cx, py(c.low)); ctx.stroke();
-      ctx.shadowColor = up ? 'rgba(224,87,79,.28)' : 'rgba(46,147,204,.26)';
+      ctx.beginPath(); ctx.moveTo(cx, Math.min(highY, lowY)); ctx.lineTo(cx, Math.max(highY, lowY)); ctx.stroke();
+      ctx.shadowColor = up ? 'rgba(224,87,79,.28)' : 'rgba(47,163,107,.26)';
       ctx.shadowBlur = isLast ? 5 : 2;
       ctx.shadowOffsetY = 2;
-      const grad = ctx.createLinearGradient(cx - cw / 2, 0, cx + cw / 2, 0);
+      const grad = ctx.createLinearGradient(cx - width / 2, 0, cx + width / 2, 0);
       grad.addColorStop(0, light);
       grad.addColorStop(0.35, mid);
       grad.addColorStop(1, dark);
       ctx.fillStyle = grad;
-      ctx.fillRect(cx - cw / 2, top, cw, bodyH);
+      ctx.fillRect(cx - width / 2, top, width, bodyH);
       ctx.shadowBlur = 0;
       ctx.fillStyle = LT ? 'rgba(255,255,255,.42)' : 'rgba(255,255,255,.25)';
-      ctx.fillRect(cx - cw / 2, top, cw, Math.min(2, bodyH));
+      ctx.fillRect(cx - width / 2, top, width, Math.min(2, bodyH));
       ctx.fillStyle = LT ? 'rgba(90,40,25,.14)' : 'rgba(0,0,0,.22)';
-      ctx.fillRect(cx + cw / 2 - 1, top, 1, bodyH);
+      ctx.fillRect(cx + width / 2 - 1, top, 1, bodyH);
       if (isLast) {
         ctx.strokeStyle = LT ? 'rgba(217,95,61,.95)' : 'rgba(247,201,72,.95)';
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(cx - cw / 2 - 2, top - 2, cw + 4, bodyH + 4);
+        ctx.strokeRect(cx - width / 2 - 2, top - 2, width + 4, bodyH + 4);
+      }
+      ctx.restore();
+    };
+    for (let i = 0; i < m; i++) {
+      drawOne(cs[i], px(i), cw, i < histN ? (LT ? 0.42 : 0.5) : 1, 1, false);
+    }
+    // 本跳 K 线：只画在右侧 1/4 决策窗口里，用它自己的价格带 py2
+    if (curN > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(dLeft + 2, stripTop - 2, dW - 4, stripPlotH + 4);
+      ctx.clip();
+      for (let i = m; i < n; i++) {
+        // 逐根生长：本跳有 curN 根时，按顺序一根接一根长出来，而不是齐刷刷一起冒
+        const j = curN > 1 ? (i - m) / curN : 0;
+        const k = Math.max(0, Math.min(1, (animK - j) * curN));
+        drawOne(cs[i], pxw(i), cwd, 1, 1 - Math.pow(1 - k, 3), false, py2);
       }
       ctx.restore();
     }
@@ -3416,7 +3477,8 @@ class Game {
       if (dash && ctx.setLineDash) ctx.setLineDash(dash);
       ctx.beginPath();
       let started = false;
-      for (let i = 0; i < vals.length; i++) {
+      const lim = Math.min(vals.length, m);
+      for (let i = 0; i < lim; i++) {
         if (vals[i] == null) continue;
         const xx = px(i), yy = py(vals[i]);
         if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
@@ -3426,7 +3488,8 @@ class Game {
     };
     const dots = (vals, color, r) => {
       ctx.fillStyle = color;
-      for (let i = 0; i < vals.length; i++) {
+      const lim = Math.min(vals.length, m);
+      for (let i = 0; i < lim; i++) {
         if (vals[i] == null) continue;
         ctx.beginPath();
         ctx.arc(px(i), py(vals[i]), r || 1.4, 0, Math.PI * 2);
@@ -3481,14 +3544,14 @@ class Game {
     const volBase = volBot - 12;
     const volMax = Math.max(vmax, ...all.volMa10.filter(v => v != null), 1);
     const volY = v => volBase - (v / volMax) * (volH - 20);
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < m; i++) {
       const c = cs[i];
       const cx = px(i);
       const vh = Math.max(1, (c.volume || 0) / volMax * (volH - 20));
       ctx.globalAlpha = i < histN ? 0.4 : 0.85;
       ctx.fillStyle = c.close >= c.open
         ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.55)')
-        : (LT ? 'rgba(46,147,204,.58)' : 'rgba(32,201,151,.55)');
+        : (LT ? 'rgba(47,163,107,.60)' : 'rgba(35,192,107,.55)');
       ctx.fillRect(cx - cw / 2, volBase - vh, cw, vh);
     }
     ctx.globalAlpha = 1;
@@ -3497,7 +3560,7 @@ class Game {
       ctx.lineWidth = 1;
       ctx.beginPath();
       let started = false;
-      for (let i = 0; i < vals.length; i++) {
+      for (let i = 0; i < Math.min(vals.length, m); i++) {
         if (vals[i] == null) continue;
         const xx = px(i), yy = volY(vals[i]);
         if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
@@ -3507,7 +3570,7 @@ class Game {
     volSeries(all.volMa5, CP.ma5);
     volSeries(all.volMa10, CP.ma10);
 
-    if (this.cross != null && this.cross >= 0 && this.cross < n) this.drawCrosshair(cs, px, py, hi, lo);
+    if (this.cross != null && this.cross >= 0 && this.cross < m) this.drawCrosshair(cs, px, py, hi, lo);
 
     ctx.fillStyle = CP.axis;
     ctx.font = '9px -apple-system,BlinkMacSystemFont,sans-serif';
@@ -3515,7 +3578,8 @@ class Game {
     ctx.textAlign = 'left';
   }
 
-  // 决策键：占用右侧 1/4 留白，两个小键横排在价格区右下方，不压 K 线
+  // 决策窗口：占右侧 1/4。上方写「第几跳 / 本跳几根」，中间是本跳 K 线（在 drawChartPro 里画），
+  // 下方是买 / 观望两枚 38×28 的键。左侧 3/4 只放历史与已走过的跳，比例固定 3:1。
   drawDecisionStrip(boxX, boxW, cw2) {
     const st = this.state;
     if (!st) return;
@@ -3532,7 +3596,55 @@ class Game {
     const stripW = boxX + boxW - stripLeft;
     const totalW = bw * 2 + gap;
     const bx = stripLeft + Math.max(3, (stripW - totalW) / 2);
-    const by = g.mainTop + g.mainH - 10 - bh;
+    // 决策栏贯穿整个图表高度（价格区 + 副图 + 成交量），按钮钉在栏底，避免压到副图
+    const stripBot = (g.volBot || g.mainBot) + 4;
+    const by = stripBot - bh - 8;
+
+    // 1/4 分隔线与底色，让决策区看起来是一个独立窗口，而不是“留白”
+    ctx.save();
+    ctx.strokeStyle = LT ? 'rgba(232,64,44,.22)' : 'rgba(247,201,72,.22)';
+    ctx.setLineDash && ctx.setLineDash([4, 4]);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(stripLeft + 0.5, g.mainTop - 4);
+    ctx.lineTo(stripLeft + 0.5, stripBot);
+    ctx.stroke();
+    ctx.setLineDash && ctx.setLineDash([]);
+    ctx.restore();
+    this.fillRound(stripLeft + 4, g.mainTop - 2, stripW - 8, stripBot - g.mainTop + 4, 10,
+      LT ? 'rgba(255,243,238,.92)' : 'rgba(255,255,255,.045)');
+
+    // 窗口标题：本跳几根 + 本跳收盘/涨跌；底部给持仓与可用资金
+    const total = Number(st.totalFrames || 5);
+    const cur = Math.min(Number(st.frame) || 1, total);
+    const barsArr = (st.stepBars || []);
+    const barsN = Number(barsArr[cur - 1] || 0);
+    if (barsN > 0) {
+      this.text('本跳 ' + barsN + ' 根', stripLeft + stripW / 2, g.mainTop + 5, 8.5,
+        LT ? 'rgba(150,108,90,.85)' : 'rgba(255,255,255,.55)', 'center');
+    }
+    const vs2 = st.visible || [];
+    const lastC = vs2[vs2.length - 1];
+    const prevC = vs2[vs2.length - 2] || lastC;
+    if (lastC) {
+      const chg = prevC && prevC.close ? (lastC.close / prevC.close - 1) * 100 : 0;
+      const upC = chg >= 0;
+      this.text(fmt(lastC.close) + ' ' + (upC ? '+' : '') + chg.toFixed(2) + '%',
+        stripLeft + stripW / 2, g.mainTop + 17, 9,
+        LT ? (upC ? '#C8403A' : '#1F7A55') : (upC ? '#ff7d89' : '#5FE3A6'), 'center', 'bold');
+    }
+    // 底部：持仓与可用资金，别让决策栏只剩按钮
+    const holdTxt = holding ? '持仓中' : '空仓';
+    const eqTxt = fmt(Number((st.portfolio && st.portfolio.equity) || 0));
+    this.text(holdTxt + ' · ' + eqTxt, stripLeft + stripW / 2, by - 22, 8,
+      LT ? 'rgba(150,108,90,.85)' : 'rgba(255,255,255,.5)', 'center');
+    // 本跳这一根的开高低收：填住决策栏中段，别让一根柱子孤零零悬着
+    if (lastC) {
+      const dim = LT ? 'rgba(150,108,90,.8)' : 'rgba(255,255,255,.5)';
+      const ink = LT ? 'rgba(84,52,38,.92)' : 'rgba(255,255,255,.78)';
+      this.text('开 ' + fmt(lastC.open) + '  高 ' + fmt(lastC.high), stripLeft + stripW / 2, by - 57, 7.8, dim, 'center');
+      this.text('低 ' + fmt(lastC.low) + '  收 ' + fmt(lastC.close), stripLeft + stripW / 2, by - 45, 7.8, ink, 'center');
+    }
 
     const cTop = holding ? '#4FA6D2' : '#F4725E';
     const cBot = holding ? '#2E93CC' : '#E0574F';
@@ -3607,6 +3719,7 @@ class Game {
     const LT = this.ui().light;
     const vals = {};
     def.keys.forEach(k => { vals[k.k] = vs(def.series[k.k]); });
+    const lim = (this.geo && this.geo.n) || 0;
     let a = Infinity, b = -Infinity;
     def.keys.forEach(k => {
       for (const v of vals[k.k]) {
@@ -3631,20 +3744,20 @@ class Game {
     def.keys.forEach(k => {
       if (k.kind === 'bar') {
         const base = zeroY == null ? y + h - pad : zeroY;
-        for (let i = 0; i < vals[k.k].length; i++) {
+        for (let i = 0; i < Math.min(vals[k.k].length, lim); i++) {
           const v = vals[k.k][i];
           if (v == null) continue;
           const yy = py(v);
           ctx.fillStyle = v >= 0
             ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.72)')
-            : (LT ? 'rgba(46,147,204,.6)' : 'rgba(32,201,151,.72)');
+            : (LT ? 'rgba(47,163,107,.6)' : 'rgba(35,192,107,.72)');
           ctx.fillRect(px(i) - cw / 2, Math.min(yy, base), Math.max(2, cw), Math.max(1, Math.abs(base - yy)));
         }
       } else {
         ctx.strokeStyle = k.c; ctx.lineWidth = 1.1;
         ctx.beginPath();
         let started = false;
-        for (let i = 0; i < vals[k.k].length; i++) {
+        for (let i = 0; i < Math.min(vals[k.k].length, lim); i++) {
           const v = vals[k.k][i];
           if (v == null) continue;
           const xx = px(i), yy = py(v);
@@ -3668,6 +3781,7 @@ class Game {
     const P = this._chartPal || {};
     const LT = this.ui().light;
     const dif = all.macd.dif, dea = all.macd.dea, hist = all.macd.hist;
+    const lim = (this.geo && this.geo.n) || hist.length;
     let maxAbs = 0.01;
     for (const v of dif.concat(dea, hist)) if (v != null) maxAbs = Math.max(maxAbs, Math.abs(v));
     const zero = y + h / 2;
@@ -3681,7 +3795,7 @@ class Game {
       const yy = py(hist[i]);
       ctx.fillStyle = hist[i] >= 0
         ? (LT ? 'rgba(224,87,79,.62)' : 'rgba(255,77,94,.72)')
-        : (LT ? 'rgba(46,147,204,.6)' : 'rgba(32,201,151,.72)');
+        : (LT ? 'rgba(47,163,107,.6)' : 'rgba(35,192,107,.72)');
       ctx.fillRect(cx - cw / 2, Math.min(yy, zero), cw, Math.max(1, Math.abs(zero - yy)));
     }
     const line = (vals, color) => {
@@ -3705,6 +3819,7 @@ class Game {
     const P = this._chartPal || {};
     const LT = this.ui().light;
     const { k, d, j } = all.kdj;
+    const lim = (this.geo && this.geo.n) || k.length;
     const py = v => y + h - Math.max(0, Math.min(100, v)) / 100 * h;
     ctx.strokeStyle = P.grid || 'rgba(255,255,255,.12)';
     ctx.setLineDash && ctx.setLineDash([3, 3]);
@@ -3744,7 +3859,8 @@ class Game {
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     let started = false;
-    for (let i = 0; i < vals.length; i++) {
+    const limR = (this.geo && this.geo.n) || vals.length;
+    for (let i = 0; i < Math.min(vals.length, limR); i++) {
       if (vals[i] == null) continue;
       const xx = px(i), yy = py(vals[i]);
       if (!started) { ctx.moveTo(xx, yy); started = true; } else ctx.lineTo(xx, yy);
