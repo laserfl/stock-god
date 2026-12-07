@@ -19,6 +19,8 @@ fi
 if [ "$NEED_SEED" = "1" ] && [ -f /opt/application/seed/levels.json ]; then
   cp /opt/application/seed/levels.json "$LEVELS_FILE"
   printf '%s' "$SEED_VERSION" > "$VERSION_FILE"
+  # 这次是"换了新种子"，要让对象存储里的旧关卡库让位，不能反被它盖回去
+  export LEVELS_SEED_FRESH=1
 fi
 
 # 有对象存储配置时，启动前把关卡库和账号库拉回来（失败不阻断启动）。
