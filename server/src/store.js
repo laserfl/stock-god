@@ -362,6 +362,19 @@ class Store {
     return this.db.results.filter(r => r.openid === openid);
   }
 
+  // 清历史成绩：只清对局和成绩，账号、配置、关卡都不动。
+  // 关卡库重编号/大改之后，旧 levelId 会对到别的关上，不清就会看到"莫名其妙的已通关"。
+  resetRecords() {
+    const cleared = {
+      runs: Object.keys(this.db.runs || {}).length,
+      results: (this.db.results || []).length
+    };
+    this.db.runs = {};
+    this.db.results = [];
+    this.saveDb();
+    return cleared;
+  }
+
   bestOf(openid, levelId) {
     let best = null;
     for (const r of this.db.results) {

@@ -292,6 +292,12 @@
         </div>
         <div class="actions"><button class="gold" id="btnSaveMaint">保存维护状态</button><span class="status" id="maintStatus"></span></div>
       </div>
+
+      <div class="card">
+        <h3>清空历史成绩</h3>
+        <p class="sub">关卡库大改（换关卡、重编号）之后用。只清玩家对局与成绩，账号、关内道具、排行榜配置都不动；清完所有人从第 1 关重新开始，已通关/星级/进度全部归零。</p>
+        <div class="actions"><button class="ghost" id="btnResetRecords" style="color:#ff8b96;border-color:rgba(255,139,150,.5)">清空历史成绩</button><span class="status" id="resetStatus"></span></div>
+      </div>
     </section>
 
     <!-- 广告配置 -->
@@ -1250,6 +1256,21 @@ $('btnSaveAd').onclick = () => saveConfig({
 
 $('cfgBoard').onclick = function () { this.classList.toggle('on'); $('cfgBoardTxt').textContent = this.classList.contains('on') ? '排行榜已开启' : '排行榜已关闭'; };
 $('cfgMaint').onclick = function () { this.classList.toggle('on'); $('cfgMaintTxt').textContent = this.classList.contains('on') ? '维护中（玩家端暂停开局）' : '正常运营'; };
+
+if ($('btnResetRecords')) $('btnResetRecords').onclick = async () => {
+  if (!confirm('清空全部玩家的对局与成绩？\n\n账号、道具、关卡、配置都不动；清完所有人从第 1 关重新开始，已通关/星级/进度归零。这个操作不可撤销。')) return;
+  const word = prompt('确认请再输入一次：清空成绩');
+  if ((word || '').trim() !== '清空成绩') return setStatus('resetStatus', '已取消', 'err');
+  try {
+    const r = await api('/api/admin/reset-records', { method: 'POST' });
+    const c = r.cleared || {};
+    setStatus('resetStatus', '已清空：对局 ' + (c.runs || 0) + ' 条，成绩 ' + (c.results || 0) + ' 条', 'ok');
+    toast('历史成绩已清空', true);
+    if (typeof loadOverview === 'function') loadOverview();
+  } catch (e) {
+    setStatus('resetStatus', '清空失败：' + e.message, 'err');
+  }
+};
 
 ['fCode', 'fStart', 'fEnd', 'fStepBars'].forEach(id => {
   $(id).addEventListener('input', () => {

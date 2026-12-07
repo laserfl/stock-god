@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.39';
+const VERSION = '0.9.40';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -987,6 +987,12 @@ function createApp(options = {}) {
         }
         if (typeof body.gameName === 'string' && body.gameName.trim()) patch.gameName = body.gameName.trim().slice(0, 16);
         return send(res, 200, { ok: true, config: store.updateConfig(patch) });
+      }
+
+      // 清历史成绩（只清对局与成绩，账号/配置/关卡不动），用于关卡大改后重置进度
+      if (req.method === 'POST' && path === '/api/admin/reset-records') {
+        const cleared = store.resetRecords();
+        return send(res, 200, { ok: true, cleared });
       }
 
       return send(res, 404, { error: 'admin api not found' });
