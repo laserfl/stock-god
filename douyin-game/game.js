@@ -2881,7 +2881,7 @@ class Game {
 
     // 主张：主标一句，副标两句
     const tx = x + 22 + ss + 13;
-    this.text('妖股复盘，操盘预演', tx, top + 30, 18, c.title, 'left', 'bold');
+    this.text('复盘妖股，预演操盘', tx, top + 30, 18, c.title, 'left', 'bold');
     this.text('1999 年至今的妖股，一关一段', tx, top + 60, 9.8, c.sub, 'left');
     this.text('它怎么飞、怎么杀——这段行情练你的盘感', tx, top + 79, 9.8, c.sub, 'left');
 
