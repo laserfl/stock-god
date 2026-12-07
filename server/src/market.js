@@ -254,9 +254,10 @@ function upstream(label, status, body, extra) {
 async function fetchRaw(code, start, end, before, inside) {
   const symbol = symbolOf(code);
   const extra = Math.round(before * 1.6) + 40;
-  const beg = inside ? daysBefore(start, 150) : daysBefore(start, extra);
+  // inside 关卡要留足指标预热：往前抓 320 个自然日（约 210 根），够 ATRP/ICHIMOKU 这类长回看
+  const beg = inside ? daysBefore(start, 320) : daysBefore(start, extra);
   const span = Math.max(1, Math.ceil((Date.parse(end) - Date.parse(start)) / 86400000) + 40);
-  const count = inside ? Math.max(160, span + 120) : before + 40;
+  const count = inside ? Math.max(330, span + 300) : before + 40;
   const attempts = [];
   const tryOne = async (label, run) => {
     const t0 = Date.now();
@@ -337,8 +338,12 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     .map(x => String(x || '').toUpperCase())
     .filter((id, i, arr) => indicators.meta(id) && arr.indexOf(id) === i)
     .slice(0, 5);
-  const indPack = indicators.computeFor(parsed.candles, pickedIds, lib);
-  const indStart = inside ? win.a : win.a - win.beforeN;
+  // 可见区间起点（绝对下标）：history 第一根；指标要从这里往前就够预热
+  const visStart = Math.max(0, win.a - win.beforeN);
+  const need = indicators.warmupBars(pickedIds, lib);
+  const cut = Math.max(0, visStart - need);
+  const candlesOut = cut > 0 ? parsed.candles.slice(cut) : parsed.candles;
+  const indPack = indicators.computeFor(candlesOut, pickedIds, lib);
 
   if (dataDir) {
     const dir = path.join(dataDir, 'market');
@@ -354,7 +359,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
       stepBars: win.stepBars,
       fetchedAt: new Date().toISOString(),
       source: `${raw.source || '行情源'} 不复权日K`,
-      candles: parsed.candles
+      candles: candlesOut
     }, null, 2) + '\n', 'utf8');
   }
 
@@ -372,7 +377,7 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     frames: win.stepBars.length,
     stepBars: win.stepBars,
     totalBars: win.totalBars,
-    candles: parsed.candles,
+    candles: candlesOut,
     history: win.history,
     play: win.play,
     suggestedName: pattern.name,
@@ -381,7 +386,9 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     picked: pickedIds,
     pickedMeta: pickedIds.map(id => indicators.meta(id, lib && lib[id] && lib[id].params)).filter(Boolean),
     ind: indPack,
-    indStart,
+    indStart: visStart - cut,
+    warmupNeed: need,
+    warmupActual: Math.min(visStart, need),
     snapshot: snap
   };
 }

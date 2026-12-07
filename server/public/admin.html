@@ -200,6 +200,7 @@
             <div class="actions">
               <button class="primary" id="btnPreview">抓取并预览</button>
               <button class="gold" id="btnSave">保存关卡</button>
+              <button class="ghost" id="btnRefetch" title="按原起止日重新抓行情，自动多取指标预热需要的前置 K 线">回补历史 K 线</button>
               <button class="ghost" id="btnPing" title="从服务器视角测试行情源是否可用">行情源体检</button>
               <span class="status" id="status">等待操作</span>
             </div>
@@ -773,7 +774,27 @@ async function saveLevel() {
 
 function setBusy(v) {
   busy = v;
-  ['btnPreview', 'btnSave', 'btnNew', 'btnPing', 'btnIndSave', 'btnIndReset'].forEach(id => { if ($(id)) $(id).disabled = v; });
+  ['btnPreview', 'btnSave', 'btnNew', 'btnPing', 'btnIndSave', 'btnIndReset', 'btnRefetch'].forEach(id => { if ($(id)) $(id).disabled = v; });
+}
+
+// 老关卡补前置 K 线：按原股票与起止日重抓，指标预热够不够看返回的 warmupActual/warmupNeed
+async function refetchCandles() {
+  if (!currentLevelId) return setStatus('status', '先载入一关再回补', 'err');
+  setBusy(true);
+  hideErr();
+  setStatus('status', '正在重抓历史 K 线…');
+  try {
+    const r = await api('/api/admin/levels/' + encodeURIComponent(currentLevelId) + '/refetch', { method: 'POST' });
+    await selectLevel(currentLevelId);
+    const short = r.warmupActual < r.warmupNeed;
+    setStatus('status', '已回补 ' + r.candles + ' 根 K 线（预热 ' + r.warmupActual + '/' + r.warmupNeed + ' 根）' +
+      (short ? '，该股上市初期历史不足，靠前的指标会缺值' : '，指标已从第一根起有值'), short ? 'err' : 'ok');
+  } catch (e) {
+    setStatus('status', '回补失败', 'err');
+    showErr(e.message);
+  } finally {
+    setBusy(false);
+  }
 }
 
 /* ---------------- 指标库表格 ---------------- */
@@ -1079,6 +1100,7 @@ $('btnNew').onclick = newLevel;
 $('btnPreview').onclick = doPreview;
 $('btnPing').onclick = doPing;
 $('btnSave').onclick = saveLevel;
+if ($('btnRefetch')) $('btnRefetch').onclick = refetchCandles;
 $('btnIndSave').onclick = saveIndicators;
 $('btnIndReset').onclick = resetIndicators;
 $('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };

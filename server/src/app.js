@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.25';
+const VERSION = '0.9.26';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -310,6 +310,25 @@ function createApp(options = {}) {
     } catch (e) {
       e.status = 400;
       throw e;
+    }
+    // 指标预热体检：可见区间第一根起，所选指标必须都有数值，否则等于「副图是空的」
+    // （老关卡只有窗口级几根 K 线时就会这样，需要重新抓取补前置历史）
+    const sl = engine.sliceLevel(level);
+    const pack = indicators.computeFor(level.candles, level.indicators);
+    const from = sl.offset;
+    const to = Math.min(level.candles.length, sl.offset + sl.before + sl.play.length);
+    const emptyInd = [];
+    for (const id of level.indicators) {
+      const it = pack[String(id).toUpperCase()];
+      if (!it) { emptyInd.push(id); continue; }
+      const segs = it.keys.map(k => (it.series[k.k] || []).slice(from, to));
+      if (!segs.some(arr => arr.some(v => v !== null && Number.isFinite(v)))) emptyInd.push(id);
+    }
+    if (emptyInd.length) {
+      throw Object.assign(new Error(
+        `这些指标在可见区间内没有数值：${emptyInd.join('、')}。原因通常是开始日之前的历史 K 线不够（例 ATRP 需 14+100 根、TSI 需 25+13 根）。` +
+        `请在后台重新「预览并保存」本关以自动补足前置 K 线，或把开始日往后挪。`
+      ), { status: 400 });
     }
   }
 
@@ -783,9 +802,9 @@ function createApp(options = {}) {
           picked,
           pickedMeta: picked.map(id => indicators.meta(id, lib && lib[id] && lib[id].params)),
           ind: indicators.computeFor(level.candles, picked, lib),
-          indStart: level.layout === 'inside'
-            ? level.candles.findIndex(c => c.date >= level.start)
-            : Math.max(0, level.candles.findIndex(c => c.date >= level.start) - Number(level.before || 0)),
+          indStart: win.offset,
+          before: win.before,
+          offset: win.offset,
           snapshot: indicators.snapshot(level.candles),
           play: win.play
         });
@@ -804,6 +823,40 @@ function createApp(options = {}) {
         await store.pullLevelsBeforeWrite();
         store.upsertLevel(body.level);
         return send(res, 200, { ok: true, levels: store.levels.length });
+      }
+
+      // 老关卡回补：按原 start/end 重抓行情（含指标预热的前置 K 线），指标从第一根起就有值
+      if (req.method === 'POST' && /^\/api\/admin\/levels\/[^/]+\/refetch$/.test(path)) {
+        const id = decodeURIComponent(path.slice('/api/admin/levels/'.length, -'/refetch'.length));
+        const level = store.getLevel(id);
+        if (!level) return send(res, 404, { error: '关卡不存在' });
+        const code = level.source && level.source.code;
+        if (!/^\d{6}$/.test(String(code || ''))) {
+          return send(res, 400, { error: '这关没记录股票代码，无法自动回补，请重新选股预览后保存' });
+        }
+        const data = await market.preview({
+          code,
+          start: level.start,
+          end: level.end,
+          before: level.before,
+          frames: level.frames,
+          stepBars: level.stepBars,
+          indicators: level.indicators,
+          layout: level.layout || 'inside',
+          lib: store.db.config.indicatorLib
+        });
+        const next = { ...level, candles: data.candles };
+        validateLevel(next);
+        await store.pullLevelsBeforeWrite();
+        store.upsertLevel(next);
+        return send(res, 200, {
+          ok: true,
+          id: level.id,
+          candles: data.candles.length,
+          warmupNeed: data.warmupNeed,
+          warmupActual: data.warmupActual,
+          source: data.source
+        });
       }
 
       if (req.method === 'DELETE' && path.startsWith('/api/admin/levels/')) {

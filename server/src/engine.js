@@ -58,7 +58,7 @@ function stepStarts(stepBars) {
   return out;
 }
 
-function sliceLevel(level) {
+function sliceLevel(level, indicatorLib) {
   const candles = level.candles;
   const a = candles.findIndex(c => c.date >= level.start);
   if (a < 0) throw new Error('关卡 start 找不到对应 K 线');
@@ -112,8 +112,10 @@ function sliceLevel(level) {
   if (total > play.length) {
     throw new Error(`关卡 ${level.id} 每跳合计 ${total} 根，超过时间窗口的 ${play.length} 根 K 线`);
   }
-  // 指标预热：取可见区间之前的一段真实 K 线，仅作为老客户端本地算指标的兜底
-  const warmup = candles.slice(Math.max(0, histStart - 80), histStart);
+  // 指标预热：按所选指标参数决定要往前带多少根（TSI 25 就要 25 根，ATRP 要 14+100 根），
+  // 供老客户端本地算指标兜底，也用于后台校验「这关的指标是否从头到尾都有值」
+  const needBars = indicators.warmupBars(level.indicators, indicatorLib || IND_LIB);
+  const warmup = candles.slice(Math.max(0, histStart - needBars), histStart);
   return {
     history,
     play,

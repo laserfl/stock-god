@@ -722,6 +722,27 @@ function libParams(lib, id) {
   return resolveParams(def, lib && lib[def.id] && lib[def.id].params);
 }
 
+// 指标预热：算「可见区间第一根」的准确值，前面至少要有多少根真实 K 线。
+// 取所有参数之和（MACD 快慢+信号、ATRP 周期+回看、ICHIMOKU 9+26+52 等都能覆盖），
+// 平滑类再乘 1.6 补齐 EMA 收敛，最少 30 根、最多 200 根。
+function warmupBars(ids, lib) {
+  const wanted = Array.isArray(ids) && ids.length ? ids : REGISTRY.map(r => r.id);
+  let worst = 30;
+  for (const raw of wanted) {
+    const def = BY_ID.get(String(raw || '').toUpperCase());
+    if (!def) continue;
+    const p = libParams(lib, def.id);
+    let sum = 0;
+    for (const k of Object.keys(p)) {
+      const v = Number(p[k]);
+      if (Number.isFinite(v) && v > 0) sum += v;
+    }
+    const need = Math.ceil(Math.max(sum * 1.6, 30));
+    if (need > worst) worst = need;
+  }
+  return Math.min(200, worst);
+}
+
 // 计算指定指标，返回 { ID: {type, zero, range, keys, series, params} }
 function computeFor(candles, ids, lib) {
   const out = {};
@@ -804,5 +825,5 @@ function tailSnapshot(candles, ids) {
 
 module.exports = {
   MA, EMA, RMA, SMACN, WMA, HMA, MACD, KDJ, RSI, BOLL, ATR, volumeMA: VolumeMA,
-  computeAll, snapshot, computeFor, list, meta, tailSnapshot, REGISTRY, libParams, paramText
+  computeAll, snapshot, computeFor, list, meta, tailSnapshot, REGISTRY, libParams, paramText, warmupBars
 };
