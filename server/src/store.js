@@ -67,7 +67,8 @@ function normalizeStepBars(level) {
   }
   level.indicators = level.indicators
     .map(s => String(s).toUpperCase())
-    .filter(s => !['MA', 'VOL', 'K'].includes(s))
+    // 只清历史遗留的主图开关项；MA 现在是指标库里正式的均线指标，不能再剔
+    .filter(s => !['VOL', 'K'].includes(s))
     .slice(0, 8);
   level.hints = Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0));
   level.layout = level.layout === 'inside' ? 'inside' : 'legacy';
@@ -201,6 +202,20 @@ class Store {
   }
 
   // 软删除：进回收站，随时能找回；真正清空走 purgeLevel
+  // 批量写入（导入案例用）：一次落盘，别 500 关各写一遍
+  upsertLevels(list) {
+    for (const level of (Array.isArray(list) ? list : [])) {
+      normalizeStepBars(level);
+      const idx = this.levels.findIndex(l => l.id === level.id);
+      if (idx >= 0) this.levels[idx] = level;
+      else this.levels.push(level);
+    }
+    writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
+  }
+
   deleteLevel(id) {
     const lv = this.getLevel(id);
     if (!lv) return false;

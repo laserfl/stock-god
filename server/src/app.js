@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.36';
+const VERSION = '0.9.37';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -280,7 +280,7 @@ function createApp(options = {}) {
     if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
     normalizeStepBars(level);
     if (!level.name || String(level.name).length > 20) throw Object.assign(new Error('关卡名 1~20 字'), { status: 400 });
-    if (level.note !== undefined && String(level.note).length > 240) throw Object.assign(new Error('形态解读最多 240 字'), { status: 400 });
+    if (level.note !== undefined && String(level.note).length > 600) throw Object.assign(new Error('形态解读最多 600 字'), { status: 400 });
     if (level.story !== undefined && String(level.story).length > 300) throw Object.assign(new Error('关卡故事最多 300 字'), { status: 400 });
     if (level.kStory !== undefined && String(level.kStory).length > 800) throw Object.assign(new Error('K 线故事解读最多 800 字'), { status: 400 });
     if (!Array.isArray(level.candles) || level.candles.length < 10) throw Object.assign(new Error('K 线不足 10 根'), { status: 400 });
@@ -881,6 +881,30 @@ function createApp(options = {}) {
         if (dead && dead.deleted) return send(res, 400, { error: `ID ${level.id} 在回收站里，先恢复它，或换个 ID` });
         store.upsertLevel(level);
         return send(res, 200, { ok: true, levels: store.activeLevels().length, healed });
+      }
+
+      // 批量导入：一次校验、一次落盘；逐条回执哪些没进来
+      if (req.method === 'POST' && path === '/api/admin/levels/bulk') {
+        const body = await readBody(req);
+        const list = Array.isArray(body.levels) ? body.levels : [];
+        if (!list.length) return send(res, 400, { error: 'levels 不能为空' });
+        await store.pullLevelsBeforeWrite();
+        const good = [];
+        const failed = [];
+        for (const lv of list) {
+          try {
+            validateLevel(lv, { skipWarmup: true });
+            const short = warmupShortfall(lv);
+            if (short.length) throw Object.assign(new Error('指标预热不足：' + short.map(x => x.id + ' 缺 ' + x.lack + ' 根').join('、')), { status: 400 });
+            const dead = store.getAnyLevel(lv.id);
+            if (dead && dead.deleted) throw Object.assign(new Error(`ID ${lv.id} 在回收站里`), { status: 400 });
+            good.push(lv);
+          } catch (e) {
+            failed.push({ id: (lv && lv.id) || '', name: (lv && lv.name) || '', seq: (lv && lv.seq) || '', error: e.message });
+          }
+        }
+        if (good.length) store.upsertLevels(good);
+        return send(res, 200, { ok: true, imported: good.length, failed: failed.length, failures: failed, levels: store.activeLevels().length });
       }
 
       // 一键回补全部关卡：只补 K 线，不动其它字段

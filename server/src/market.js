@@ -413,4 +413,4 @@ function buildLevel({ id, name, pattern, note, preview, before, hints = 1, layou
   };
 }
 
-module.exports = { preview, ping, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars };
+module.exports = { preview, ping, buildLevel, sliceWindow, sliceWindowInside, parseRows, validate, guessPattern, symbolOf, defaultStepBars, fetchRaw, daysBefore };

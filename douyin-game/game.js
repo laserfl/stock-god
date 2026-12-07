@@ -997,6 +997,7 @@ class Game {
       this.busy = false;
       this.shareMsg = '';
       this.dialog = null;
+      this.storySheet = false;
       this.idleTip = false;
       this.pendingVideoShare = false;
       this.startRecording();
@@ -2012,6 +2013,18 @@ class Game {
     }
     if (line) lines.push(line);
     return lines;
+  }
+
+  // 按宽度截断，用于「3 行放不下」时收尾，避免出现半句
+  ellipsize(str, maxWidth, size) {
+    const chars = Array.from(String(str || ''));
+    ctx.font = 'normal ' + size + 'px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif';
+    let out = '';
+    for (const ch of chars) {
+      if (ctx.measureText(out + ch).width > maxWidth) break;
+      out += ch;
+    }
+    return out || chars.slice(0, 1).join('');
   }
 
   // 正文里的道具名单独上色，避免玩家看漏“会扣道具”这件事
@@ -3175,6 +3188,7 @@ class Game {
     this.text('历史形态训练，仅供娱乐，不构成投资建议。', W / 2, H - 13, 8, U.light ? U.muted : 'rgba(255,255,255,.38)', 'center');
 
     if (this.result) this.drawResult();
+    if (this.storySheet) this.drawStorySheet();
   }
 
   // 关卡说明：只取后台的【关卡故事】，不再混入盘面提示
@@ -3186,7 +3200,15 @@ class Game {
     const story = String(st.story || '');
     if (!story.trim()) return y; // 没写关卡故事就不占位，别留个空壳卡片
     const maxW = W - 48;
-    const storyLines = story ? this.wrap(story, maxW, 10).slice(0, 3) : [];
+    const all = this.wrap(story, maxW, 10);
+    const LIMIT = 3;
+    const more = all.length > LIMIT;
+    const storyLines = more ? all.slice(0, LIMIT) : all;
+    if (more) {
+      // 末行留出「全文」按钮的位置再收尾，避免文字被截断在半句上
+      const last = storyLines[LIMIT - 1];
+      storyLines[LIMIT - 1] = this.ellipsize(last, maxW - 34, 10) + '…';
+    }
     const h = 24 + storyLines.length * 15;
     if (U.light) {
       this.fillRound(14, y, W - 28, h, 12, U.panel);
@@ -3197,7 +3219,49 @@ class Game {
     this.text('关卡说明', 24, y + 4, 9, U.accent, 'left', 'bold');
     let ty = y + 21;
     storyLines.forEach(l => { this.text(l, 24, ty, 10, U.light ? U.text : '#e9e1fb'); ty += 15; });
+    this.hit = this.hit || {};
+    if (more) {
+      const bw = 40, bh = 16;
+      const bx = 14 + W - 28 - 10 - bw, by = y + 3;
+      this.fillRound(bx, by, bw, bh, 8, U.light ? 'rgba(232,64,44,.10)' : 'rgba(255,120,96,.18)');
+      this.strokeRound(bx, by, bw, bh, 8, U.light ? 'rgba(232,64,44,.35)' : 'rgba(255,150,130,.45)', 0.8);
+      this.text('全文', bx + bw / 2, by + bh / 2, 9, U.light ? U.accent : '#ffb9a8', 'center', 'bold');
+      this.hit.storyMore = { x: bx - 6, y: by - 6, w: bw + 12, h: bh + 12 };
+      this.hit.storyCard = { x: 14, y, w: W - 28, h };
+    }
     return y + h + 6;
+  }
+
+  // 关卡说明全文浮层：长故事 3 行放不下时，点「全文」看完整段落
+  drawStorySheet() {
+    const W = this.W, H = this.H;
+    const st = this.state;
+    if (!st) return;
+    const U = this.ui();
+    const story = String(st.story || '');
+    const pw = W - 44, px = 22;
+    const lines = this.wrap(story, pw - 32, 11);
+    const lh = 17;
+    let ph = 62 + lines.length * lh + 34;
+    if (ph > H - 80) ph = H - 80;
+    const py = Math.max(40, (H - ph) / 2);
+    ctx.fillStyle = 'rgba(8,12,22,.52)';
+    ctx.fillRect(0, 0, W, H);
+    this.fillRound(px, py, pw, ph, 16, U.light ? '#ffffff' : 'rgba(18,28,48,.98)');
+    this.strokeRound(px, py, pw, ph, 16, U.light ? 'rgba(232,64,44,.35)' : 'rgba(255,255,255,.25)', 1.2);
+    this.text('关卡说明', px + 16, py + 14, 11, U.light ? U.accent : '#ffb9a8', 'left', 'bold');
+    let ty = py + 38;
+    const maxY = py + ph - 34;
+    for (const l of lines) {
+      if (ty > maxY) break;
+      this.text(l, px + 16, ty, 11, U.light ? U.text : '#e9e1fb');
+      ty += lh;
+    }
+    const bw = 96, bh = 30, bx = px + pw / 2 - bw / 2, by = py + ph - bh - 12;
+    this.fillRound(bx, by, bw, bh, 15, U.light ? U.accent : '#E8402C');
+    this.text('知道了', bx + bw / 2, by + bh / 2, 11, '#ffffff', 'center', 'bold');
+    this.hit = this.hit || {};
+    this.hit.storySheetClose = { x: bx - 10, y: by - 10, w: bw + 20, h: bh + 20 };
   }
 
   drawHeader(inSelect) {
@@ -4626,6 +4690,12 @@ class Game {
       this.draw();
     }
     this.resetIdle();
+    // 关卡说明全文浮层优先吃掉点击
+    if (this.storySheet) {
+      this.storySheet = false;
+      this.draw();
+      return;
+    }
     // 设置浮层优先吃掉点击
     if (this.settings) {
       if (this.inside(this.hit.setClose, x, y)) { this.settings = false; this.draw(); return; }
@@ -4690,6 +4760,11 @@ class Game {
       return;
     }
     if (this.inside(this.hit.back, x, y)) return this.exitLevel();
+    if (this.hit.storyMore && this.inside(this.hit.storyMore, x, y)) {
+      this.storySheet = true;
+      this.draw();
+      return;
+    }
     if (this.inside(this.hit.settings, x, y)) {
       this.settings = true;
       this.draw();

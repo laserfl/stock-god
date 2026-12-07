@@ -179,7 +179,7 @@
         <div class="lv-box">
           <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><span style="display:flex;gap:6px"><button class="ghost mini" id="btnTrash" title="误删的关卡在这里找回">回收站 <span id="trashCount">0</span></button><button class="ghost mini" id="btnRefetchAll" title="按每关原起止日重抓行情并补齐指标预热">全部回补</button><button class="ghost mini" id="btnNew">+ 新建</button></span></div>
           <div class="hint" style="margin:0 0 8px">拖动「⠿」排序，或点 <b>⇈</b> 一键置顶、<b>⇢</b> 输入目标名次直接跳位；↑ ↓ 微调。顺序自动保存。</div>
-          <input id="lvFilter" placeholder="搜关卡 ID / 名称，快速定位" style="width:100%;box-sizing:border-box;margin:0 0 8px;font-size:11px;padding:6px 8px">
+          <input id="lvFilter" placeholder="搜 ID / 关卡名 / 股票代码或名称 / 日期" style="width:100%;box-sizing:border-box;margin:0 0 8px;font-size:11px;padding:6px 8px">
           <div class="list" id="levelList"></div>
           <div class="trash" id="trashBox">
             <div class="th"><span>回收站 · 已回收的关卡不参与闯关，恢复后排在最后一关</span><button class="ghost mini" id="btnTrashClose">收起</button></div>
@@ -210,7 +210,7 @@
               </div>
 
               <div class="span4"><label>关卡故事（前台关卡下方展示）</label><textarea id="fStory" maxlength="300" placeholder="什么时期、哪只股票、发生了什么。例：1999 年「5·19」行情前夕，科网热潮刚起，公司宣布进军网络，股价连续放量拉升。"></textarea><div class="count" id="cStory"></div></div>
-              <div class="span4"><label>形态解读 / 盘面提示</label><textarea id="fNote" maxlength="240" placeholder="量价特征、形态要点，前台以「盘面提示」展示。例：放量上攻量比 ≥1.5、MACD 金叉、突破 20 日新高。"></textarea><div class="count" id="cNote"></div></div>
+              <div class="span4"><label>形态解读 / 盘面提示</label><textarea id="fNote" maxlength="600" placeholder="量价特征、形态要点，前台以「盘面提示」展示。例：放量上攻量比 ≥1.5、MACD 金叉、突破 20 日新高。"></textarea><div class="count" id="cNote"></div></div>
               <div class="span4"><label>K 线故事解读（结算页展示，讲清全貌）</label><textarea id="fKStory" maxlength="800" style="min-height:96px" placeholder="这段走势怎么来的、背后发生了什么、后来又怎么走。玩家闯关结束后才看到，用来复盘整段行情。"></textarea><div class="count" id="cKStory"></div></div>
             </div>
             <div class="actions">
@@ -469,7 +469,11 @@ let lvQuery = '';
 function renderLevelList() {
   const q = lvQuery.trim().toLowerCase();
   const rows = levels.map((l, i) => ({ l, i })).filter(({ l }) => !q ||
-    String(l.id).toLowerCase().includes(q) || String(l.name || '').toLowerCase().includes(q));
+    String(l.id).toLowerCase().includes(q) ||
+    String(l.name || '').toLowerCase().includes(q) ||
+    String((l.source && l.source.name) || '').toLowerCase().includes(q) ||
+    String((l.source && l.source.code) || '').toLowerCase().includes(q) ||
+    String(l.start || '').includes(q) || String(l.end || '').includes(q));
   $('levelList').innerHTML = rows.length ? rows.map(({ l, i }) =>
     '<div class="lv' + (l.id === currentLevelId ? ' on' : '') + '" data-id="' + esc(l.id) + '" draggable="true">' +
       '<div class="grip" title="按住拖动排序">⠿</div>' +
@@ -686,7 +690,7 @@ function newLevel() {
 
 function updateCounts() {
   $('cStory').textContent = $('fStory').value.length + ' / 300';
-  $('cNote').textContent = $('fNote').value.length + ' / 240';
+  $('cNote').textContent = $('fNote').value.length + ' / 600';
   $('cKStory').textContent = $('fKStory').value.length + ' / 800';
   $('cAnnounce').textContent = $('cfgAnnounce').value.length + ' / 200';
 }
