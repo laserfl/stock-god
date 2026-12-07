@@ -166,7 +166,7 @@
 
       <div class="lv-layout">
         <div class="lv-box">
-          <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><button class="ghost mini" id="btnNew">+ 新建</button></div>
+          <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><span style="display:flex;gap:6px"><button class="ghost mini" id="btnRefetchAll" title="按每关原起止日重抓行情并补齐指标预热">全部回补</button><button class="ghost mini" id="btnNew">+ 新建</button></span></div>
           <div class="hint" style="margin:0 0 8px">按住左侧「⠿」拖动，或点 ↑ ↓ 调整顺序；顺序会自动保存。</div>
           <div class="list" id="levelList"></div>
           <div class="status" id="orderStatus" style="margin:8px 0 0;text-align:left"></div>
@@ -716,6 +716,13 @@ async function saveLevel() {
   if (!/^L\d{3,6}$/.test(id)) return setStatus('status', '关卡 ID 必须形如 L001', 'err');
   if (!name) return setStatus('status', '关卡名称必填', 'err');
   if (!preview && (!current || current.level.layout !== 'inside')) return setStatus('status', '旧窗口关卡需要重新抓取一次，再保存', 'err');
+  // 只改日期不重抓 = 保存下来的还是旧窗口的 K 线，指标也是对不上的，直接拦住
+  if (!preview && current && current.level) {
+    const fStart = $('fStart').value.trim(), fEnd = $('fEnd').value.trim();
+    if ((fStart && fStart !== current.level.start) || (fEnd && fEnd !== current.level.end)) {
+      return setStatus('status', '起止日期改过了，请先点「抓取预览」再保存，否则存的还是旧窗口 K 线', 'err');
+    }
+  }
   const stepBars = parseStepBars($('fStepBars').value);
   if (stepBars === false || !stepBars) return setStatus('status', '每跳根数必须填写，逗号分隔', 'err');
   const selected = selectedIndicators();
@@ -792,6 +799,25 @@ async function refetchCandles() {
   } catch (e) {
     setStatus('status', '回补失败', 'err');
     showErr(e.message);
+  } finally {
+    setBusy(false);
+  }
+}
+
+async function refetchAllCandles() {
+  if (!confirm('对全部本关重新抓行情补齐指标预热？只改 K 线，不动文案和跳数。')) return;
+  setBusy(true);
+  setStatus('orderStatus', '正在逐关回补，可能需要十几秒…');
+  try {
+    const r = await api('/api/admin/levels/refetch-all', { method: 'POST' });
+    const bad = r.results.filter(x => !x.ok);
+    await loadLevels();
+    if (currentLevelId) await selectLevel(currentLevelId);
+    setStatus('orderStatus', '已回补 ' + r.healed + '/' + r.total + ' 关' +
+      (bad.length ? '；失败：' + bad.map(x => x.id + '（' + x.error + '）').join('；') : '，全部指标从第一根起有值'),
+      bad.length ? 'err' : 'ok');
+  } catch (e) {
+    setStatus('orderStatus', '全部回补失败：' + e.message, 'err');
   } finally {
     setBusy(false);
   }
@@ -1101,6 +1127,7 @@ $('btnPreview').onclick = doPreview;
 $('btnPing').onclick = doPing;
 $('btnSave').onclick = saveLevel;
 if ($('btnRefetch')) $('btnRefetch').onclick = refetchCandles;
+if ($('btnRefetchAll')) $('btnRefetchAll').onclick = refetchAllCandles;
 $('btnIndSave').onclick = saveIndicators;
 $('btnIndReset').onclick = resetIndicators;
 $('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };

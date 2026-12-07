@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.28';
+const VERSION = '0.9.29';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -275,7 +275,7 @@ function createApp(options = {}) {
     };
   }
 
-  function validateLevel(level) {
+  function validateLevel(level, opt) {
     if (!level || typeof level !== 'object') throw Object.assign(new Error('level 必须是对象'), { status: 400 });
     if (!/^L\d{3,6}$/.test(String(level.id || ''))) throw Object.assign(new Error('关卡 id 必须形如 L001'), { status: 400 });
     normalizeStepBars(level);
@@ -311,25 +311,61 @@ function createApp(options = {}) {
       e.status = 400;
       throw e;
     }
-    // 指标预热体检：可见区间第一根起，所选指标必须都有数值，否则等于「副图是空的」
-    // （老关卡只有窗口级几根 K 线时就会这样，需要重新抓取补前置历史）
-    const sl = engine.sliceLevel(level);
+    // 指标预热体检：可见区间「第一根」就要有值，不能只在区间里values都有
+    // （老关卡只存了窗口级几十根 K 线时，BOLL 前 19 根、量比前 4 根都是空，看起来就是「开头缺几天」）
+    if (opt && opt.skipWarmup) return;
+    const short = warmupShortfall(level);
+    if (short.length) {
+      throw Object.assign(new Error(
+        `这些指标在可见区间第一根还没有数值：${short.map(x => x.id + '（缺 ' + x.lack + ' 根前置）').join('、')}。` +
+        `原因：本关存的 K 线在开始日之前只有 ${short[0].have} 根预热，指标需要 ${short[0].need} 根。` +
+        `请点「回补历史 K 线」或重新预览保存，系统会自动补足前置 K 线。`
+      ), { status: 400 });
+    }
+  }
+
+  // 预热体检：返回 [{id, have, need, lack}]，空数组表示每根可见 K 线（含左端第一根）指标都有值
+  function warmupShortfall(level) {
+    const out = [];
+    let sl;
+    try { sl = engine.sliceLevel(level); } catch (e) { return out; }
     const pack = indicators.computeFor(level.candles, level.indicators);
     const from = sl.offset;
     const to = Math.min(level.candles.length, sl.offset + sl.before + sl.play.length);
-    const emptyInd = [];
+    if (to <= from) return out;
     for (const id of level.indicators) {
       const it = pack[String(id).toUpperCase()];
-      if (!it) { emptyInd.push(id); continue; }
-      const segs = it.keys.map(k => (it.series[k.k] || []).slice(from, to));
-      if (!segs.some(arr => arr.some(v => v !== null && Number.isFinite(v)))) emptyInd.push(id);
+      if (!it) { out.push({ id, have: from, need: indicators.warmupBars([id]), lack: 0 }); continue; }
+      // 第一根可见 K 线上，该指标每个键都必须有值
+      const missing = it.keys.some(k => {
+        const arr = it.series[k.k] || [];
+        const v = arr[from];
+        return !(v !== null && v !== undefined && Number.isFinite(v));
+      });
+      if (missing) {
+        const need = indicators.warmupBars([id]);
+        out.push({ id, have: from, need, lack: Math.max(0, need - from) });
+      }
     }
-    if (emptyInd.length) {
-      throw Object.assign(new Error(
-        `这些指标在可见区间内没有数值：${emptyInd.join('、')}。原因通常是开始日之前的历史 K 线不够（例 ATRP 需 14+100 根、TSI 需 25+13 根）。` +
-        `请在后台重新「预览并保存」本关以自动补足前置 K 线，或把开始日往后挪。`
-      ), { status: 400 });
-    }
+    return out;
+  }
+
+  // 服务端自愈：按关卡记录的时间窗口重抓一次（会带足指标预热），返回新 candles
+  async function refetchCandles(level) {
+    const code = level.source && level.source.code;
+    if (!/^\d{6}$/.test(String(code || ''))) throw Object.assign(new Error('这关没记录股票代码，无法自动回补'), { status: 400 });
+    const data = await market.preview({
+      code,
+      start: level.start,
+      end: level.end,
+      before: level.before,
+      frames: level.frames,
+      stepBars: level.stepBars,
+      indicators: level.indicators,
+      layout: level.layout || 'inside',
+      lib: store.db.config.indicatorLib
+    });
+    return data;
   }
 
   async function route(req, res) {
@@ -819,10 +855,45 @@ function createApp(options = {}) {
 
       if (req.method === 'POST' && path === '/api/admin/levels') {
         const body = await readBody(req);
-        validateLevel(body.level);
+        let level = body.level;
+        validateLevel(level, { skipWarmup: true });
+        // 指标预热不足（老关卡 / 改了起止时间）先自动补抓一次，补完再校验，避免「开头几天指标是空的」
+        let healed = null;
+        if (warmupShortfall(level).length) {
+          try {
+            const data = await refetchCandles(level);
+            const next = { ...level, candles: data.candles };
+            validateLevel(next);
+            level = next;
+            healed = { candles: data.candles.length, warmupNeed: data.warmupNeed, warmupActual: data.warmupActual, source: data.source };
+          } catch (e) {
+            e.status = e.status || 400;
+            throw Object.assign(new Error('指标预热不足，自动回补失败：' + e.message), { status: 400 });
+          }
+        }
         await store.pullLevelsBeforeWrite();
-        store.upsertLevel(body.level);
-        return send(res, 200, { ok: true, levels: store.levels.length });
+        store.upsertLevel(level);
+        return send(res, 200, { ok: true, levels: store.levels.length, healed });
+      }
+
+      // 一键回补全部关卡：只补 K 线，不动其它字段
+      if (req.method === 'POST' && path === '/api/admin/levels/refetch-all') {
+        await store.refreshLevels();
+        const results = [];
+        for (const lv of store.levels.slice()) {
+          try {
+            const data = await refetchCandles(lv);
+            const next = { ...lv, candles: data.candles };
+            validateLevel(next);
+            await store.pullLevelsBeforeWrite();
+            store.upsertLevel(next);
+            results.push({ id: lv.id, ok: true, candles: data.candles.length, warmupNeed: data.warmupNeed, warmupActual: data.warmupActual, source: data.source });
+          } catch (e) {
+            results.push({ id: lv.id, ok: false, error: e.message });
+          }
+        }
+        const okN = results.filter(r => r.ok).length;
+        return send(res, 200, { ok: true, total: results.length, healed: okN, results });
       }
 
       // 老关卡回补：按原 start/end 重抓行情（含指标预热的前置 K 线），指标从第一根起就有值
@@ -830,21 +901,7 @@ function createApp(options = {}) {
         const id = decodeURIComponent(path.slice('/api/admin/levels/'.length, -'/refetch'.length));
         const level = store.getLevel(id);
         if (!level) return send(res, 404, { error: '关卡不存在' });
-        const code = level.source && level.source.code;
-        if (!/^\d{6}$/.test(String(code || ''))) {
-          return send(res, 400, { error: '这关没记录股票代码，无法自动回补，请重新选股预览后保存' });
-        }
-        const data = await market.preview({
-          code,
-          start: level.start,
-          end: level.end,
-          before: level.before,
-          frames: level.frames,
-          stepBars: level.stepBars,
-          indicators: level.indicators,
-          layout: level.layout || 'inside',
-          lib: store.db.config.indicatorLib
-        });
+        const data = await refetchCandles(level);
         const next = { ...level, candles: data.candles };
         validateLevel(next);
         await store.pullLevelsBeforeWrite();
