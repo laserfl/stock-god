@@ -16,7 +16,7 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     DATA_DIR=/data \
     LEVELS_FILE=/data/levels.json \
-    LEVELS_SEED_VERSION=6 \
+    LEVELS_SEED_VERSION=7 \
     SERVICE_MODE=all
 
 EXPOSE 8000
