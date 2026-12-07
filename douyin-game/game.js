@@ -2904,7 +2904,7 @@ class Game {
     };
     this.text('复盘妖股，预演操盘', tx, top + 21, 20, c.title, 'left', 'bold');
     const l1 = '1999 年至今的妖股，一关一段';
-    const l2 = '它怎么飞、怎么杀——这段行情练你的盘感';
+    const l2 = '试试你的盘感能否把握住它';
     this.text(l1, tx, top + 54, fitSize(l1, 10), c.sub, 'left');
     this.text(l2, tx, top + 74, fitSize(l2, 10), c.sub, 'left');
 
