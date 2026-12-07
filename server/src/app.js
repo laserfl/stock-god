@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.35';
+const VERSION = '0.9.36';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -134,7 +134,7 @@ function createApp(options = {}) {
       cur.plays += 1;
       byLevel[r.levelId] = cur;
     }
-    for (const l of store.levels) {
+    for (const l of store.activeLevels()) {
       const b = byLevel[l.id];
       if (b) {
         totalStars += b.stars;
@@ -401,7 +401,7 @@ function createApp(options = {}) {
         service: 'stock-god',
         game: '牛熊闯关',
         version: VERSION,
-        levels: store.levels.length,
+        levels: store.activeLevels().length,
         week: weekKey(),
         mode: mockLogin ? 'mock' : 'douyin',
         time: nowIso()
@@ -466,7 +466,7 @@ function createApp(options = {}) {
       await store.refreshLevels();
       const stats = myStats(user.openid);
       return send(res, 200, {
-        levels: store.levels.map(l => {
+        levels: store.activeLevels().map(l => {
           const b = stats.byLevel[l.id];
           return {
             ...store.publicLevel(l),
@@ -717,7 +717,7 @@ function createApp(options = {}) {
           users: Object.keys(store.db.users).length,
           runs: Object.keys(store.db.runs).length,
           results: store.db.results.length,
-          levels: store.levels.length,
+          levels: store.activeLevels().length,
           config: store.db.config,
           recent: store.db.results.slice(-10).reverse().map(r => ({
             nickname: store.user(r.openid)?.nickname || '股友',
@@ -816,12 +816,12 @@ function createApp(options = {}) {
         const ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
         if (!ids.length) return send(res, 400, { error: 'ids 不能为空' });
         await store.pullLevelsBeforeWrite();
-        const before = store.levels.map(l => l.id).join(',');
+        const before = store.activeLevels().map(l => l.id).join(',');
         if (!store.reorderLevels(ids)) return send(res, 400, { error: '排序失败：关卡集合不一致' });
         return send(res, 200, {
           ok: true,
           before,
-          levels: store.levels.map(({ candles, ...rest }) => ({ ...rest }))
+          levels: store.activeLevels().map(({ candles, ...rest }) => ({ ...rest }))
         });
       }
 
@@ -848,8 +848,13 @@ function createApp(options = {}) {
 
       if (req.method === 'GET' && path === '/api/admin/levels') {
         await store.refreshLevels();
+        const trash = store.deletedLevels().map(({ candles, ...rest }) => ({
+          ...rest,
+          totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) => a + b, 0) : rest.frames
+        }));
         return send(res, 200, {
-          levels: store.levels.map(({ candles, ...rest }) => ({ ...rest, totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) => a + b, 0) : rest.frames }))
+          levels: store.activeLevels().map(({ candles, ...rest }) => ({ ...rest, totalBars: rest.stepBars ? rest.stepBars.reduce((a, b) => a + b, 0) : rest.frames })),
+          trash
         });
       }
 
@@ -872,15 +877,17 @@ function createApp(options = {}) {
           }
         }
         await store.pullLevelsBeforeWrite();
+        const dead = store.getAnyLevel(level && level.id);
+        if (dead && dead.deleted) return send(res, 400, { error: `ID ${level.id} 在回收站里，先恢复它，或换个 ID` });
         store.upsertLevel(level);
-        return send(res, 200, { ok: true, levels: store.levels.length, healed });
+        return send(res, 200, { ok: true, levels: store.activeLevels().length, healed });
       }
 
       // 一键回补全部关卡：只补 K 线，不动其它字段
       if (req.method === 'POST' && path === '/api/admin/levels/refetch-all') {
         await store.refreshLevels();
         const results = [];
-        for (const lv of store.levels.slice()) {
+        for (const lv of store.activeLevels().slice()) {
           try {
             const data = await refetchCandles(lv);
             const next = { ...lv, candles: data.candles };
@@ -916,13 +923,30 @@ function createApp(options = {}) {
         });
       }
 
-      if (req.method === 'DELETE' && path.startsWith('/api/admin/levels/')) {
+      if (req.method === 'DELETE' && path.startsWith('/api/admin/levels/') && !path.endsWith('/purge')) {
         const id = decodeURIComponent(path.slice('/api/admin/levels/'.length));
         await store.pullLevelsBeforeWrite();
         if (!store.getLevel(id)) return send(res, 404, { error: '关卡不存在' });
-        if (store.levels.length <= 1) return send(res, 400, { error: '至少保留 1 关' });
+        if (store.activeLevels().length <= 1) return send(res, 400, { error: '至少保留 1 关' });
+        // 软删除：进回收站，不真删 K 线，误删能一键找回
         store.deleteLevel(id);
-        return send(res, 200, { ok: true, levels: store.levels.length });
+        return send(res, 200, { ok: true, levels: store.activeLevels().length, trash: store.deletedLevels().length });
+      }
+
+      // 回收站：恢复关卡（接回可玩队列末尾）
+      if (req.method === 'POST' && /^\/api\/admin\/levels\/[^/]+\/restore$/.test(path)) {
+        const id = decodeURIComponent(path.slice('/api/admin/levels/'.length, -'/restore'.length));
+        await store.pullLevelsBeforeWrite();
+        if (!store.restoreLevel(id)) return send(res, 404, { error: '回收站里没有这一关' });
+        return send(res, 200, { ok: true, levels: store.activeLevels().length, trash: store.deletedLevels().length });
+      }
+
+      // 回收站：彻底删除（不可恢复，二次确认在前端）
+      if (req.method === 'DELETE' && /^\/api\/admin\/levels\/[^/]+\/purge$/.test(path)) {
+        const id = decodeURIComponent(path.slice('/api/admin/levels/'.length, -'/purge'.length));
+        await store.pullLevelsBeforeWrite();
+        if (!store.purgeLevel(id)) return send(res, 404, { error: '回收站里没有这一关' });
+        return send(res, 200, { ok: true, levels: store.activeLevels().length, trash: store.deletedLevels().length });
       }
 
       if (req.method === 'POST' && path === '/api/admin/config') {

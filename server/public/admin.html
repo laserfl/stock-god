@@ -56,19 +56,30 @@
   .lv-layout{display:grid;grid-template-columns:284px 1fr;gap:12px;align-items:start}
   .lv-box{background:#0d1424;border:1px solid var(--line);border-radius:14px;padding:12px;position:sticky;top:16px}
   .lv-box .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-  .lv-box .hd span{font-size:12px;font-weight:700}
+  .lv-box .hd span{font-size:12px;font-weight:700;white-space:nowrap}
+  .lv-box .hd .mini{padding:4px 7px;font-size:11px;white-space:nowrap}
   .list{display:flex;flex-direction:column;gap:6px;max-height:66vh;overflow:auto}
-  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:8px 54px 8px 26px;cursor:pointer}
+  .lv{position:relative;background:#111a2d;border:1px solid #202c46;border-radius:9px;padding:8px 100px 8px 26px;cursor:pointer}
   .lv.on{border-color:var(--gold);background:#1a2135}
   .lv.drag{opacity:.4}
   .lv .grip{position:absolute;left:7px;top:0;bottom:0;display:flex;align-items:center;color:#5b6b8c;font-size:12px;cursor:grab}
   .lv .idx{font-size:10px;color:var(--gold);font-weight:700}
   .lv .nm{font-size:13px;font-weight:600;margin-top:1px}
   .lv .sub{font-size:10px;color:var(--muted);margin-top:1px}
-  .lv .tools{position:absolute;right:5px;top:6px;display:flex;gap:3px}
-  .lv .tools button{width:19px;height:19px;line-height:1;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:11px}
+  .lv .tools{position:absolute;right:5px;top:6px;display:flex;gap:2px}
+  .lv .tools button{width:17px;height:17px;line-height:1;padding:0;border-radius:5px;border:1px solid #3a4664;background:#1a2234;color:#93a3c4;font-size:10px}
   .lv .tools button:hover{border-color:#6f9dff;color:#cfe0ff}
   .lv .tools button.del:hover{border-color:#e0555a;color:#ff8a8f}
+  .lv .tools button.top:hover{border-color:var(--gold);color:#ffd98a}
+  .lv .tools button:disabled{opacity:.22;cursor:default;border-color:#2a3350}
+  .trash{margin-top:10px;border-top:1px dashed #2a3350;padding-top:8px;display:none}
+  .trash.on{display:block}
+  .trash .th{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-bottom:6px}
+  .trash .th span{line-height:1.4}
+  .trash .th button{white-space:nowrap;flex:none}
+  .trash .list{max-height:30vh}
+  .trash .lv{background:#141a26;border-style:dashed;padding-right:96px;cursor:default}
+  .trash .lv .tools button{width:auto;padding:0 6px;height:18px}
   .chart-wrap{border:1px solid var(--line);border-radius:12px;background:#0b1120;overflow:hidden}
   #chart{display:block;width:100%;height:330px}
   .ind{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:10px}
@@ -166,9 +177,14 @@
 
       <div class="lv-layout">
         <div class="lv-box">
-          <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><span style="display:flex;gap:6px"><button class="ghost mini" id="btnRefetchAll" title="按每关原起止日重抓行情并补齐指标预热">全部回补</button><button class="ghost mini" id="btnNew">+ 新建</button></span></div>
-          <div class="hint" style="margin:0 0 8px">按住左侧「⠿」拖动，或点 ↑ ↓ 调整顺序；顺序会自动保存。</div>
+          <div class="hd"><span>关卡库 · <span id="lvCount">0</span> 关</span><span style="display:flex;gap:6px"><button class="ghost mini" id="btnTrash" title="误删的关卡在这里找回">回收站 <span id="trashCount">0</span></button><button class="ghost mini" id="btnRefetchAll" title="按每关原起止日重抓行情并补齐指标预热">全部回补</button><button class="ghost mini" id="btnNew">+ 新建</button></span></div>
+          <div class="hint" style="margin:0 0 8px">拖动「⠿」排序，或点 <b>⇈</b> 一键置顶、<b>⇢</b> 输入目标名次直接跳位；↑ ↓ 微调。顺序自动保存。</div>
+          <input id="lvFilter" placeholder="搜关卡 ID / 名称，快速定位" style="width:100%;box-sizing:border-box;margin:0 0 8px;font-size:11px;padding:6px 8px">
           <div class="list" id="levelList"></div>
+          <div class="trash" id="trashBox">
+            <div class="th"><span>回收站 · 已回收的关卡不参与闯关，恢复后排在最后一关</span><button class="ghost mini" id="btnTrashClose">收起</button></div>
+            <div class="list" id="trashList"></div>
+          </div>
           <div class="status" id="orderStatus" style="margin:8px 0 0;text-align:left"></div>
         </div>
 
@@ -402,8 +418,10 @@ async function loadAll() {
 
   const r = await api('/api/admin/levels');
   levels = r.levels;
+  trashLevels = r.trash || [];
   $('lvCount').textContent = levels.length;
   renderLevelList();
+  renderTrash();
 
   await loadIndicators();
 
@@ -447,17 +465,26 @@ function renderRecent(list) {
 }
 
 /* ---------------- 关卡列表与排序 ---------------- */
+let lvQuery = '';
 function renderLevelList() {
-  $('levelList').innerHTML = levels.map((l, i) =>
+  const q = lvQuery.trim().toLowerCase();
+  const rows = levels.map((l, i) => ({ l, i })).filter(({ l }) => !q ||
+    String(l.id).toLowerCase().includes(q) || String(l.name || '').toLowerCase().includes(q));
+  $('levelList').innerHTML = rows.length ? rows.map(({ l, i }) =>
     '<div class="lv' + (l.id === currentLevelId ? ' on' : '') + '" data-id="' + esc(l.id) + '" draggable="true">' +
       '<div class="grip" title="按住拖动排序">⠿</div>' +
       '<div class="idx">' + (i + 1) + ' · ' + esc(l.id) + '</div>' +
       '<div class="nm">' + esc(l.name) + '</div>' +
       '<div class="sub">' + esc((l.source && l.source.name) || '未知标的') + ' · ' + esc(l.start) + '~' + esc(l.end) + '</div>' +
-      '<div class="tools"><button data-up="' + esc(l.id) + '" title="上移">↑</button><button data-down="' + esc(l.id) + '" title="下移">↓</button>' +
-      '<button class="del" data-del="' + esc(l.id) + '" title="删除">×</button></div>' +
+      '<div class="tools">' +
+        (i === 0 ? '<button class="top" disabled title="已经是第 1 关">⇈</button>' : '<button class="top" data-top="' + esc(l.id) + '" title="移到第 1 关">⇈</button>') +
+        '<button data-goto="' + esc(l.id) + '" title="移到指定名次">⇢</button>' +
+        '<button data-up="' + esc(l.id) + '" title="上移">↑</button>' +
+        '<button data-down="' + esc(l.id) + '" title="下移">↓</button>' +
+        '<button class="del" data-del="' + esc(l.id) + '" title="删除（进回收站，可找回）">×</button>' +
+      '</div>' +
     '</div>'
-  ).join('');
+  ).join('') : '<div class="hint" style="margin:8px 4px">没有匹配的关卡。</div>';
 
   document.querySelectorAll('#levelList .lv').forEach(el => {
     const id = el.dataset.id;
@@ -471,11 +498,36 @@ function renderLevelList() {
       if (from && from !== id) moveLevelTo(from, id);
     };
   });
-  document.querySelectorAll('#levelList [data-up]').forEach(el => el.onclick = ev => { ev.stopPropagation(); stepLevel(el.dataset.up, -1); });
-  document.querySelectorAll('#levelList [data-down]').forEach(el => el.onclick = ev => { ev.stopPropagation(); stepLevel(el.dataset.down, 1); });
+  const on = (attr, fn) => document.querySelectorAll('#levelList [' + attr + ']').forEach(el => el.onclick = ev => { ev.stopPropagation(); fn(el.getAttribute(attr)); });
+  on('data-top', id => moveLevelToIndex(id, 0));
+  on('data-goto', id => askGoto(id));
+  on('data-up', id => stepLevel(id, -1));
+  on('data-down', id => stepLevel(id, 1));
   document.querySelectorAll('#levelList .del').forEach(el => el.onclick = ev => { ev.stopPropagation(); removeLevel(el.dataset.del); });
 }
 let dragId = null;
+
+function moveLevelToIndex(id, target) {
+  const i = levels.findIndex(l => l.id === id);
+  if (i < 0) return;
+  let j = Math.max(0, Math.min(levels.length - 1, target));
+  if (j === i) return;
+  const arr = levels.slice();
+  const [x] = arr.splice(i, 1);
+  arr.splice(j, 0, x);
+  levels = arr;
+  renderLevelList();
+  persistOrder('第 ' + (j + 1) + ' 关 ← ' + id);
+}
+function askGoto(id) {
+  const i = levels.findIndex(l => l.id === id);
+  if (i < 0) return;
+  const ans = prompt('把 ' + id + '「' + (levels[i].name || '') + '」移到第几关？（当前第 ' + (i + 1) + ' 关，共 ' + levels.length + ' 关）', String(i + 1));
+  if (ans == null) return;
+  const n = parseInt(String(ans).trim(), 10);
+  if (!Number.isFinite(n) || n < 1 || n > levels.length) return setStatus('orderStatus', '名次要在 1~' + levels.length + ' 之间', 'err');
+  moveLevelToIndex(id, n - 1);
+}
 
 function stepLevel(id, dir) {
   const i = levels.findIndex(l => l.id === id);
@@ -499,22 +551,67 @@ function moveLevelTo(fromId, toId) {
   renderLevelList();
   persistOrder();
 }
-async function persistOrder() {
+async function persistOrder(note) {
   setStatus('orderStatus', '保存顺序中…');
   try {
     await api('/api/admin/levels/reorder', { method: 'POST', body: JSON.stringify({ ids: levels.map(l => l.id) }) });
-    setStatus('orderStatus', '顺序已保存：' + levels.map(l => l.id).join(' → '), 'ok');
+    setStatus('orderStatus', (note ? note + '，' : '') + '顺序已保存：' + levels.map(l => l.id).join(' → '), 'ok');
   } catch (e) {
     setStatus('orderStatus', '顺序保存失败：' + e.message, 'err');
   }
 }
 
 async function removeLevel(id) {
-  if (!confirm('删除关卡 ' + id + '？删除后不可恢复。')) return;
+  if (!confirm('把关卡 ' + id + ' 放进回收站？\nK 线和配置都会保留，随时能恢复。')) return;
   try {
-    await api('/api/admin/levels/' + encodeURIComponent(id), { method: 'DELETE' });
-    setStatus('status', '已删除 ' + id, 'ok');
+    const r = await api('/api/admin/levels/' + encodeURIComponent(id), { method: 'DELETE' });
+    setStatus('status', '已回收 ' + id + '（可在回收站找回）', 'ok');
     if (currentLevelId === id) currentLevelId = null;
+    await loadAll();
+    if (r && r.trash) openTrash(true);
+  } catch (e) {
+    setStatus('status', e.message, 'err');
+  }
+}
+
+/* ---------------- 回收站 ---------------- */
+let trashLevels = [];
+function renderTrash() {
+  $('trashCount').textContent = trashLevels.length;
+  $('btnTrash').classList.toggle('on', $('trashBox').classList.contains('on'));
+  $('trashList').innerHTML = trashLevels.length ? trashLevels.map(l =>
+    '<div class="lv" data-id="' + esc(l.id) + '">' +
+      '<div class="idx">' + esc(l.id) + '</div>' +
+      '<div class="nm">' + esc(l.name) + '</div>' +
+      '<div class="sub">' + esc((l.source && l.source.name) || '未知标的') + ' · ' + esc(l.start) + '~' + esc(l.end) +
+        (l.deletedAt ? ' · 回收于 ' + esc(String(l.deletedAt).replace('T', ' ').slice(0, 16)) : '') + '</div>' +
+      '<div class="tools">' +
+        '<button data-restore="' + esc(l.id) + '" title="恢复到最后一关">恢复</button>' +
+        '<button class="del" data-purge="' + esc(l.id) + '" title="彻底删除，不可恢复">彻底删</button>' +
+      '</div>' +
+    '</div>'
+  ).join('') : '<div class="hint" style="margin:0">回收站是空的。</div>';
+  document.querySelectorAll('#trashList [data-restore]').forEach(el => el.onclick = ev => { ev.stopPropagation(); restoreLevel(el.dataset.restore); });
+  document.querySelectorAll('#trashList [data-purge]').forEach(el => el.onclick = ev => { ev.stopPropagation(); purgeLevel(el.dataset.purge); });
+}
+function openTrash(on) {
+  $('trashBox').classList.toggle('on', on !== false);
+  renderTrash();
+}
+async function restoreLevel(id) {
+  try {
+    await api('/api/admin/levels/' + encodeURIComponent(id) + '/restore', { method: 'POST' });
+    setStatus('status', '已恢复 ' + id + '，排在最后一关', 'ok');
+    await loadAll();
+  } catch (e) {
+    setStatus('status', e.message, 'err');
+  }
+}
+async function purgeLevel(id) {
+  if (!confirm('彻底删除 ' + id + '？\n这一步不可恢复，K 线数据也会一起清掉。')) return;
+  try {
+    await api('/api/admin/levels/' + encodeURIComponent(id) + '/purge', { method: 'DELETE' });
+    setStatus('status', '已彻底删除 ' + id, 'ok');
     await loadAll();
   } catch (e) {
     setStatus('status', e.message, 'err');
@@ -563,7 +660,8 @@ function fillForm(l) {
 
 function nextLevelId() {
   let max = 0;
-  levels.forEach(l => {
+  // 回收站里的 ID 也算占用，否则新建会撞上已回收的关
+  levels.concat(trashLevels).forEach(l => {
     const m = /^L(\d+)$/.exec(l.id || '');
     if (m) max = Math.max(max, Number(m[1]));
   });
@@ -1131,6 +1229,9 @@ $('btnPing').onclick = doPing;
 $('btnSave').onclick = saveLevel;
 if ($('btnRefetch')) $('btnRefetch').onclick = refetchCandles;
 if ($('btnRefetchAll')) $('btnRefetchAll').onclick = refetchAllCandles;
+if ($('btnTrash')) $('btnTrash').onclick = () => openTrash(!$('trashBox').classList.contains('on'));
+if ($('btnTrashClose')) $('btnTrashClose').onclick = () => openTrash(false);
+if ($('lvFilter')) $('lvFilter').oninput = e => { lvQuery = e.target.value || ''; renderLevelList(); };
 $('btnIndSave').onclick = saveIndicators;
 $('btnIndReset').onclick = resetIndicators;
 $('btnLogout').onclick = () => { token = ''; localStorage.removeItem('nz_admin_token'); location.reload(); };

@@ -131,8 +131,22 @@ class Store {
     return this.refreshLevels(true);
   }
 
+  // 玩家可玩、运营可见的关卡：回收站里的不算
+  activeLevels() {
+    return this.levels.filter(l => !l.deleted);
+  }
+
   getLevel(id) {
+    return this.levels.find(l => l.id === id && !l.deleted) || null;
+  }
+
+  // 回收站里的关卡也要能按 id 拿到（恢复 / 彻底删除用）
+  getAnyLevel(id) {
     return this.levels.find(l => l.id === id) || null;
+  }
+
+  deletedLevels() {
+    return this.levels.filter(l => l.deleted);
   }
 
   publicLevel(l) {
@@ -153,18 +167,21 @@ class Store {
   }
 
   // 关卡顺序就是运营顺序：玩家端、解锁链、后台列表都按这个数组走
+  // 回收站里的关卡不参与排序，永远沉在数组末尾，恢复时按原相对位置接回
   reorderLevels(ids) {
     const want = (Array.isArray(ids) ? ids : []).map(String);
-    const map = new Map(this.levels.map(l => [l.id, l]));
+    const active = this.levels.filter(l => !l.deleted);
+    const trash = this.levels.filter(l => l.deleted);
+    const map = new Map(active.map(l => [l.id, l]));
     const ordered = [];
     for (const id of want) {
       const lv = map.get(id);
       if (lv) { ordered.push(lv); map.delete(id); }
     }
     // 没传到的关卡按原顺序补在末尾，避免漏关
-    for (const l of this.levels) if (map.has(l.id)) ordered.push(l);
-    if (ordered.length !== this.levels.length) return false;
-    this.levels = ordered;
+    for (const l of active) if (map.has(l.id)) ordered.push(l);
+    if (ordered.length !== active.length) return false;
+    this.levels = ordered.concat(trash);
     writeJsonAtomic(this.levelsFile, this.levels);
     tos.pushNow(this.levelsFile, 'levels.json').then(r => {
       if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
@@ -183,8 +200,38 @@ class Store {
     });
   }
 
+  // 软删除：进回收站，随时能找回；真正清空走 purgeLevel
   deleteLevel(id) {
-    const idx = this.levels.findIndex(l => l.id === id);
+    const lv = this.getLevel(id);
+    if (!lv) return false;
+    lv.deleted = true;
+    lv.deletedAt = new Date().toISOString();
+    writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
+    return true;
+  }
+
+  restoreLevel(id) {
+    const lv = this.getAnyLevel(id);
+    if (!lv || !lv.deleted) return false;
+    delete lv.deleted;
+    delete lv.deletedAt;
+    // 恢复后放到可玩关卡的末尾，避免突然插进第 1 关打乱解锁链
+    const rest = this.levels.filter(l => l !== lv);
+    const trash = rest.filter(l => l.deleted);
+    const active = rest.filter(l => !l.deleted);
+    this.levels = active.concat([lv], trash);
+    writeJsonAtomic(this.levelsFile, this.levels);
+    tos.pushNow(this.levelsFile, 'levels.json').then(r => {
+      if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
+    });
+    return true;
+  }
+
+  purgeLevel(id) {
+    const idx = this.levels.findIndex(l => l.id === id && l.deleted);
     if (idx < 0) return false;
     this.levels.splice(idx, 1);
     writeJsonAtomic(this.levelsFile, this.levels);
