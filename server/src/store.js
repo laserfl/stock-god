@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const tos = require('./tos');
+const { sanitizeNickname } = require('./util');
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -254,6 +255,37 @@ class Store {
       if (!r.ok && r.reason !== 'disabled') console.error('[tos] push levels failed', r.reason);
     });
     return true;
+  }
+
+  // 管理员发放道具：可按 openid / 昵称 / 全员发，返回改动人数
+  grantItems(sel, counts) {
+    const pick = String(sel || '').trim();
+    const c = counts || {};
+    const list = Object.values(this.db.users || {}).filter(u => {
+      if (!pick || pick === '*') return true;
+      return u.openid === pick || u.nickname === pick;
+    });
+    for (const u of list) {
+      u.items = normalizeItems(u.items);
+      const cur = u.items;
+      u.items = {
+        hint: Math.max(cur.hint, Math.floor(Number(c.hint) || 0)),
+        undo: Math.max(cur.undo, Math.floor(Number(c.undo) || 0)),
+        replay: Math.max(cur.replay, Math.floor(Number(c.replay) || 0))
+      };
+    }
+    if (list.length) this.saveDb();
+    return { users: list.length, items: list.length ? normalizeItems(list[0].items) : null };
+  }
+
+  setProfile(openid, profile) {
+    const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
+    const nick = sanitizeNickname(profile && profile.nickname);
+    if (nick) u.nickname = nick;
+    const av = String((profile && profile.avatar) || '');
+    if (/^https:\/\//.test(av)) u.avatar = av.slice(0, 512);
+    this.saveDb();
+    return { nickname: u.nickname, avatar: u.avatar || '' };
   }
 
   user(openid) {

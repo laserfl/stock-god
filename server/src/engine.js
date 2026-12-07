@@ -143,9 +143,16 @@ function groupPrice(group) {
 // 初始本金 10000，跨关卡连续累加；BASE_CASH 是长线账户的起点。
 const BASE_CASH = 10000;
 
+// 玩家此刻“看得见的最后一根”：开局只有历史，之后是已经走出来的跳
+function lastVisibleCandle(run) {
+  if (Number(run.visibleEnd) > 0 && run.play[run.visibleEnd - 1]) return run.play[run.visibleEnd - 1];
+  if (run.history && run.history.length) return run.history[run.history.length - 1];
+  return run.play && run.play.length ? run.play[0] : null;
+}
+
 function portfolio(state) {
-  const group = groupOf(state);
-  const price = group ? groupPrice(group) : 0;
+  const visible = lastVisibleCandle(state);
+  const price = visible ? avgPrice(visible) : 0;
   const equity = state.cash + state.shares * price;
   const startCash = Number(state.startCash) > 0 ? Number(state.startCash) : BASE_CASH;
   return {
@@ -180,6 +187,8 @@ function createRun(level, openid, startCash) {
     stepStarts,
     totalBars,
     stepIndex: 0,
+    // 已经“走给玩家看”的闯关区根数：开局为 0，每做一次决策才揭示下一跳
+    visibleEnd: 0,
     hints: Math.max(0, Math.floor(Number(level.hints === undefined ? 1 : level.hints) || 0)),
     unlocked: [],
     startCash: cash,
@@ -192,7 +201,8 @@ function createRun(level, openid, startCash) {
 }
 
 function startPayload(run, level) {
-  const group = groupOf(run) || [];
+  // 开局不揭示第一跳：玩家先看历史 K 线做第一个决策，动作提交后才把第一跳走给他看
+  const group = [];
   return {
     runId: run.id,
     level: {
@@ -239,9 +249,13 @@ function applyAction(run, action) {
   const group = groupOf(run);
   if (!group || !group.length) throw stepError('NO_STEP', '当前决策跳不存在');
   const current = group[group.length - 1];
-  const price = groupPrice(group);
+  // 成交价 = 玩家提交决策时看得见的最后一根（开局是历史最后一根），
+  // 提交之后才把这一跳走给他看，避免“先看到未来再挂单”
+  const visible = lastVisibleCandle(run);
+  const price = visible ? avgPrice(visible) : groupPrice(group);
   run.prev = {
     stepIndex: run.stepIndex,
+    visibleEnd: run.visibleEnd || 0,
     cash: run.cash,
     shares: run.shares,
     cost: run.cost,
@@ -272,9 +286,12 @@ function applyAction(run, action) {
     });
     run.shares = 0;
     run.cost = 0;
+    const revealStart = run.stepStarts[run.stepIndex];
+    const revealCount = run.stepBars[run.stepIndex];
+    run.visibleEnd = revealStart + revealCount;
     run.stepIndex += 1;
     run.updatedAt = nowIso();
-    return { done: run.stepIndex >= run.stepBars.length };
+    return { done: run.stepIndex >= run.stepBars.length, revealStart, revealCount, price: round(price, 2) };
   }
 
   run.steps.push({
@@ -288,9 +305,12 @@ function applyAction(run, action) {
     pnlPct: null,
     equity: round(run.cash + run.shares * price, 2)
   });
+  const revealStart = run.stepStarts[run.stepIndex];
+  const revealCount = run.stepBars[run.stepIndex];
+  run.visibleEnd = revealStart + revealCount;
   run.stepIndex += 1;
   run.updatedAt = nowIso();
-  return { done: run.stepIndex >= run.stepBars.length };
+  return { done: run.stepIndex >= run.stepBars.length, revealStart, revealCount, price: round(price, 2) };
 }
 
 function calculateResult(run) {
@@ -343,8 +363,7 @@ function calculateResult(run) {
 
 // 中途退出：按当前这一跳的收盘价结算，算作本关已完成（首次也算通关）
 function abandon(run) {
-  const group = groupOf(run);
-  const last = group && group.length ? group[group.length - 1] : null;
+  const last = lastVisibleCandle(run);
   const playedBars = run.stepIndex > 0
     ? run.stepStarts[run.stepIndex - 1] + run.stepBars[run.stepIndex - 1]
     : 0;

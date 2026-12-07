@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.40';
+const VERSION = '0.9.41';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -180,6 +180,15 @@ function createApp(options = {}) {
     };
   }
 
+  // 榜单昵称脱敏：黄金分割0618 → 黄*****8
+  function maskNick(name) {
+    const s = String(name || '').trim() || '股友';
+    const arr = Array.from(s);
+    if (arr.length <= 1) return arr[0] || '股友';
+    if (arr.length === 2) return arr[0] + '*';
+    return arr[0] + '*****' + arr[arr.length - 1];
+  }
+
   function rank(meOpenid) {
     const week = weekKey();
     const starMap = new Map();
@@ -198,6 +207,7 @@ function createApp(options = {}) {
         return {
           openid,
           nickname: u.nickname || '股友',
+          avatar: u.avatar || '',
           cash: round(cash, 2),
           pnl: round(cash - engine.BASE_CASH, 2),
           plays: store.resultsOf(openid).length,
@@ -208,11 +218,12 @@ function createApp(options = {}) {
       .filter(x => x.plays > 0)
       .sort((a, b) => b.cash - a.cash)
       .slice(0, 100)
-      .map((x, i) => ({ rank: i + 1, ...x, isMe: x.openid === meOpenid }));
+      .map((x, i) => ({ rank: i + 1, ...x, nickname: maskNick(x.nickname), isMe: x.openid === meOpenid }));
 
     const starList = [...starMap.entries()]
       .map(([openid, levels]) => ({
         nickname: store.user(openid)?.nickname || '股友',
+        avatar: store.user(openid)?.avatar || '',
         stars: [...levels.values()].reduce((a, b) => a + b, 0),
         levels: levels.size,
         openid,
@@ -220,7 +231,7 @@ function createApp(options = {}) {
       }))
       .sort((a, b) => b.stars - a.stars)
       .slice(0, 100)
-      .map((x, i) => ({ rank: i + 1, ...x }));
+      .map((x, i) => ({ rank: i + 1, ...x, nickname: maskNick(x.nickname) }));
 
     // 首次资金榜：只看每个人第一局结束时的总资产
     const firstMap = new Map();
@@ -234,6 +245,7 @@ function createApp(options = {}) {
       .map(([openid, v]) => ({
         openid,
         nickname: store.user(openid)?.nickname || '股友',
+        avatar: store.user(openid)?.avatar || '',
         cash: round(engine.BASE_CASH * (1 + v.pct / 100), 2),
         pnl: round(engine.BASE_CASH * v.pct / 100, 2),
         firstPct: round(v.pct, 2),
@@ -242,7 +254,7 @@ function createApp(options = {}) {
       }))
       .sort((a, b) => b.cash - a.cash)
       .slice(0, 100)
-      .map((x, i) => ({ rank: i + 1, ...x }));
+      .map((x, i) => ({ rank: i + 1, ...x, nickname: maskNick(x.nickname) }));
 
     // 城市榜：按用户填写的城市聚合总资产（没填写就归到「未填写」）
     const cityMap = new Map();
@@ -422,6 +434,14 @@ function createApp(options = {}) {
       return send(res, 200, { token, user: { nickname: user.nickname } });
     }
 
+    if (req.method === 'POST' && path === '/api/profile') {
+      const user = userAuth(req);
+      if (!user) return send(res, 401, { error: '未登录' });
+      const body = await readBody(req);
+      const profile = store.setProfile(user.openid, body);
+      return send(res, 200, { ok: true, user: profile });
+    }
+
     if (req.method === 'GET' && path === '/api/me') {
       const user = userAuth(req);
       if (!user) return send(res, 401, { error: '未登录' });
@@ -544,6 +564,7 @@ function createApp(options = {}) {
       }
       const prev = run.prev;
       run.stepIndex = prev.stepIndex;
+      run.visibleEnd = prev.visibleEnd || 0;
       run.cash = prev.cash;
       run.shares = prev.shares;
       run.cost = prev.cost;
@@ -563,8 +584,8 @@ function createApp(options = {}) {
         totalFrames: run.stepBars.length,
         totalBars: run.totalBars,
         stepBars: run.stepBars,
-        group: group.map(c => engine.publicCandle(c, level)),
-        visiblePlay: run.play.slice(0, start + count).map(c => engine.publicCandle(c, level)),
+        group: [],
+        visiblePlay: run.play.slice(0, run.visibleEnd || 0).map(c => engine.publicCandle(c, level)),
         portfolio: engine.portfolio(run),
         hints: run.hints,
         unlocked: run.unlocked,
@@ -653,7 +674,7 @@ function createApp(options = {}) {
       }
 
       try {
-        const { done } = engine.applyAction(run, body.action);
+        const { done, revealStart, revealCount, price: fillPrice } = engine.applyAction(run, body.action);
         if (done) {
           const result = engine.calculateResult(run);
           store.finishRun(run, result);
@@ -666,7 +687,8 @@ function createApp(options = {}) {
           return send(res, 200, { done: true, result: engine.resultPayload(result, level, run), summary: summaryOf(user.openid) });
         }
         store.saveRun(run);
-        const group = engine.groupOf(run) || [];
+        // 动作提交后才揭示这一跳：group 是刚走出来的这 N 根
+        const group = run.play.slice(revealStart || 0, (revealStart || 0) + (revealCount || 0));
         return send(res, 200, {
           done: false,
           frame: run.stepIndex + 1,
@@ -675,6 +697,7 @@ function createApp(options = {}) {
           stepBars: run.stepBars,
           group: group.map(c => engine.publicCandle(c, level)),
           candle: group.length ? engine.publicCandle(group[0], level) : null,
+          fillPrice: fillPrice == null ? null : fillPrice,
           portfolio: engine.portfolio(run)
         });
       } catch (e) {
@@ -693,7 +716,7 @@ function createApp(options = {}) {
           ...myStats(user.openid)
         };
       }
-      for (const list of [data.returns, data.stars]) {
+      for (const list of [data.returns, data.stars, ...Object.values(data.boards || {})]) {
         for (const item of list) delete item.openid;
       }
       return send(res, 200, data);
@@ -993,6 +1016,14 @@ function createApp(options = {}) {
       if (req.method === 'POST' && path === '/api/admin/reset-records') {
         const cleared = store.resetRecords();
         return send(res, 200, { ok: true, cleared });
+      }
+
+      // 发道具：给测试账号把提示/反悔/重演各补到指定数量
+      if (req.method === 'POST' && path === '/api/admin/items/grant') {
+        const body = await readBody(req);
+        const n = Math.max(0, Math.min(99999, Math.floor(Number(body.count) || 0)));
+        const result = store.grantItems(body.target || '*', { hint: n, undo: n, replay: n });
+        return send(res, 200, { ok: true, ...result });
       }
 
       return send(res, 404, { error: 'admin api not found' });

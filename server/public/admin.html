@@ -298,6 +298,16 @@
         <p class="sub">关卡库大改（换关卡、重编号）之后用。只清玩家对局与成绩，账号、关内道具、排行榜配置都不动；清完所有人从第 1 关重新开始，已通关/星级/进度全部归零。</p>
         <div class="actions"><button class="ghost" id="btnResetRecords" style="color:#ff8b96;border-color:rgba(255,139,150,.5)">清空历史成绩</button><span class="status" id="resetStatus"></span></div>
       </div>
+
+      <div class="card">
+        <h3>发放测试道具</h3>
+        <p class="sub">把提示 / 反悔 / 重演补到指定数量（只增不减）。测试账号各发 1000 个，正式上线前不用再改代码。</p>
+        <div class="grid2">
+          <div><label>发给谁（昵称或 openid，留空 = 全部玩家）</label><input id="grantTarget" maxlength="64" placeholder="黄金分割0618"></div>
+          <div><label>每种道具数量</label><input id="grantCount" type="number" min="0" max="99999" value="1000"></div>
+        </div>
+        <div class="actions"><button class="gold" id="btnGrantItems">发放</button><span class="status" id="grantStatus"></span></div>
+      </div>
     </section>
 
     <!-- 广告配置 -->
@@ -1269,6 +1279,19 @@ if ($('btnResetRecords')) $('btnResetRecords').onclick = async () => {
     if (typeof loadOverview === 'function') loadOverview();
   } catch (e) {
     setStatus('resetStatus', '清空失败：' + e.message, 'err');
+  }
+};
+
+if ($('btnGrantItems')) $('btnGrantItems').onclick = async () => {
+  const target = ($('grantTarget').value || '').trim();
+  const count = Math.max(0, Math.floor(Number($('grantCount').value) || 0));
+  if (!count) return setStatus('grantStatus', '数量要大于 0', 'err');
+  if (!confirm('把提示/反悔/重演各补到 ' + count + ' 个？\n\n发给：' + (target || '全部玩家'))) return;
+  try {
+    const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target, count }) });
+    setStatus('grantStatus', r.users ? ('已发放给 ' + r.users + ' 个账号') : '没找到这个昵称/openid', r.users ? 'ok' : 'err');
+  } catch (e) {
+    setStatus('grantStatus', '发放失败：' + e.message, 'err');
   }
 };
 
