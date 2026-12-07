@@ -112,10 +112,11 @@ function sliceLevel(level, indicatorLib) {
   if (total > play.length) {
     throw new Error(`关卡 ${level.id} 每跳合计 ${total} 根，超过时间窗口的 ${play.length} 根 K 线`);
   }
-  // 指标预热：按所选指标参数决定要往前带多少根（TSI 25 就要 25 根，ATRP 要 14+100 根），
-  // 供老客户端本地算指标兜底，也用于后台校验「这关的指标是否从头到尾都有值」
-  const needBars = indicators.warmupBars(level.indicators, indicatorLib || IND_LIB);
-  const warmup = candles.slice(Math.max(0, histStart - needBars), histStart);
+  // 预热 K 线只服务客户端“本地现算 MA/BOLL/MACD”那一路兜底：MA20 要 20 根、
+  // MACD 的 DEA 要 26+9 根，取 60 根已足够收敛。指标副图走服务端 ind 整段数组，
+  // 不靠这段，所以不必按 ATRP(183) 这种长回看给，省掉每次开局十几 KB。
+  const legacyNeed = Math.min(60, indicators.warmupBars(level.indicators, indicatorLib || IND_LIB));
+  const warmup = candles.slice(Math.max(0, histStart - legacyNeed), histStart);
   return {
     history,
     play,
