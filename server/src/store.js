@@ -334,6 +334,18 @@ class Store {
     return { openid: id, nickname: u.nickname || '', runs, results: before - this.db.results.length };
   }
 
+  // 清空道具：把指定账号（或全员）的三种道具都归 0
+  clearItems(sel) {
+    const pick = String(sel || '').trim();
+    const list = Object.values(this.db.users || {}).filter(u => {
+      if (!pick || pick === '*') return true;
+      return u.openid === pick || u.nickname === pick;
+    });
+    for (const u of list) u.items = { hint: 0, undo: 0, replay: 0 };
+    if (list.length) this.saveDb();
+    return { users: list.length };
+  }
+
   setProfile(openid, profile) {
     const u = this.ensureUser(openid, this.db.users[openid]?.nickname || '玩家');
     const nick = sanitizeNickname(profile && profile.nickname);

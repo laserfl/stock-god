@@ -113,6 +113,15 @@
   .err-detail.on{display:block}
   .login{position:fixed;inset:0;background:rgba(5,8,16,.82);backdrop-filter:blur(8px);display:grid;place-items:center;z-index:30}
   .login.hide{display:none}
+  .ask{position:fixed;inset:0;background:rgba(5,8,16,.72);backdrop-filter:blur(6px);display:grid;place-items:center;z-index:35}
+  .ask.hide{display:none}
+  .ask .box{width:380px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:16px;padding:18px}
+  .ask h3{margin:0 0 6px;font-size:16px}
+  .ask p{margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.7}
+  .ask b{color:#ffd84d}
+  .ask .row{margin-bottom:12px}
+  .ask .row label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}
+  .ask .acts{display:flex;gap:8px;justify-content:flex-end}
   .login .box{width:340px;background:linear-gradient(180deg,#141e35,#0d1424);border:1px solid #2d3d60;border-radius:16px;padding:20px}
   .login h3{margin:0;font-size:18px;text-align:center}
   .login p{margin:6px 0 14px;font-size:11px;color:var(--muted);text-align:center}
@@ -353,6 +362,21 @@
 
 <div class="toast" id="toast"></div>
 
+<div class="ask hide" id="ask">
+  <div class="box">
+    <h3 id="askTitle">确认操作</h3>
+    <p id="askDesc"></p>
+    <div class="row" id="askRow" style="display:none">
+      <label id="askLabel">数量</label>
+      <input id="askInput" type="number" min="0" max="99999">
+    </div>
+    <div class="acts">
+      <button class="ghost" id="askCancel">取消</button>
+      <button class="gold" id="askOk">确认</button>
+    </div>
+  </div>
+</div>
+
 <script>
 const $ = id => document.getElementById(id);
 const API = location.origin;
@@ -398,6 +422,35 @@ function setStatus(el, msg, kind) {
   const node = $(el);
   node.textContent = msg;
   node.className = 'status ' + (kind || '');
+}
+// 统一确认弹窗：确认拿到输入值（无输入框时为 true），取消为 null
+function askUser(opts) {
+  const o = opts || {};
+  return new Promise(resolve => {
+    $('askTitle').textContent = o.title || '确认操作';
+    $('askDesc').innerHTML = o.desc || '';
+    const row = $('askRow');
+    if (o.input) {
+      row.style.display = '';
+      $('askLabel').textContent = o.input.label || '数量';
+      $('askInput').value = o.input.value == null ? '' : o.input.value;
+      $('askInput').max = o.input.max || 99999;
+    } else {
+      row.style.display = 'none';
+    }
+    $('askOk').textContent = o.okText || '确认';
+    $('askOk').style.background = o.danger ? 'linear-gradient(180deg,#e8553c,#d33a24)' : '';
+    const done = v => { $('ask').classList.add('hide'); resolve(v); };
+    $('askOk').onclick = () => {
+      if (!o.input) return done(true);
+      const n = Math.max(0, Math.min(Number(o.input.max) || 99999, Math.floor(Number($('askInput').value) || 0)));
+      if (!n) { toast('请输入大于 0 的数量', false); return; }
+      done(n);
+    };
+    $('askCancel').onclick = () => done(null);
+    $('ask').classList.remove('hide');
+    if (o.input) setTimeout(() => { const el = $('askInput'); el.focus(); el.select(); }, 30);
+  });
 }
 function page(name) {
   curPage = name;
@@ -1310,12 +1363,12 @@ function renderUsers() {
       : '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e8402c;color:#fff;font-size:11px">' + initial + '</span>';
     return '<tr>' +
       '<td><span style="display:inline-flex;align-items:center;gap:7px">' + av + '<b>' + esc(u.nickname || '—') + '</b></span></td>' +
-      '<td style="font-size:10px;color:#8b9ab5;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all">' + esc(u.openid) + '</td>' +
+      '<td data-act="copy" data-i="' + i + '" title="点击复制 openid" style="font-size:10px;color:#8b9ab5;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;cursor:pointer">' + esc(u.openid) + '</td>' +
       '<td>' + (items.hint || 0) + ' / ' + (items.undo || 0) + ' / ' + (items.replay || 0) + '</td>' +
       '<td>' + (u.plays || 0) + ' 局 · ' + (u.stars || 0) + '★</td>' +
       '<td style="font-size:10px;color:#8b9ab5">' + esc(seen) + '</td>' +
       '<td style="white-space:nowrap"><button class="mini ghost" data-act="grant" data-i="' + i + '">发道具</button> ' +
-      '<button class="mini ghost" data-act="copy" data-i="' + i + '">复制 openid</button> ' +
+      '<button class="mini ghost" data-act="clear" data-i="' + i + '">清空道具</button> ' +
       '<button class="mini ghost" style="color:#ff8b96;border-color:rgba(255,139,150,.45)" data-act="reset" data-i="' + i + '">重置关卡</button></td>' +
       '</tr>';
   }).join('');
@@ -1337,11 +1390,26 @@ async function searchUsers() {
 if ($('btnUserSearch')) $('btnUserSearch').onclick = searchUsers;
 if ($('userQ')) $('userQ').addEventListener('keydown', ev => { if (ev.key === 'Enter') searchUsers(); });
 
+async function grantOne(u, count) {
+  const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target: u.openid, count }) });
+  if (r.users) {
+    setStatus('grantStatus', '已给「' + (u.nickname || u.openid) + '」发到各 ' + count + ' 个道具', 'ok');
+    toast('道具已发放', true);
+  } else {
+    setStatus('grantStatus', '没找到这个账号', 'err');
+  }
+  await searchUsers();
+}
+
 if ($('btnGrantItems')) $('btnGrantItems').onclick = async () => {
-  const count = Math.max(0, Math.floor(Number($('grantCount').value) || 0));
-  if (!count) return setStatus('grantStatus', '数量要大于 0', 'err');
   if (!foundUsers.length) return setStatus('grantStatus', '先搜索出账号再发', 'err');
-  if (!confirm('给这 ' + foundUsers.length + ' 个账号把提示/反悔/重演各补到 ' + count + ' 个？')) return;
+  const count = await askUser({
+    title: '给搜到的 ' + foundUsers.length + ' 个账号发道具',
+    desc: '提示 / 反悔 / 重演三种道具都<b>补到</b>下面填的数量，已经多于这个数的不会减少。',
+    input: { label: '每种道具补到多少', value: $('grantCount').value || 1000 },
+    okText: '确认发放'
+  });
+  if (count == null) return setStatus('grantStatus', '已取消', '');
   try {
     let done = 0;
     for (const u of foundUsers) {
@@ -1349,51 +1417,86 @@ if ($('btnGrantItems')) $('btnGrantItems').onclick = async () => {
       if (r.users) done += 1;
     }
     setStatus('grantStatus', '已发放给 ' + done + ' 个账号', 'ok');
+    toast('已发放给 ' + done + ' 个账号', true);
     await searchUsers();
   } catch (e) {
     setStatus('grantStatus', '发放失败：' + e.message, 'err');
   }
 };
 
+async function copyText(id) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(id);
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = id; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+    }
+    setStatus('grantStatus', '已复制：' + id, 'ok');
+  } catch (e) {
+    setStatus('grantStatus', '复制失败，手动选中这行：' + id, 'err');
+  }
+}
+
 if ($('userRows')) $('userRows').onclick = async ev => {
-  const btn = ev.target.closest('button[data-act]');
-  if (!btn) return;
-  const u = foundUsers[Number(btn.dataset.i)];
+  const hit = ev.target.closest('[data-act]');
+  if (!hit) return;
+  const u = foundUsers[Number(hit.dataset.i)];
   if (!u) return;
-  if (btn.dataset.act === 'grant') {
-    const count = Math.max(0, Math.floor(Number($('grantCount').value) || 0));
-    if (!count) return setStatus('grantStatus', '数量要大于 0', 'err');
+  const nick = u.nickname || u.openid;
+  const cur = u.items || { hint: 0, undo: 0, replay: 0 };
+
+  if (hit.dataset.act === 'copy') return copyText(String(u.openid || ''));
+
+  if (hit.dataset.act === 'grant') {
+    const count = await askUser({
+      title: '给「' + nick + '」发道具',
+      desc: '现在：提示 <b>' + (cur.hint || 0) + '</b> · 反悔 <b>' + (cur.undo || 0) + '</b> · 重演 <b>' + (cur.replay || 0) + '</b><br>' +
+            '三种道具都<b>补到</b>下面填的数量，已经多于此数的不减少。',
+      input: { label: '每种道具补到多少', value: $('grantCount').value || 1000 },
+      okText: '确认发放'
+    });
+    if (count == null) return setStatus('grantStatus', '已取消', '');
+    try { await grantOne(u, count); } catch (e) { setStatus('grantStatus', '发放失败：' + e.message, 'err'); }
+    return;
+  }
+
+  if (hit.dataset.act === 'clear') {
+    const ok = await askUser({
+      title: '清空「' + nick + '」的道具',
+      desc: '提示 / 反悔 / 重演会全部归 <b>0</b>，这个操作不可撤销。',
+      danger: true,
+      okText: '确认清空'
+    });
+    if (!ok) return setStatus('grantStatus', '已取消', '');
     try {
-      const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target: u.openid, count }) });
-      setStatus('grantStatus', r.users ? ('已给 ' + u.nickname + ' 发到各 ' + count + ' 个') : '没找到这个账号', r.users ? 'ok' : 'err');
+      const r = await api('/api/admin/items/clear', { method: 'POST', body: JSON.stringify({ target: u.openid }) });
+      setStatus('grantStatus', r.users ? ('已清空「' + nick + '」的道具') : '没找到这个账号', r.users ? 'ok' : 'err');
+      if (r.users) toast('道具已清空', true);
       await searchUsers();
     } catch (e) {
-      setStatus('grantStatus', '发放失败：' + e.message, 'err');
+      setStatus('grantStatus', '清空失败：' + e.message, 'err');
     }
     return;
   }
-  if (btn.dataset.act === 'copy') {
-    const id = String(u.openid || '');
+
+  if (hit.dataset.act === 'reset') {
+    const ok = await askUser({
+      title: '重置「' + nick + '」的关卡进度',
+      desc: '他当前有 <b>' + (u.plays || 0) + '</b> 局对局 / <b>' + (u.stars || 0) + '</b> 星。<br>' +
+            '重置后：对局与成绩全部清空，资金回到 <b>10000</b>，从第 1 关重新开始。昵称、头像、道具都保留，不影响其他玩家。',
+      danger: true,
+      okText: '确认重置'
+    });
+    if (!ok) return setStatus('grantStatus', '已取消', '');
     try {
-      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(id);
-      else {
-        const ta = document.createElement('textarea');
-        ta.value = id; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-      }
-      setStatus('grantStatus', '已复制：' + id, 'ok');
+      const r = await api('/api/admin/users/reset', { method: 'POST', body: JSON.stringify({ openid: u.openid }) });
+      const c = r.cleared || {};
+      setStatus('grantStatus', '已重置「' + nick + '」：对局 ' + (c.runs || 0) + ' 条，成绩 ' + (c.results || 0) + ' 条', 'ok');
+      toast('已重置关卡进度', true);
+      await searchUsers();
     } catch (e) {
-      setStatus('grantStatus', '复制失败，手动选中这一行：' + id, 'err');
+      setStatus('grantStatus', '重置失败：' + e.message, 'err');
     }
-    return;
-  }
-  if (!confirm('重置「' + (u.nickname || u.openid) + '」的关卡进度？\n\n他的对局与成绩会全部清空，资金回到 10000，昵称/头像/道具保留。')) return;
-  try {
-    const r = await api('/api/admin/users/reset', { method: 'POST', body: JSON.stringify({ openid: u.openid }) });
-    const c = r.cleared || {};
-    setStatus('grantStatus', '已重置 ' + (u.nickname || u.openid) + '：对局 ' + (c.runs || 0) + ' 条，成绩 ' + (c.results || 0) + ' 条', 'ok');
-    await searchUsers();
-  } catch (e) {
-    setStatus('grantStatus', '重置失败：' + e.message, 'err');
   }
 };
 

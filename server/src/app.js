@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.43';
+const VERSION = '0.9.44';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -1023,6 +1023,13 @@ function createApp(options = {}) {
         const body = await readBody(req);
         const n = Math.max(0, Math.min(99999, Math.floor(Number(body.count) || 0)));
         const result = store.grantItems(body.target || '*', { hint: n, undo: n, replay: n }, body.mode === 'add' ? 'add' : 'set');
+        return send(res, 200, { ok: true, ...result });
+      }
+
+      // 清空道具：把指定账号（或全员）的提示/反悔/重演都归 0
+      if (req.method === 'POST' && path === '/api/admin/items/clear') {
+        const body = await readBody(req);
+        const result = store.clearItems(body.target || '*');
         return send(res, 200, { ok: true, ...result });
       }
 
