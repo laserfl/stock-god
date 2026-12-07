@@ -1026,7 +1026,15 @@ class Game {
       method: 'POST',
       data: { runId: this.state.runId, frame, action }
     }).then(r => {
-      if (r.done) {
+      if (r.done && r.group && r.group.length) {
+        // 最后一跳：先把这几根 K 线展示出来，玩家再点一次「→」才进结算页
+        this.state.frame = r.frame;
+        this.state.portfolio = r.portfolio;
+        this.state.visible = this.state.visible.concat(r.group);
+        this.state.finished = true;
+        this.finalPending = { result: r.result, summary: r.summary };
+        this.log = '最后一跳走完了，点 → 看本关结果。';
+      } else if (r.done) {
         this.applyResult(r);
       } else {
         this.state.frame = r.frame;
@@ -3620,7 +3628,7 @@ class Game {
     const lastC = cs[n - 1];
     const inkC = LT ? 'rgba(84,52,38,.92)' : 'rgba(255,255,255,.82)';
     const dimC = LT ? 'rgba(150,108,90,.85)' : 'rgba(255,255,255,.52)';
-    if (lastC) {
+    if (lastC && this.cross == null) {
       const ohlc = '开 ' + fmt(lastC.open) + '  高 ' + fmt(lastC.high) + '  低 ' + fmt(lastC.low) + '  收 ' + fmt(lastC.close);
       this.text(ohlc, x + 14, y + topH + 2, 8, inkC, 'left');
       // 整跳涨跌幅：从这一跳之前那根的收盘算到这一跳最后一根的收盘，跨多根也按整体算
@@ -3635,7 +3643,7 @@ class Game {
       }
     }
     const volTxt = '量 ' + ((lastC && lastC.volume) ? (lastC.volume >= 10000 ? (lastC.volume / 10000).toFixed(2) + '万' : String(Math.round(lastC.volume))) : '—');
-    this.text(volTxt, x + w - 12, y + topH + 2, 7.6, dimC, 'right');
+    if (this.cross == null) this.text(volTxt, x + w - 12, y + topH + 2, 7.6, dimC, 'right');
     this.fillRound(chartX + padL - 2, mainTop - 2, pw + 4, mainH + 4, 10, CP.plot);
     // 还没走到的格子铺一层浅色底，明确“这些 K 线还没发生”（只铺价格区，别压到卡片圆角）
     if (n < totalSlots) {
@@ -3669,7 +3677,7 @@ class Game {
     const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
     this.geo = {
       x: chartX, padL, pw, n, mainTop, mainBot, mainH, hi, lo, volTop, volBot, volH,
-      headY: y, slotW, plotLeft: chartX + padL
+      paneTop, paneH, headY: y, slotW, plotLeft: chartX + padL
     };
 
     // 主图横向网格与价格
@@ -3851,7 +3859,10 @@ class Game {
     volSeries(all.volMa5, CP.ma5);
     volSeries(all.volMa10, CP.ma10);
 
-    if (this.cross != null && this.cross >= 0 && this.cross < n) this.drawCrosshair(cs, px, py, hi, lo);
+    if (this.cross != null && this.cross >= 0 && this.cross < n) {
+      this.drawCrosshair(cs, px, py, hi, lo);
+      this.drawCrossIndTags(cs, px, all, activeDef, indOff, CP);
+    }
     // 买 / 继续 钉在 K 线区右下角（压在图上，带背板，不占布局）
     this.drawActionButtons();
 
@@ -3870,12 +3881,13 @@ class Game {
     if (!g) return;
     const p = st.portfolio || { shares: 0 };
     const holding = Number(p.shares || 0) > 0;
+    const finished = !!st.finished;
     const disabled = this.busy || !!this.result;
     const U = this.ui();
     const LT = U.light;
 
     const bw = 48, bh = 28, gap = 8;
-    const totalW = bw * 2 + gap;
+    const totalW = finished ? bw : bw * 2 + gap;
     const bx = g.plotLeft + g.pw - totalW - 8;
     const by = g.mainBot - bh - 10;
 
@@ -3884,7 +3896,7 @@ class Game {
     this.strokeRound(bx - 9, by - 20, totalW + 18, bh + 28, 12, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
     const eqNum = Number((st.portfolio && st.portfolio.equity) || 0);
     const eqTxt = eqNum >= 10000 ? (eqNum / 10000).toFixed(2) + '万' : fmt(eqNum);
-    this.textM((holding ? '持仓中' : '空仓') + ' · ' + eqTxt, bx + totalW / 2, by - 10, 8,
+    this.textM(finished ? '本关走完 · 看结果' : ((holding ? '持仓中' : '空仓') + ' · ' + eqTxt), bx + totalW / 2, by - 10, 8,
       LT ? 'rgba(150,108,90,.95)' : 'rgba(255,255,255,.60)', 'center');
 
     const cTop = holding ? '#4FA6D2' : '#F4725E';
@@ -3902,6 +3914,15 @@ class Game {
         disabled ? 'rgba(150,146,142,.40)' : (light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)'), 1.5);
     };
 
+    if (finished) {
+      // 最后一跳预览完，只留一个「→」，再点一下才进结算
+      face(bx, [cTop, cBot], false);
+      this.textM('→', bx + bw / 2, by + bh / 2, 18,
+        disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
+      if (!disabled) this.hit.skip = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
+      return;
+    }
+
     face(bx, [cTop, cBot], false);
     this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 15,
       disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
@@ -3909,7 +3930,7 @@ class Game {
 
     const ax = bx + bw + gap;
     face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
-    this.textM('继续', ax + bw / 2, by + bh / 2, 12,
+    this.textM('→', ax + bw / 2, by + bh / 2, 18,
       disabled ? (LT ? 'rgba(120,116,112,.50)' : 'rgba(255,255,255,.30)') : (LT ? '#E0574F' : C.text), 'center', 'bold');
     if (!disabled) this.hit.skip = { x: ax - 5, y: by - 6, w: bw + 10, h: bh + 12 };
   }
@@ -3944,6 +3965,39 @@ class Game {
     this.text(c.date, bx + 6, g.mainTop + 5, 8, P.boxText, 'left');
     this.text('开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2), bx + 6, g.mainTop + 16, 8, P.boxText);
     this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 16, 9, up ? '#E0574F' : '#2E93CC', 'right', 'bold');
+  }
+
+  // 十字星落在哪根，就在副图/成交量上贴着标出这根的值
+  drawCrossIndTags(cs, px, all, activeDef, indOff, CP) {
+    const g = this.geo;
+    const i = this.cross;
+    const c = cs[i];
+    if (!g || !c) return;
+    const tag = (text, yTop) => {
+      if (!text) return;
+      ctx.font = '7.5px -apple-system,BlinkMacSystemFont,sans-serif';
+      const w = ctx.measureText(text).width + 10;
+      let x = px(i) + 4;
+      const maxX = g.x + g.padL + g.pw - w - 2;
+      if (x > maxX) x = Math.max(g.x + g.padL + 2, px(i) - w - 4);
+      this.fillRound(x, yTop, w, 13, 4, CP.box);
+      this.textM(text, x + 5, yTop + 6.5, 7.5, CP.boxText, 'left');
+    };
+    const vol = Number(c.volume) || 0;
+    let volLine = '量 ' + (vol >= 10000 ? (vol / 10000).toFixed(2) + '万' : String(Math.round(vol)));
+    const m5 = all && all.volMa5 ? all.volMa5[i] : null;
+    const m10 = all && all.volMa10 ? all.volMa10[i] : null;
+    if (m5 != null) volLine += '  MA5 ' + this.fmtIndNum(m5);
+    if (m10 != null) volLine += '  MA10 ' + this.fmtIndNum(m10);
+    tag(volLine, g.volTop + 3);
+    if (activeDef && activeDef.type === 'pane' && g.paneH > 0) {
+      const parts = activeDef.keys.map(k => {
+        const arr = (activeDef.series && activeDef.series[k.k]) || [];
+        const v = arr[indOff + i];
+        return k.n + ' ' + (v == null ? '—' : this.fmtIndNum(v));
+      });
+      tag(parts.join('  '), g.paneTop + 3);
+    }
   }
 
   // 通用副图：按指标元数据画线/柱，自动缩放（固定区间的指标用元数据 range）
@@ -4940,6 +4994,16 @@ class Game {
       return;
     }
     if (this.busy || !this.state) return;
+
+    // 最后一跳已经展示完，再点一下「→」才进结算页
+    if (this.state.finished && this.finalPending) {
+      if (this.inside(this.hit.skip, x, y) || this.inside(this.hit.sell, x, y) || this.inside(this.hit.buy, x, y)) {
+        const p = this.finalPending;
+        this.finalPending = null;
+        this.applyResult({ result: p.result, summary: p.summary });
+        return;
+      }
+    }
 
     // 买 / 继续 压在 K 线区里，先判按钮，别被十字星截走
     if (this.inside(this.hit.buy, x, y)) return this.act('buy');

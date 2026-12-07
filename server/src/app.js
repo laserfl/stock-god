@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.44';
+const VERSION = '0.9.45';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -684,7 +684,21 @@ function createApp(options = {}) {
             me.cash = result.equity;
             store.saveDb();
           }
-          return send(res, 200, { done: true, result: engine.resultPayload(result, level, run), summary: summaryOf(user.openid) });
+          // 最后一跳也先把这几根 K 线交给客户端预览，玩家再点一次才看结算页
+          const finalGroup = run.play.slice(revealStart || 0, (revealStart || 0) + (revealCount || 0));
+          return send(res, 200, {
+            done: true,
+            final: true,
+            frame: run.stepIndex + 1,
+            totalFrames: run.stepBars.length,
+            totalBars: run.totalBars,
+            stepBars: run.stepBars,
+            group: finalGroup.map(c => engine.publicCandle(c, level)),
+            fillPrice: fillPrice == null ? null : fillPrice,
+            portfolio: engine.portfolio(run),
+            result: engine.resultPayload(result, level, run),
+            summary: summaryOf(user.openid)
+          });
         }
         store.saveRun(run);
         // 动作提交后才揭示这一跳：group 是刚走出来的这 N 根
