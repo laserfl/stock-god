@@ -1304,13 +1304,18 @@ function renderUsers() {
   tb.innerHTML = foundUsers.map((u, i) => {
     const items = u.items || {};
     const seen = String(u.lastSeen || '').replace('T', ' ').slice(0, 16);
+    const initial = esc(String(u.nickname || '股')[0] || '股');
+    const av = u.avatar
+      ? '<img src="' + esc(u.avatar) + '" style="width:22px;height:22px;border-radius:50%;object-fit:cover;display:block" onerror="this.style.display=\'none\'">'
+      : '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#e8402c;color:#fff;font-size:11px">' + initial + '</span>';
     return '<tr>' +
-      '<td>' + esc(u.nickname || '—') + '</td>' +
-      '<td style="font-size:10px;color:#8b9ab5" title="' + esc(u.openid) + '">' + esc(String(u.openid).slice(0, 14)) + '…</td>' +
+      '<td><span style="display:inline-flex;align-items:center;gap:7px">' + av + '<b>' + esc(u.nickname || '—') + '</b></span></td>' +
+      '<td style="font-size:10px;color:#8b9ab5;font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all">' + esc(u.openid) + '</td>' +
       '<td>' + (items.hint || 0) + ' / ' + (items.undo || 0) + ' / ' + (items.replay || 0) + '</td>' +
       '<td>' + (u.plays || 0) + ' 局 · ' + (u.stars || 0) + '★</td>' +
       '<td style="font-size:10px;color:#8b9ab5">' + esc(seen) + '</td>' +
       '<td style="white-space:nowrap"><button class="mini ghost" data-act="grant" data-i="' + i + '">发道具</button> ' +
+      '<button class="mini ghost" data-act="copy" data-i="' + i + '">复制 openid</button> ' +
       '<button class="mini ghost" style="color:#ff8b96;border-color:rgba(255,139,150,.45)" data-act="reset" data-i="' + i + '">重置关卡</button></td>' +
       '</tr>';
   }).join('');
@@ -1364,6 +1369,20 @@ if ($('userRows')) $('userRows').onclick = async ev => {
       await searchUsers();
     } catch (e) {
       setStatus('grantStatus', '发放失败：' + e.message, 'err');
+    }
+    return;
+  }
+  if (btn.dataset.act === 'copy') {
+    const id = String(u.openid || '');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(id);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = id; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      setStatus('grantStatus', '已复制：' + id, 'ok');
+    } catch (e) {
+      setStatus('grantStatus', '复制失败，手动选中这一行：' + id, 'err');
     }
     return;
   }
