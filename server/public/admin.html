@@ -300,13 +300,24 @@
       </div>
 
       <div class="card">
-        <h3>发放测试道具</h3>
-        <p class="sub">把提示 / 反悔 / 重演补到指定数量（只增不减）。测试账号各发 1000 个，正式上线前不用再改代码。</p>
+        <h3>玩家管理</h3>
+        <p class="sub">按 openid 或昵称找人，单个玩家发道具、重置关卡进度。留空搜索 = 最近活跃的 50 个账号。</p>
         <div class="grid2">
-          <div><label>发给谁（昵称或 openid，留空 = 全部玩家）</label><input id="grantTarget" maxlength="64" placeholder="黄金分割0618"></div>
-          <div><label>每种道具数量</label><input id="grantCount" type="number" min="0" max="99999" value="1000"></div>
+          <div><label>搜索（openid / 昵称）</label><input id="userQ" maxlength="64" placeholder="黄金分割0618 或 openid"></div>
+          <div><label>操作数量（每种道具）</label><input id="grantCount" type="number" min="0" max="99999" value="1000"></div>
         </div>
-        <div class="actions"><button class="gold" id="btnGrantItems">发放</button><span class="status" id="grantStatus"></span></div>
+        <div class="actions">
+          <button class="gold" id="btnUserSearch">搜索</button>
+          <button class="ghost" id="btnGrantItems">给搜到的全部账号发道具</button>
+          <span class="status" id="grantStatus"></span>
+        </div>
+        <div style="overflow:auto;margin-top:8px">
+          <table class="tbl" id="userTable">
+            <thead><tr><th>玩家</th><th>openid</th><th>道具</th><th>对局 / 星级</th><th>最近活跃</th><th>操作</th></tr></thead>
+            <tbody id="userRows"><tr><td colspan="6" class="sub">还没搜索</td></tr></tbody>
+          </table>
+        </div>
+        <div class="hint">「重置关卡」只清这个玩家的对局与成绩，资金回到 10000，昵称、头像、道具都保留；它不影响别人。</div>
       </div>
     </section>
 
@@ -1282,16 +1293,88 @@ if ($('btnResetRecords')) $('btnResetRecords').onclick = async () => {
   }
 };
 
+let foundUsers = [];
+
+function renderUsers() {
+  const tb = $('userRows');
+  if (!foundUsers.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="sub">没找到账号，换个昵称或 openid 试试</td></tr>';
+    return;
+  }
+  tb.innerHTML = foundUsers.map((u, i) => {
+    const items = u.items || {};
+    const seen = String(u.lastSeen || '').replace('T', ' ').slice(0, 16);
+    return '<tr>' +
+      '<td>' + esc(u.nickname || '—') + '</td>' +
+      '<td style="font-size:10px;color:#8b9ab5" title="' + esc(u.openid) + '">' + esc(String(u.openid).slice(0, 14)) + '…</td>' +
+      '<td>' + (items.hint || 0) + ' / ' + (items.undo || 0) + ' / ' + (items.replay || 0) + '</td>' +
+      '<td>' + (u.plays || 0) + ' 局 · ' + (u.stars || 0) + '★</td>' +
+      '<td style="font-size:10px;color:#8b9ab5">' + esc(seen) + '</td>' +
+      '<td style="white-space:nowrap"><button class="mini ghost" data-act="grant" data-i="' + i + '">发道具</button> ' +
+      '<button class="mini ghost" style="color:#ff8b96;border-color:rgba(255,139,150,.45)" data-act="reset" data-i="' + i + '">重置关卡</button></td>' +
+      '</tr>';
+  }).join('');
+}
+
+async function searchUsers() {
+  const q = ($('userQ').value || '').trim();
+  setStatus('grantStatus', '搜索中…');
+  try {
+    const r = await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ q, limit: 50 }) });
+    foundUsers = r.users || [];
+    renderUsers();
+    setStatus('grantStatus', '找到 ' + foundUsers.length + ' 个账号', 'ok');
+  } catch (e) {
+    setStatus('grantStatus', '搜索失败：' + e.message, 'err');
+  }
+}
+
+if ($('btnUserSearch')) $('btnUserSearch').onclick = searchUsers;
+if ($('userQ')) $('userQ').addEventListener('keydown', ev => { if (ev.key === 'Enter') searchUsers(); });
+
 if ($('btnGrantItems')) $('btnGrantItems').onclick = async () => {
-  const target = ($('grantTarget').value || '').trim();
   const count = Math.max(0, Math.floor(Number($('grantCount').value) || 0));
   if (!count) return setStatus('grantStatus', '数量要大于 0', 'err');
-  if (!confirm('把提示/反悔/重演各补到 ' + count + ' 个？\n\n发给：' + (target || '全部玩家'))) return;
+  if (!foundUsers.length) return setStatus('grantStatus', '先搜索出账号再发', 'err');
+  if (!confirm('给这 ' + foundUsers.length + ' 个账号把提示/反悔/重演各补到 ' + count + ' 个？')) return;
   try {
-    const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target, count }) });
-    setStatus('grantStatus', r.users ? ('已发放给 ' + r.users + ' 个账号') : '没找到这个昵称/openid', r.users ? 'ok' : 'err');
+    let done = 0;
+    for (const u of foundUsers) {
+      const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target: u.openid, count }) });
+      if (r.users) done += 1;
+    }
+    setStatus('grantStatus', '已发放给 ' + done + ' 个账号', 'ok');
+    await searchUsers();
   } catch (e) {
     setStatus('grantStatus', '发放失败：' + e.message, 'err');
+  }
+};
+
+if ($('userRows')) $('userRows').onclick = async ev => {
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  const u = foundUsers[Number(btn.dataset.i)];
+  if (!u) return;
+  if (btn.dataset.act === 'grant') {
+    const count = Math.max(0, Math.floor(Number($('grantCount').value) || 0));
+    if (!count) return setStatus('grantStatus', '数量要大于 0', 'err');
+    try {
+      const r = await api('/api/admin/items/grant', { method: 'POST', body: JSON.stringify({ target: u.openid, count }) });
+      setStatus('grantStatus', r.users ? ('已给 ' + u.nickname + ' 发到各 ' + count + ' 个') : '没找到这个账号', r.users ? 'ok' : 'err');
+      await searchUsers();
+    } catch (e) {
+      setStatus('grantStatus', '发放失败：' + e.message, 'err');
+    }
+    return;
+  }
+  if (!confirm('重置「' + (u.nickname || u.openid) + '」的关卡进度？\n\n他的对局与成绩会全部清空，资金回到 10000，昵称/头像/道具保留。')) return;
+  try {
+    const r = await api('/api/admin/users/reset', { method: 'POST', body: JSON.stringify({ openid: u.openid }) });
+    const c = r.cleared || {};
+    setStatus('grantStatus', '已重置 ' + (u.nickname || u.openid) + '：对局 ' + (c.runs || 0) + ' 条，成绩 ' + (c.results || 0) + ' 条', 'ok');
+    await searchUsers();
+  } catch (e) {
+    setStatus('grantStatus', '重置失败：' + e.message, 'err');
   }
 };
 

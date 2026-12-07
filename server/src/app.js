@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.41';
+const VERSION = '0.9.42';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -1018,12 +1018,27 @@ function createApp(options = {}) {
         return send(res, 200, { ok: true, cleared });
       }
 
-      // 发道具：给测试账号把提示/反悔/重演各补到指定数量
+      // 发道具：给测试账号把提示/反悔/重演各补到指定数量（mode=add 则叠加）
       if (req.method === 'POST' && path === '/api/admin/items/grant') {
         const body = await readBody(req);
         const n = Math.max(0, Math.min(99999, Math.floor(Number(body.count) || 0)));
-        const result = store.grantItems(body.target || '*', { hint: n, undo: n, replay: n });
+        const result = store.grantItems(body.target || '*', { hint: n, undo: n, replay: n }, body.mode === 'add' ? 'add' : 'set');
         return send(res, 200, { ok: true, ...result });
+      }
+
+      // 玩家检索：后台按 openid / 昵称找账号
+      if (req.method === 'POST' && path === '/api/admin/users') {
+        const body = await readBody(req);
+        return send(res, 200, { ok: true, users: store.findUsers(body.q, body.limit) });
+      }
+
+      // 重置单个玩家关卡：清对局与成绩、资金回 10000，账号与道具保留
+      if (req.method === 'POST' && path === '/api/admin/users/reset') {
+        const body = await readBody(req);
+        if (!body.openid) return send(res, 400, { error: '缺少 openid' });
+        const cleared = store.resetPlayer(body.openid);
+        if (!cleared) return send(res, 404, { error: '没有这个玩家' });
+        return send(res, 200, { ok: true, cleared });
       }
 
       return send(res, 404, { error: 'admin api not found' });

@@ -257,10 +257,12 @@ class Store {
     return true;
   }
 
-  // 管理员发放道具：可按 openid / 昵称 / 全员发，返回改动人数
-  grantItems(sel, counts) {
+  // 管理员发放道具：可按 openid / 昵称 / 全员发。
+  // mode='set'（默认）把每种道具补到 count；mode='add' 在现有数量上叠加。
+  grantItems(sel, counts, mode) {
     const pick = String(sel || '').trim();
     const c = counts || {};
+    const add = mode === 'add';
     const list = Object.values(this.db.users || {}).filter(u => {
       if (!pick || pick === '*') return true;
       return u.openid === pick || u.nickname === pick;
@@ -268,14 +270,68 @@ class Store {
     for (const u of list) {
       u.items = normalizeItems(u.items);
       const cur = u.items;
-      u.items = {
-        hint: Math.max(cur.hint, Math.floor(Number(c.hint) || 0)),
-        undo: Math.max(cur.undo, Math.floor(Number(c.undo) || 0)),
-        replay: Math.max(cur.replay, Math.floor(Number(c.replay) || 0))
+      const one = (k) => {
+        const n = Math.max(0, Math.floor(Number(c[k]) || 0));
+        return add ? cur[k] + n : Math.max(cur[k], n);
       };
+      u.items = { hint: one('hint'), undo: one('undo'), replay: one('replay') };
     }
     if (list.length) this.saveDb();
     return { users: list.length, items: list.length ? normalizeItems(list[0].items) : null };
+  }
+
+  // 后台用户检索：openid / 昵称包含关键词即可，留空按最近活跃列出
+  findUsers(q, limit) {
+    const kw = String(q || '').trim().toLowerCase();
+    const agg = new Map();
+    for (const r of (this.db.results || [])) {
+      const cur = agg.get(r.openid) || { plays: 0, stars: 0, best: 0, levels: new Set() };
+      cur.plays += 1;
+      cur.stars += Number(r.stars) || 0;
+      cur.levels.add(r.levelId);
+      const pct = Number(r.returnPct) || 0;
+      if (pct > cur.best) cur.best = pct;
+      agg.set(r.openid, cur);
+    }
+    const rows = [];
+    for (const u of Object.values(this.db.users || {})) {
+      const nick = String(u.nickname || '');
+      const id = String(u.openid || '');
+      if (kw && !id.toLowerCase().includes(kw) && !nick.toLowerCase().includes(kw)) continue;
+      const a = agg.get(u.openid) || { plays: 0, stars: 0, best: 0, levels: new Set() };
+      rows.push({
+        openid: id,
+        nickname: nick,
+        avatar: u.avatar || '',
+        items: this.itemsOf(u.openid),
+        cash: this.cashOf(u.openid, false),
+        plays: a.plays,
+        stars: a.stars,
+        levels: a.levels.size,
+        bestReturn: Math.round(a.best * 100) / 100,
+        createdAt: u.createdAt || '',
+        lastSeen: u.lastSeen || ''
+      });
+    }
+    rows.sort((x, y) => String(y.lastSeen).localeCompare(String(x.lastSeen)));
+    return rows.slice(0, Math.max(1, Math.min(200, Number(limit) || 50)));
+  }
+
+  // 重置单个玩家的关卡进度：清掉他的对局与成绩，资金回到 10000，账号/道具/昵称都保留
+  resetPlayer(openid) {
+    const id = String(openid || '');
+    const u = this.db.users[id];
+    if (!u) return null;
+    let runs = 0;
+    for (const k of Object.keys(this.db.runs || {})) {
+      const r = this.db.runs[k];
+      if (r && r.openid === id) { delete this.db.runs[k]; runs += 1; }
+    }
+    const before = (this.db.results || []).length;
+    this.db.results = (this.db.results || []).filter(r => r.openid !== id);
+    u.cash = 10000;
+    this.saveDb();
+    return { openid: id, nickname: u.nickname || '', runs, results: before - this.db.results.length };
   }
 
   setProfile(openid, profile) {
