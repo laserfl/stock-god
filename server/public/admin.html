@@ -763,8 +763,8 @@ async function saveLevel() {
       },
       candles: base.candles
     };
-    await api('/api/admin/levels', { method: 'POST', body: JSON.stringify({ level }) });
-    setStatus('status', '已保存 ' + id, 'ok');
+    const saved = await api('/api/admin/levels', { method: 'POST', body: JSON.stringify({ level }) });
+    setStatus('status', '已保存 ' + id + (saved && saved.healed ? '（指标预热不足，已自动回补 ' + saved.healed.candles + ' 根 K 线）' : ''), 'ok');
     toast('关卡已保存：' + name, true);
     const r = await api('/api/admin/levels');
     levels = r.levels;
@@ -811,7 +811,10 @@ async function refetchAllCandles() {
   try {
     const r = await api('/api/admin/levels/refetch-all', { method: 'POST' });
     const bad = r.results.filter(x => !x.ok);
-    await loadLevels();
+    const rr = await api('/api/admin/levels');
+    levels = rr.levels;
+    $('lvCount').textContent = levels.length;
+    renderLevelList();
     if (currentLevelId) await selectLevel(currentLevelId);
     setStatus('orderStatus', '已回补 ' + r.healed + '/' + r.total + ' 关' +
       (bad.length ? '；失败：' + bad.map(x => x.id + '（' + x.error + '）').join('；') : '，全部指标从第一根起有值'),
