@@ -3244,13 +3244,17 @@ class Game {
     }
     const n = cs.length;
     const histN = st.historyN || 0;
-    // 本跳根数：第 frame 跳对应 stepBars[frame-1]。这 N 根只画在右侧决策窗口，
-    // 之前的 K 线（历史 + 已走过的跳）画在左侧 3/4，不会再挤进右侧留白。
+    // 布局口径（用户指定）：
+    //   左侧 3/4 = 盘前历史K线（固定不随跳数移动）；
+    //   右侧 1/4 = 本关所有跳的 K 线，按“总跳根数”等分成格子，走一跳填一格，
+    //              第 1 跳占 1/T，第 2 跳的 2 根占 2/T …… 依次贴着左边往后排。
     const stepBarsArr = (st.stepBars && st.stepBars.length) ? st.stepBars : [];
     const frameNo = Math.max(1, Number(st.frame) || 1);
     let curN = stepBarsArr.length ? Math.max(1, Number(stepBarsArr[Math.min(frameNo, stepBarsArr.length) - 1]) || 1) : 0;
     curN = Math.min(curN, Math.max(0, n - 1));
-    const m = n - curN; // 主图（3/4）根数
+    const totalJump = stepBarsArr.reduce((a, b) => a + (Number(b) || 0), 0) || curN || 1;
+    const m = Math.min(histN, n); // 主图（3/4）只放历史
+    const shownJump = Math.max(0, n - m); // 已经走出来的跳根
     const active = st.activeIndicator || '';
     const indMap = (st.ind && typeof st.ind === 'object') ? st.ind : null;
     const indOff = (st && st.indStart) || 0;
@@ -3359,20 +3363,22 @@ class Game {
     const py = v => mainTop + (hi - v) / (hi - lo) * mainH;
     const px = i => chartX + padL + (m <= 1 ? pw / 2 : i / Math.max(1, m - 1) * pw);
     const cw = Math.max(3, Math.min(12, pw / Math.max(1, m) * 0.7));
-    // 决策窗口：占右侧 1/4，横向独立排布本跳的 curN 根，纵向沿用同一价格刻度
+    // 决策窗口：占右侧 1/4，整栏按“本关跳根总数”等分成 totalJump 格，
+    // 已走出来的跳根从最左边一格格往后排；没走到的格子空着，不画“未来的K线”。
     const dLeft = x + cw2;
     const dW = stripW;
     const dPad = 6;
     const dInnerL = dLeft + dPad;
     const dInnerW = Math.max(20, dW - dPad * 2);
-    const pxw = i => dInnerL + dInnerW * ((i - m) + 0.5) / Math.max(1, curN);
-    const cwd = Math.max(5, Math.min(15, dInnerW / Math.max(1, curN) * 0.56));
-    // 决策窗口自己的价格带：顶部 34px 留给「本跳几根 / 现价」，下面按同一组 hi/lo 重新拉伸，
-    // 这样即使本跳那根正好是本段最高价，也不会被标题挡掉或被裁掉。
-    const stripTop = mainTop + 34;
-    const stripPlotH = Math.max(20, mainBot - stripTop);
-    const py2 = v => stripTop + (hi - v) / (hi - lo) * stripPlotH;
-    this.geo = { x: chartX, padL, pw, n: m, mainTop, mainH, hi, lo, volTop, volBot, volH, stripTop };
+    const slotW = dInnerW / Math.max(1, totalJump);
+    const pxw = i => dInnerL + ((i - m) + 0.5) * slotW;
+    const cwd = Math.max(4, Math.min(15, slotW * 0.62));
+    // 决策窗口与左图共用同一套价格刻度，分隔线两侧的横线能连成一条；
+    // 「本跳几根 / 现价」挪到图表顶栏那块空白里，不再占用价格区。
+    const stripTop = mainTop;
+    const stripPlotH = mainH;
+    const py2 = py;
+    this.geo = { x: chartX, padL, pw, n: m, mainTop, mainH, hi, lo, volTop, volBot, volH, stripTop, headY: y, stripLeft: dLeft, stripW: dW };
     this.drawDecisionStrip(x, w, cw2);
 
     // 主图横向网格与价格
@@ -3452,18 +3458,27 @@ class Game {
       ctx.restore();
     };
     for (let i = 0; i < m; i++) {
-      drawOne(cs[i], px(i), cw, i < histN ? (LT ? 0.42 : 0.5) : 1, 1, false);
+      drawOne(cs[i], px(i), cw, LT ? 0.86 : 0.9, 1, false);
     }
-    // 本跳 K 线：只画在右侧 1/4 决策窗口里，用它自己的价格带 py2
-    if (curN > 0) {
+    // 决策窗口：本关所有跳的 K 线都排在这一栏里，第 i 根占第 (i-m) 格
+    if (shownJump > 0) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(dLeft + 2, stripTop - 2, dW - 4, stripPlotH + 4);
       ctx.clip();
+      // 每一跳的分格竖线：5 跳就 5 格，跳完几格亮几格
+      ctx.strokeStyle = LT ? 'rgba(232,64,44,.16)' : 'rgba(247,201,72,.18)';
+      ctx.setLineDash && ctx.setLineDash([2, 3]);
+      for (let j = 1; j < totalJump; j++) {
+        const gx = dInnerL + j * slotW;
+        ctx.beginPath(); ctx.moveTo(gx, stripTop - 2); ctx.lineTo(gx, stripTop + stripPlotH); ctx.stroke();
+      }
+      ctx.setLineDash && ctx.setLineDash([]);
+      const jumpStart = Math.max(m, n - curN); // 本跳第一根
       for (let i = m; i < n; i++) {
-        // 逐根生长：本跳有 curN 根时，按顺序一根接一根长出来，而不是齐刷刷一起冒
-        const j = curN > 1 ? (i - m) / curN : 0;
-        const k = Math.max(0, Math.min(1, (animK - j) * curN));
+        // 只有“刚走出来的这一跳”才做逐根生长，之前的跳根保持完成态
+        const p = i >= jumpStart && curN > 1 ? (i - jumpStart) / curN : (i >= jumpStart ? 0 : -1);
+        const k = p < 0 ? 1 : Math.max(0, Math.min(1, (animK - p) * Math.max(1, curN)));
         drawOne(cs[i], pxw(i), cwd, 1, 1 - Math.pow(1 - k, 3), false, py2);
       }
       ctx.restore();
@@ -3606,12 +3621,12 @@ class Game {
     ctx.setLineDash && ctx.setLineDash([4, 4]);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.moveTo(stripLeft + 0.5, g.mainTop - 4);
+    ctx.moveTo(stripLeft + 0.5, g.headY + 2);
     ctx.lineTo(stripLeft + 0.5, stripBot);
     ctx.stroke();
     ctx.setLineDash && ctx.setLineDash([]);
     ctx.restore();
-    this.fillRound(stripLeft + 4, g.mainTop - 2, stripW - 8, stripBot - g.mainTop + 4, 10,
+    this.fillRound(stripLeft + 4, g.headY + 2, stripW - 8, stripBot - g.headY - 2, 10,
       LT ? 'rgba(255,243,238,.92)' : 'rgba(255,255,255,.045)');
 
     // 窗口标题：本跳几根 + 本跳收盘/涨跌；底部给持仓与可用资金
@@ -3619,9 +3634,12 @@ class Game {
     const cur = Math.min(Number(st.frame) || 1, total);
     const barsArr = (st.stepBars || []);
     const barsN = Number(barsArr[cur - 1] || 0);
+    // 决策栏自己的顶栏，和左边「日线 / MA」那条同高，别让字贴在卡片边上
+    const CP0 = this._chartPal || {};
+    this.fillRound(stripLeft + 4, g.headY + 3, stripW - 8, 14, 5, CP0.head || 'rgba(255,255,255,.08)');
     if (barsN > 0) {
-      this.text('本跳 ' + barsN + ' 根', stripLeft + stripW / 2, g.mainTop + 5, 8.5,
-        LT ? 'rgba(150,108,90,.85)' : 'rgba(255,255,255,.55)', 'center');
+      this.text('第' + cur + '/' + total + '跳 · ' + barsN + '根', stripLeft + stripW / 2, g.headY + 2, 7,
+        LT ? 'rgba(150,108,90,.9)' : 'rgba(255,255,255,.55)', 'center');
     }
     const vs2 = st.visible || [];
     const lastC = vs2[vs2.length - 1];
@@ -3630,7 +3648,7 @@ class Game {
       const chg = prevC && prevC.close ? (lastC.close / prevC.close - 1) * 100 : 0;
       const upC = chg >= 0;
       this.text(fmt(lastC.close) + ' ' + (upC ? '+' : '') + chg.toFixed(2) + '%',
-        stripLeft + stripW / 2, g.mainTop + 17, 9,
+        stripLeft + stripW / 2, g.headY + 9, 8,
         LT ? (upC ? '#C8403A' : '#1F7A55') : (upC ? '#ff7d89' : '#5FE3A6'), 'center', 'bold');
     }
     // 底部：持仓与可用资金，别让决策栏只剩按钮
