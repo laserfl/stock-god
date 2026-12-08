@@ -1032,15 +1032,26 @@ class Game {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
         this.state.visible = this.state.visible.concat(r.group);
-        this.state.finished = true;
-        this.finalPending = { result: r.result, summary: r.summary };
-        this.finalHolding = r.holding != null ? !!r.holding : Number((r.portfolio && r.portfolio.shares) || 0) > 0;
-        this.finalHoldAt = Date.now() + 1500;
-        const holdingNow = this.finalHolding;
-        this.log = '最后一跳走完了，点「' + (holdingNow ? '卖' : '→') + '」看本关结果。';
-        setTimeout(() => { if (this.finalPending && this.state && this.state.finished) this.draw(); }, 1560);
+        this.holdFinal(r.result, r.summary, r.holding != null ? !!r.holding : Number((r.portfolio && r.portfolio.shares) || 0) > 0);
       } else if (r.done) {
-        this.applyResult(r);
+        // 兼容旧服务端（0.9.42 及更早）：它把最后一跳和结算一次返回、group 为空，
+        // 但 result.play 里有全部 K 线，客户端自己补上这几根并静置，别直接跳结算页
+        const result = r.result;
+        if (result && Array.isArray(result.play) && result.play.length) {
+          const histN = (this.state.history || []).length;
+          const seen = Math.max(0, this.state.visible.length - histN);
+          if (result.play.length > seen) this.state.visible = this.state.visible.concat(result.play.slice(seen));
+          const base = this.state.portfolio || {};
+          this.state.portfolio = Object.assign({}, base, {
+            equity: result.equity != null ? result.equity : base.equity,
+            returnPct: result.returnPct != null ? result.returnPct : base.returnPct
+          });
+          const holdingOld = !!(result.forcedClose && result.forcedClose.price != null);
+          this.state.frame = frame + 1;
+          this.holdFinal(result, r.summary, holdingOld);
+        } else {
+          this.applyResult(r);
+        }
       } else {
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
@@ -1059,6 +1070,18 @@ class Game {
       if (this.state && this.state.frame !== frame) this.playCandleAnim();
       else this.draw();
     });
+  }
+
+  // 最后一跳的“定格”：K 线先上屏，静置 1.5s 后才放出「卖 / →」，点它才进结算页
+  holdFinal(result, summary, holding) {
+    const st = this.state;
+    if (!st || !result) return;
+    st.finished = true;
+    this.finalPending = { result, summary };
+    this.finalHolding = !!holding;
+    this.finalHoldAt = Date.now() + 1500;
+    this.log = '最后一跳走完了，点「' + (holding ? '卖' : '→') + '」看本关结果。';
+    setTimeout(() => { if (this.finalPending && this.state && this.state.finished) this.draw(); }, 1560);
   }
 
   // 本跳 K 线逐根长出来的动效：0 → 1 的进度喂给 drawChartPro，~0.45s 一版
