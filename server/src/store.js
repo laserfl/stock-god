@@ -175,6 +175,17 @@ class Store {
     };
   }
 
+  // 后台每次改关卡前，先把改之前的整库留一份到对象存储 history/，
+  // 万一误覆盖（部署/批量导入/手滑排序）还能翻回来。
+  snapshotLevels() {
+    if (!tos.config()) return;
+    const tmp = path.join(this.dataDir, '.levels-snapshot.json');
+    try { fs.writeFileSync(tmp, JSON.stringify(this.levels)); } catch (e) { return; }
+    tos.snapshot(tmp, 'levels.json')
+      .then(() => { try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ } })
+      .catch(() => {});
+  }
+
   // 关卡顺序就是运营顺序：玩家端、解锁链、后台列表都按这个数组走
   // 回收站里的关卡不参与排序，永远沉在数组末尾，恢复时按原相对位置接回
   reorderLevels(ids) {
@@ -190,6 +201,7 @@ class Store {
     // 没传到的关卡按原顺序补在末尾，避免漏关
     for (const l of active) if (map.has(l.id)) ordered.push(l);
     if (ordered.length !== active.length) return false;
+    this.snapshotLevels();
     this.levels = ordered.concat(trash);
     writeJsonAtomic(this.levelsFile, this.levels);
     tos.pushNow(this.levelsFile, 'levels.json').then(r => {
@@ -200,6 +212,7 @@ class Store {
 
   upsertLevel(level) {
     normalizeStepBars(level);
+    this.snapshotLevels();
     const idx = this.levels.findIndex(l => l.id === level.id);
     if (idx >= 0) this.levels[idx] = level;
     else this.levels.push(level);
@@ -212,6 +225,7 @@ class Store {
   // 软删除：进回收站，随时能找回；真正清空走 purgeLevel
   // 批量写入（导入案例用）：一次落盘，别 500 关各写一遍
   upsertLevels(list) {
+    this.snapshotLevels();
     for (const level of (Array.isArray(list) ? list : [])) {
       normalizeStepBars(level);
       const idx = this.levels.findIndex(l => l.id === level.id);
@@ -227,6 +241,7 @@ class Store {
   deleteLevel(id) {
     const lv = this.getLevel(id);
     if (!lv) return false;
+    this.snapshotLevels();
     lv.deleted = true;
     lv.deletedAt = new Date().toISOString();
     writeJsonAtomic(this.levelsFile, this.levels);
@@ -239,6 +254,7 @@ class Store {
   restoreLevel(id) {
     const lv = this.getAnyLevel(id);
     if (!lv || !lv.deleted) return false;
+    this.snapshotLevels();
     delete lv.deleted;
     delete lv.deletedAt;
     // 恢复后放到可玩关卡的末尾，避免突然插进第 1 关打乱解锁链
@@ -256,6 +272,7 @@ class Store {
   purgeLevel(id) {
     const idx = this.levels.findIndex(l => l.id === id && l.deleted);
     if (idx < 0) return false;
+    this.snapshotLevels();
     this.levels.splice(idx, 1);
     writeJsonAtomic(this.levelsFile, this.levels);
     tos.pushNow(this.levelsFile, 'levels.json').then(r => {

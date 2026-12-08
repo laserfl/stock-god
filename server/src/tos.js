@@ -115,4 +115,49 @@ async function pushNow(file, name) {
   return putFile(file, name);
 }
 
-module.exports = { config, pullTo, putFile, pushNow, pushSoon, stat, keyOf, PREFIX };
+// 运营数据快照：后台每次改关卡前，把“改之前”的整库留一份到 history/ 下。
+// 这样任何误覆盖（部署、批量导入、手滑排序）都能翻出上一版恢复。
+// 最多保留 keep 份，超出的按时间戳删最旧。
+async function snapshot(file, name, keep = 30) {
+  const c = getClient();
+  if (!c) return { ok: false, reason: 'disabled' };
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+$/, '').replace('T', '-');
+  const base = name.replace(/\.json$/, '');
+  const key = PREFIX + 'history/' + base + '-' + stamp + '.json';
+  try {
+    await c.tos.putObject({ bucket: c.cfg.bucket, key, body: fs.readFileSync(file) });
+  } catch (e) {
+    return { ok: false, reason: e.code || e.message };
+  }
+  try {
+    const r = await c.tos.listObjects({ bucket: c.cfg.bucket, prefix: PREFIX + 'history/' + base + '-', maxKeys: 1000 });
+    const cs = (r.data && (r.data.Contents || r.data.contents)) || [];
+    const keys = cs.map(o => o.Key || o.key).filter(Boolean).sort();
+    const extra = keys.slice(0, Math.max(0, keys.length - keep));
+    if (extra.length) {
+      await c.tos.deleteMultiObjects({ bucket: c.cfg.bucket, objects: extra.map(k => ({ key: k })) });
+    }
+  } catch (e) {
+    console.error('[tos] snapshot cleanup failed', e.code || e.message);
+  }
+  return { ok: true, key };
+}
+
+module.exports = { config, pullTo, putFile, pushNow, pushSoon, stat, keyOf, PREFIX, snapshot, listHistory };
+
+// 列出某个文件的历史快照（最新在前），用于后台“恢复上一版”。
+async function listHistory(name) {
+  const c = getClient();
+  if (!c) return { ok: false, reason: 'disabled', items: [] };
+  const base = name.replace(/\.json$/, '');
+  try {
+    const r = await c.tos.listObjects({ bucket: c.cfg.bucket, prefix: PREFIX + 'history/' + base + '-', maxKeys: 1000 });
+    const cs = (r.data && (r.data.Contents || r.data.contents)) || [];
+    const items = cs.map(o => ({ key: o.Key || o.key, size: Number(o.Size || o.size || 0), mtime: o.LastModified || o.lastModified || '' }))
+      .filter(o => o.key)
+      .sort((a, b) => (a.key < b.key ? 1 : -1));
+    return { ok: true, items };
+  } catch (e) {
+    return { ok: false, reason: e.code || e.message, items: [] };
+  }
+}
