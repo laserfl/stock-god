@@ -87,6 +87,7 @@ class Store {
 
   init() {
     ensureDir(this.dataDir);
+    const dbExists = fs.existsSync(this.dbFile);
     this.db = readJson(this.dbFile, defaultDb());
     this.db.users ||= {};
     this.db.runs ||= {};
@@ -95,6 +96,12 @@ class Store {
     this.levels = readJson(this.levelsFile, null);
     if (!Array.isArray(this.levels) || !this.levels.length) {
       throw new Error(`关卡库为空或不存在: ${this.levelsFile}`);
+    }
+    // 数据守卫：对象存储已配置、但账号库没拉下来时，绝不能拿空库启动。
+    // 否则一启动就会把空库（0 玩家、0 道具）推回去，把运营数据冲干净。
+    // 首次部署确实没有远端账号库时，用 ALLOW_FRESH_DB=1 显式放行。
+    if (!dbExists && tos.config() && process.env.ALLOW_FRESH_DB !== '1') {
+      throw new Error('账号库 db.json 未从对象存储拉到，拒绝以空库启动（防止覆盖玩家与道具数据）');
     }
     this.levels.forEach(normalizeStepBars);
     this.saveDb();
