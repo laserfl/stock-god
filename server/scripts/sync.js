@@ -1,6 +1,9 @@
 'use strict';
-// 启动前同步：从对象存储拉回关卡库和账号库；远端没有时把本地种子推上去。
-// 由 run.sh 在 node 启动前调用，失败不阻断启动。
+// 启动前同步，由 run.sh 在 node 启动前调用。
+// 用法：
+//   node scripts/sync.js pull   → 从对象存储拉关卡库 + 账号库（启动时先调这个）
+//   node scripts/sync.js seed   → 把本地关卡库推上去（只在首次播种 / 人工换种子时用）
+// 远端有不代表能覆盖：后台改过的关卡库是唯一事实来源。
 
 const path = require('path');
 const fs = require('fs');
@@ -16,23 +19,22 @@ async function main() {
     return;
   }
 
-  // 换了新种子（run.sh 里刚播种过）：以镜像里的关卡库为准，推上去覆盖桶里的旧版，
-  // 不然启动前会把旧关卡库拉回来，等于白发布。
-  if (process.env.LEVELS_SEED_FRESH === '1' && fs.existsSync(levelsFile)) {
-    const up = await tos.putFile(levelsFile, 'levels.json');
-    console.log('[sync] 新种子 levels.json 已覆盖对象存储', up.ok ? 'ok' : up.reason);
+  const mode = process.argv[2] === 'seed' ? 'seed' : 'pull';
+
+  if (mode === 'seed') {
+    if (fs.existsSync(levelsFile)) {
+      const up = await tos.putFile(levelsFile, 'levels.json');
+      console.log('[sync] 本地关卡库已推送', up.ok ? 'ok' : up.reason);
+    } else {
+      console.log('[sync] 本地没有关卡库，跳过推送');
+    }
   } else {
     const levels = await tos.pullTo(levelsFile, 'levels.json');
     if (levels.ok) console.log('[sync] levels.json 已拉取', levels.bytes, 'bytes');
     else console.log('[sync] levels.json', levels.reason);
-
-    // 第一次部署：远端还没有，把镜像里的种子关卡传上去，之后就以桶里为准。
-    if (!levels.ok && levels.reason === 'missing' && fs.existsSync(levelsFile)) {
-      const r = await tos.putFile(levelsFile, 'levels.json');
-      console.log('[sync] 首次播种 levels.json 到对象存储', r.ok ? 'ok' : r.reason);
-    }
   }
 
+  // 账号库始终以远端为准（远端没有时会保留本地文件）
   const db = await tos.pullTo(dbFile, 'db.json');
   if (db.ok) console.log('[sync] db.json 已拉取', db.bytes, 'bytes');
   else console.log('[sync] db.json', db.reason);

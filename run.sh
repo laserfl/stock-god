@@ -3,29 +3,40 @@ set -eu
 
 DATA_DIR="${DATA_DIR:-/data}"
 LEVELS_FILE="${LEVELS_FILE:-$DATA_DIR/levels.json}"
-SEED_VERSION="${LEVELS_SEED_VERSION:-1}"
 VERSION_FILE="$DATA_DIR/.levels_seed_version"
+SEED="/opt/application/seed/levels.json"
+SYNC="/opt/application/server/scripts/sync.js"
 
 mkdir -p "$DATA_DIR" "$DATA_DIR/market"
 
-# 首次启动或种子版本变化时播种关卡库；日常重启不覆盖后台改过的关卡。
-NEED_SEED=0
-if [ ! -f "$LEVELS_FILE" ]; then
-  NEED_SEED=1
-elif [ "$(cat "$VERSION_FILE" 2>/dev/null || true)" != "$SEED_VERSION" ]; then
-  NEED_SEED=1
+HAVE_SYNC=0
+if [ -n "${TOS_AK:-}" ] && [ -f "$SYNC" ]; then
+  HAVE_SYNC=1
 fi
 
-if [ "$NEED_SEED" = "1" ] && [ -f /opt/application/seed/levels.json ]; then
-  cp /opt/application/seed/levels.json "$LEVELS_FILE"
-  printf '%s' "$SEED_VERSION" > "$VERSION_FILE"
-  # 这次是"换了新种子"，要让对象存储里的旧关卡库让位，不能反被它盖回去
-  export LEVELS_SEED_FRESH=1
+# 1) 先把对象存储里的关卡库拉回来：远端有就以远端为准。
+#    后台调整的顺序、新增/删除的关卡都写在远端，不能被镜像里的种子盖掉。
+if [ "$HAVE_SYNC" = "1" ]; then
+  node "$SYNC" pull || echo "[sync] pull skip"
 fi
 
-# 有对象存储配置时，启动前把关卡库和账号库拉回来（失败不阻断启动）。
-if [ -n "${TOS_AK:-}" ] && [ -f /opt/application/server/scripts/sync.js ]; then
-  node /opt/application/server/scripts/sync.js || echo "[sync] skip"
+# 2) 远端也没有（第一次部署）才用镜像种子播种，并推回对象存储。
+if [ ! -f "$LEVELS_FILE" ] && [ -f "$SEED" ]; then
+  cp "$SEED" "$LEVELS_FILE"
+  printf '%s' "${LEVELS_SEED_VERSION:-1}" > "$VERSION_FILE"
+  if [ "$HAVE_SYNC" = "1" ]; then
+    node "$SYNC" seed || echo "[sync] seed push skip"
+  fi
+fi
+
+# 3) 只有显式打开开关（LEVELS_SEED_FORCE=1）时，才用镜像种子覆盖远端。
+#    这是留给“整库换种子”的人工开关，日常重新部署绝不自动覆盖。
+if [ "${LEVELS_SEED_FORCE:-0}" = "1" ] && [ -f "$SEED" ]; then
+  cp "$SEED" "$LEVELS_FILE"
+  printf '%s' "${LEVELS_SEED_VERSION:-1}" > "$VERSION_FILE"
+  if [ "$HAVE_SYNC" = "1" ]; then
+    node "$SYNC" seed || echo "[sync] seed push skip"
+  fi
 fi
 
 exec node /opt/application/server/server.js
