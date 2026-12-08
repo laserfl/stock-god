@@ -197,10 +197,20 @@ function EXPMA(candles, p = {}) {
   return { ['EMA' + fast]: EMA(closes, fast).map(round2), ['EMA' + slow]: EMA(closes, slow).map(round2) };
 }
 
+// 六条均线：默认 5/10/20/30/60/120。周期允许后台改，同值自动去重。
+const MA_SLOTS = [
+  ['a', 5], ['b', 10], ['c', 20], ['d', 30], ['e', 60], ['f', 120]
+];
+
 function MA_LINES(candles, p = {}) {
-  const a = ival(p.a, 5), b = ival(p.b, 10), c = ival(p.c, 20);
   const closes = nums(candles, 'close');
-  return { ['MA' + a]: MA(closes, a).map(round2), ['MA' + b]: MA(closes, b).map(round2), ['MA' + c]: MA(closes, c).map(round2) };
+  const out = {};
+  for (const [k, def] of MA_SLOTS) {
+    const n = ival(p[k], def);
+    if (out['MA' + n]) continue;
+    out['MA' + n] = MA(closes, n).map(round2);
+  }
+  return out;
 }
 
 function WMA_LINES(candles, p = {}) {
@@ -536,9 +546,21 @@ const TEAL = '#1F9E8F', ORANGE = '#E5853C', GRAY = '#7A8794', PINK = '#D96A9A';
 
 // params: 后台可改的参数；keys(p) 决定线条名称与颜色
 const REGISTRY = [
-  { id: 'MA', name: 'MA 均线', type: 'overlay', desc: '简单移动均线（默认 5/10/20）', fn: MA_LINES,
-    params: [{ k: 'a', label: '短周期', def: 5 }, { k: 'b', label: '中周期', def: 10 }, { k: 'c', label: '长周期', def: 20 }],
-    keys: p => [{ k: 'MA' + p.a, n: 'MA' + p.a, c: GOLD }, { k: 'MA' + p.b, n: 'MA' + p.b, c: BLUE }, { k: 'MA' + p.c, n: 'MA' + p.c, c: PURPLE }] },
+  { id: 'MA', name: 'MA 均线', type: 'overlay', desc: '简单移动均线（默认 5/10/20/30/60/120）', fn: MA_LINES,
+    params: [
+      { k: 'a', label: '周期1', def: 5 }, { k: 'b', label: '周期2', def: 10 }, { k: 'c', label: '周期3', def: 20 },
+      { k: 'd', label: '周期4', def: 30 }, { k: 'e', label: '周期5', def: 60 }, { k: 'f', label: '周期6', def: 120 }
+    ],
+    keys: p => {
+      const cols = [GOLD, BLUE, PURPLE, TEAL, ORANGE, GRAY];
+      const seen = [];
+      for (const [k, def] of MA_SLOTS) {
+        const n = ival(p[k], def);
+        if (seen.includes(n)) continue;
+        seen.push(n);
+      }
+      return seen.map((n, i) => ({ k: 'MA' + n, n: 'MA' + n, c: cols[i] || GRAY }));
+    } },
   { id: 'EXPMA', name: 'EXPMA 指数均线', type: 'overlay', desc: '指数均线（默认 12/26）', fn: EXPMA,
     params: [{ k: 'fast', label: '快线', def: 12 }, { k: 'slow', label: '慢线', def: 26 }],
     keys: p => [{ k: 'EMA' + p.fast, n: 'EMA' + p.fast, c: ORANGE }, { k: 'EMA' + p.slow, n: 'EMA' + p.slow, c: TEAL }] },
@@ -665,7 +687,7 @@ function keysOf(def, p) {
 
 // 参数的可读写法：MACD(6,13,5) 这类，给后台和前端图例用
 const PARAM_ORDER = {
-  MA: p => [p.a, p.b, p.c], EXPMA: p => [p.fast, p.slow], WMA: p => [p.a, p.b],
+  MA: p => [p.a, p.b, p.c, p.d, p.e, p.f], EXPMA: p => [p.fast, p.slow], WMA: p => [p.a, p.b],
   BOLL: p => [p.n, p.k], STDCH: p => [p.n, p.k], DONCH: p => [p.n],
   SAR: p => [p.step, p.max], ST: p => [p.n, p.mul], ICHIMOKU: p => [p.a, p.b, p.c],
   MACD: p => [p.fast, p.slow, p.sig], KDJ: p => [p.n, p.s1, p.s2], BIAS: p => [p.a, p.b],
@@ -725,6 +747,7 @@ function libParams(lib, id) {
 // 指标预热：算「可见区间第一根」的准确值，前面至少要有多少根真实 K 线。
 // 取所有参数之和（MACD 快慢+信号、ATRP 周期+回看、ICHIMOKU 9+26+52 等都能覆盖），
 // 平滑类再乘 1.6 补齐 EMA 收敛，最少 30 根、最多 200 根。
+// MA 是多条并行均线，取最长周期而不是求和，否则 5+10+20+30+60+120 会顶到上限。
 function warmupBars(ids, lib) {
   const wanted = Array.isArray(ids) && ids.length ? ids : REGISTRY.map(r => r.id);
   let worst = 30;
@@ -732,12 +755,14 @@ function warmupBars(ids, lib) {
     const def = BY_ID.get(String(raw || '').toUpperCase());
     if (!def) continue;
     const p = libParams(lib, def.id);
-    let sum = 0;
+    let sum = 0, max = 0;
     for (const k of Object.keys(p)) {
       const v = Number(p[k]);
-      if (Number.isFinite(v) && v > 0) sum += v;
+      if (Number.isFinite(v) && v > 0) { sum += v; if (v > max) max = v; }
     }
-    const need = Math.ceil(Math.max(sum * 1.6, 30));
+    const need = def.id === 'MA'
+      ? Math.ceil(Math.max(max + 5, 30))
+      : Math.ceil(Math.max(sum * 1.6, 30));
     if (need > worst) worst = need;
   }
   return Math.min(200, worst);
@@ -777,6 +802,7 @@ function computeAll(candles) {
   const volma = VolumeMA(candles);
   return {
     ma5: ma.MA5, ma10: ma.MA10, ma20: ma.MA20,
+    ma30: ma.MA30, ma60: ma.MA60, ma120: ma.MA120,
     ema12: ema.EMA12, ema26: ema.EMA26,
     macd: { dif: macd.DIF, dea: macd.DEA, hist: macd.HIST },
     kdj: { k: kdj.K, d: kdj.D, j: kdj.J },
@@ -802,6 +828,9 @@ function snapshot(candles) {
     ma5: lastValue(all.ma5),
     ma10: lastValue(all.ma10),
     ma20: lastValue(all.ma20),
+    ma30: lastValue(all.ma30),
+    ma60: lastValue(all.ma60),
+    ma120: lastValue(all.ma120),
     macd: { dif: lastValue(all.macd.dif), dea: lastValue(all.macd.dea), hist: lastValue(all.macd.hist) },
     kdj: { k: lastValue(all.kdj.k), d: lastValue(all.kdj.d), j: lastValue(all.kdj.j) },
     rsi14: lastValue(all.rsi14),

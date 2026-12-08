@@ -211,6 +211,7 @@ const STYLES = [
       plot: 'rgba(255,246,241,.96)', pane: 'rgba(247,248,250,.94)',
       dim: 'rgba(150,108,90,.75)', line: 'rgba(232,64,44,.24)',
       ma5: '#E09A2E', ma10: '#4C86CE', ma20: '#A25FC8',
+      ma30: '#1B9C8B', ma60: '#E5853C', ma120: '#7B8794',
       up: '#E0574F', down: '#2FA36B',
       tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
       box: 'rgba(255,255,255,.97)', boxText: '#5B3B2E'
@@ -326,6 +327,7 @@ const STYLES = [
       plot: 'rgba(253,252,252,.97)', pane: 'rgba(248,247,247,.94)',
       dim: 'rgba(110,105,102,.75)', line: 'rgba(232,64,44,.22)',
       ma5: '#D98A16', ma10: '#2F6FBF', ma20: '#8E56C4',
+      ma30: '#12897B', ma60: '#C96A20', ma120: '#6F7A85',
       up: '#E5372A', down: '#2FA36B',
       tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
       box: 'rgba(255,255,255,.97)', boxText: '#3A3634'
@@ -2181,6 +2183,7 @@ class Game {
         plot: 'rgba(255,251,248,.96)', pane: 'rgba(252,246,242,.92)',
         dim: 'rgba(130,120,114,.75)', line: T.accent + '47',
         ma5: '#E09A2E', ma10: '#4C86CE', ma20: '#A25FC8',
+      ma30: '#1B9C8B', ma60: '#E5853C', ma120: '#7B8794',
         up: T.up || '#E8402C', down: T.down || '#2E93CC',
         tag: 'rgba(255,196,120,.95)', tagInk: '#5A3212',
         box: 'rgba(255,255,255,.97)', boxText: '#4A4340'
@@ -3508,6 +3511,7 @@ class Game {
       plot: 'rgba(7,14,26,.60)', pane: 'rgba(9,15,27,.72)',
       dim: 'rgba(160,178,210,.8)', line: 'rgba(247,201,72,.18)',
       ma5: 'rgba(247,201,72,.9)', ma10: 'rgba(110,168,255,.82)', ma20: 'rgba(190,120,255,.75)',
+      ma30: 'rgba(78,206,184,.78)', ma60: 'rgba(238,152,88,.78)', ma120: 'rgba(158,172,196,.72)',
       up: '#ff4d5e', down: '#23C06B',
       tag: 'rgba(255,216,77,.92)', tagInk: '#2a1a02',
       box: 'rgba(9,4,26,.9)', boxText: 'rgba(255,255,255,.88)'
@@ -3566,7 +3570,10 @@ class Game {
     const overlayDef = (activeDef && activeDef.type === 'overlay') ? activeDef : null;
     const vs = arr => (arr ? arr.slice(indOff, indOff + n) : []);
     const hasPane = activeDef ? activeDef.type === 'pane' : ['MACD', 'KDJ', 'RSI'].includes(active);
-    const topH = 15;
+    // 默认主图是六条均线（5/10/20/30/60/120），一行放不下，图例区留两行；
+    // BOLL/EXPMA 只有三条线，仍用单行。
+    const maLegend = activeDef ? (activeDef.id === 'MA') : !(active === 'BOLL' || active === 'EXPMA');
+    const topH = maLegend ? 26 : 15;
     const infoH = 14;
     const innerTop = y + 4 + topH + infoH;
     const innerH = h - (innerTop - y) - 6;
@@ -3593,6 +3600,7 @@ class Game {
       const pick = k => cs.map(c => c.ind[k]);
       all = {
         ma5: pick('ma5'), ma10: pick('ma10'), ma20: pick('ma20'),
+        ma30: pick('ma30'), ma60: pick('ma60'), ma120: pick('ma120'),
         ema12: pick('ema12'), ema26: pick('ema26'),
         macd: { dif: cs.map(c => c.ind.macd.dif), dea: cs.map(c => c.ind.macd.dea), hist: cs.map(c => c.ind.macd.hist) },
         kdj: { k: cs.map(c => c.ind.kdj.k), d: cs.map(c => c.ind.kdj.d), j: cs.map(c => c.ind.kdj.j) },
@@ -3606,6 +3614,7 @@ class Game {
       const tail = arr => arr.slice(off);
       all = {
         ma5: tail(allFull.ma5), ma10: tail(allFull.ma10), ma20: tail(allFull.ma20),
+        ma30: tail(allFull.ma30), ma60: tail(allFull.ma60), ma120: tail(allFull.ma120),
         ema12: tail(allFull.ema12), ema26: tail(allFull.ema26),
         macd: { dif: tail(allFull.macd.dif), dea: tail(allFull.macd.dea), hist: tail(allFull.macd.hist) },
         kdj: { k: tail(allFull.kdj.k), d: tail(allFull.kdj.d), j: tail(allFull.kdj.j) },
@@ -3626,7 +3635,10 @@ class Game {
     } else if (active === 'EXPMA') {
       legend = [['EMA12', all.ema12, '#E5853C'], ['EMA26', all.ema26, '#3C9EA8']];
     } else {
-      legend = [['MA5', all.ma5, CP.ma5], ['MA10', all.ma10, CP.ma10], ['MA20', all.ma20, CP.ma20]];
+      legend = [
+        ['MA5', all.ma5, CP.ma5], ['MA10', all.ma10, CP.ma10], ['MA20', all.ma20, CP.ma20],
+        ['MA30', all.ma30, CP.ma30], ['MA60', all.ma60, CP.ma60], ['MA120', all.ma120, CP.ma120]
+      ];
     }
     // 指标数值：解锁后在图例上直接给当前值，不再只有一条线
     // 右上角留出「第几跳」徽标的位置，图例到那里就收，不再压字
@@ -3634,8 +3646,10 @@ class Game {
     const cur0 = Math.min(Number(st.frame) || 1, total0);
     const badgeW = 76;
     const legendMax = x + w - 12 - badgeW - 6;
-    let lx2 = x + 40;
-    legend.forEach(([label, arr, color]) => {
+    let lx2 = x + 40, ly = y + 5;
+    legend.forEach(([label, arr, color], idx) => {
+      // 四行以上自动折行：六条均线每行三条，第二行从「日线」下方起
+      if (idx > 0 && idx % 3 === 0) { lx2 = x + 14; ly = y + 15; }
       const v = lastVal(arr);
       ctx.font = '7px -apple-system,BlinkMacSystemFont,sans-serif';
       ctx.textAlign = 'left';
@@ -3644,15 +3658,16 @@ class Game {
       const txt = label + (v == null ? '' : ' ' + this.fmtIndNum(v));
       const tw = ctx.measureText(txt).width;
       if (lx2 + tw > legendMax) return;
-      ctx.fillText(txt, lx2, y + 5);
+      ctx.fillText(txt, lx2, ly);
       lx2 += tw + 7;
     });
     // 右上角：本关第几跳 / 这一跳几根（跟 K 线区分开，不再压住标题）
     const barsN0 = Number(stepBarsArr[cur0 - 1] || 0);
     const badgeTxt = '第' + cur0 + '/' + total0 + '跳' + (barsN0 ? ' · ' + barsN0 + '根' : '');
     const badgeX = x + w - 10 - badgeW;
-    this.fillRound(badgeX, y + 3, badgeW, topH - 2, 7, LT ? 'rgba(232,64,44,.10)' : 'rgba(255,255,255,.10)');
-    this.textM(badgeTxt, badgeX + badgeW / 2, y + 3 + (topH - 2) / 2, 7.4,
+    const badgeH = Math.min(15, topH - 2);   // 图例两行时徽标只占第一行，不跟着变高
+    this.fillRound(badgeX, y + 3, badgeW, badgeH, 7, LT ? 'rgba(232,64,44,.10)' : 'rgba(255,255,255,.10)');
+    this.textM(badgeTxt, badgeX + badgeW / 2, y + 3 + badgeH / 2, 7.4,
       LT ? 'rgba(160,90,66,.95)' : 'rgba(255,255,255,.72)', 'center', 'bold');
 
     // 第二行：开高低收 + 整跳涨跌幅在左，成交量在右 —— 都放在 K 线区域上方
@@ -3829,6 +3844,9 @@ class Game {
         series(all.ma5, CP.ma5, 1.35);
         series(all.ma10, CP.ma10, 1.25);
         series(all.ma20, CP.ma20, 1.15);
+        series(all.ma30, CP.ma30, 1.05);
+        series(all.ma60, CP.ma60, 0.95);
+        series(all.ma120, CP.ma120, 0.9);
       }
       if (active === 'EXPMA') {
         series(all.ema12, '#E5853C', 1.35);

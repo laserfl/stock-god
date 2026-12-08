@@ -112,10 +112,10 @@ function sliceLevel(level, indicatorLib) {
   if (total > play.length) {
     throw new Error(`关卡 ${level.id} 每跳合计 ${total} 根，超过时间窗口的 ${play.length} 根 K 线`);
   }
-  // 预热 K 线只服务客户端“本地现算 MA/BOLL/MACD”那一路兜底：MA20 要 20 根、
-  // MACD 的 DEA 要 26+9 根，取 60 根已足够收敛。指标副图走服务端 ind 整段数组，
-  // 不靠这段，所以不必按 ATRP(183) 这种长回看给，省掉每次开局十几 KB。
-  const legacyNeed = Math.min(60, indicators.warmupBars(level.indicators, indicatorLib || IND_LIB));
+  // 预热 K 线只服务客户端“本地现算 MA/BOLL/MACD”那一路兜底：
+  // 主图固定画六条均线（5/10/20/30/60/120），MA120 要 120 根，所以至少给 125 根；
+  // 关卡额外勾选的长回看指标按指标库算，上限 200。指标副图走服务端 ind 整段数组，不靠这段。
+  const legacyNeed = Math.min(200, Math.max(125, indicators.warmupBars(level.indicators, indicatorLib || IND_LIB)));
   const warmup = candles.slice(Math.max(0, histStart - legacyNeed), histStart);
   return {
     history,
