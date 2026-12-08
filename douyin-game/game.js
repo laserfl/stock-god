@@ -924,7 +924,7 @@ class Game {
       const list = await this.request('/api/levels');
       this.levels = list.levels || [];
       this.summary = list.summary || this.summary;
-      if (!this.levels.length) throw new Error('关卡库为空');
+      if (!this.levels.length) throw new Error('关卡正在整理中，稍后再来');
       this.busy = false;
       this.selectPage = 0;
       this.draw();

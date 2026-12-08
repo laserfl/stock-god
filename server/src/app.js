@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.51';
+const VERSION = '0.9.52';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -414,6 +414,7 @@ function createApp(options = {}) {
         game: '牛熊闯关',
         version: VERSION,
         levels: store.activeLevels().length,
+        activeLevels: store.playableLevels().length,
         week: weekKey(),
         mode: mockLogin ? 'mock' : 'douyin',
         time: nowIso()
@@ -486,7 +487,7 @@ function createApp(options = {}) {
       await store.refreshLevels();
       const stats = myStats(user.openid);
       return send(res, 200, {
-        levels: store.activeLevels().map(l => {
+        levels: store.playableLevels().map(l => {
           const b = stats.byLevel[l.id];
           return {
             ...store.publicLevel(l),
@@ -509,8 +510,8 @@ function createApp(options = {}) {
       if (store.db.config.maintenance) return send(res, 503, { error: '维护中，稍后再来' });
       const body = await readBody(req);
       await store.refreshLevels();
-      const level = store.getLevel(body.levelId);
-      if (!level) return send(res, 404, { error: '关卡不存在' });
+      const level = store.getPlayableLevel(body.levelId);
+      if (!level) return send(res, 404, { error: '关卡不存在或还没启用' });
       const me = store.user(user.openid) || {};
       const startCash = store.cashOf(user.openid);
       const run = engine.createRun(level, user.openid, startCash);
@@ -862,6 +863,24 @@ function createApp(options = {}) {
           ok: true,
           before,
           levels: store.activeLevels().map(({ candles, ...rest }) => ({ ...rest }))
+        });
+      }
+
+      // 逐关核对：把指定关卡标记生效 / 未生效（玩家端只下发生效的关卡）
+      if (req.method === 'POST' && path === '/api/admin/levels/active') {
+        const body = await readBody(req);
+        let ids = Array.isArray(body.ids) ? body.ids.map(String) : [];
+        if (body.id) ids = [String(body.id)];
+        if (!ids.length) return send(res, 400, { error: 'ids 不能为空' });
+        // 勾选可能连点几十次，这里不走"写前强制重拉"（那会每次拉 11MB），
+        // 只用 15 秒节流的 HEAD 检查换个 ETag，真有人改过再拉。
+        await store.refreshLevels();
+        const changed = store.setLevelsActive(ids, !!body.active);
+        return send(res, 200, {
+          ok: true,
+          changed,
+          activeLevels: store.playableLevels().length,
+          total: store.activeLevels().length
         });
       }
 

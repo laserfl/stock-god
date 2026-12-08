@@ -145,6 +145,34 @@ class Store {
     return this.levels.filter(l => !l.deleted);
   }
 
+  // 「生效」是运营开关：逐关核对过的才下发到玩家端，没勾的不参与闯关。
+  // 老关卡没有 active 字段，一律按未生效算。
+  playableLevels() {
+    return this.levels.filter(l => !l.deleted && l.active === true);
+  }
+
+  getPlayableLevel(id) {
+    return this.levels.find(l => l.id === id && !l.deleted && l.active === true) || null;
+  }
+
+  // 只翻生效标志：不动内容，所以不留快照；上传走合并推送，连点不会把对象存储打爆
+  setLevelsActive(ids, active) {
+    const want = new Set((Array.isArray(ids) ? ids : []).map(String));
+    let changed = 0;
+    for (const l of this.levels) {
+      if (!want.has(l.id) || l.deleted) continue;
+      if ((l.active === true) !== !!active) {
+        l.active = !!active;
+        changed++;
+      }
+    }
+    if (changed) {
+      writeJsonAtomic(this.levelsFile, this.levels);
+      tos.pushSoon(this.levelsFile, 'levels.json', 5000);
+    }
+    return changed;
+  }
+
   getLevel(id) {
     return this.levels.find(l => l.id === id && !l.deleted) || null;
   }
@@ -171,7 +199,8 @@ class Store {
       stepBars: l.stepBars,
       totalBars: l.stepBars.reduce((a, b) => a + b, 0),
       indicators: l.indicators,
-      hints: l.hints
+      hints: l.hints,
+      active: l.active === true
     };
   }
 
