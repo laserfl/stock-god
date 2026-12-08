@@ -1027,13 +1027,18 @@ class Game {
       data: { runId: this.state.runId, frame, action }
     }).then(r => {
       if (r.done && r.group && r.group.length) {
-        // 最后一跳：先把这几根 K 线展示出来，玩家再点一次「→」才进结算页
+        // 最后一跳：先把这几根 K 线展示出来，并且静置一小会儿（finalHoldAt），
+        // 让玩家一定看得到最后的形态；之后持仓显示「卖」、空仓显示「→」，再点才进结算页
         this.state.frame = r.frame;
         this.state.portfolio = r.portfolio;
         this.state.visible = this.state.visible.concat(r.group);
         this.state.finished = true;
         this.finalPending = { result: r.result, summary: r.summary };
-        this.log = '最后一跳走完了，点 → 看本关结果。';
+        this.finalHolding = r.holding != null ? !!r.holding : Number((r.portfolio && r.portfolio.shares) || 0) > 0;
+        this.finalHoldAt = Date.now() + 1500;
+        const holdingNow = this.finalHolding;
+        this.log = '最后一跳走完了，点「' + (holdingNow ? '卖' : '→') + '」看本关结果。';
+        setTimeout(() => { if (this.finalPending && this.state && this.state.finished) this.draw(); }, 1560);
       } else if (r.done) {
         this.applyResult(r);
       } else {
@@ -1114,6 +1119,9 @@ class Game {
   onAppHide() {
     if (this.overlayBusy > 0) return;
     if (this.scene !== 'play' || this.result || !this.state) return;
+    // 最后一跳预览中：服务端其实已结算，但玩家还没点「卖/→」看结果，
+    // 这时切后台不能顺手把结算页弹出来，否则就变成“没停留直接结算”
+    if (this.finalPending) return;
     if (Number(this.state.frame || 1) <= 1) return;
     if (this.abandoning) return;
     this.abandoning = true;
@@ -3882,7 +3890,11 @@ class Game {
     const p = st.portfolio || { shares: 0 };
     const holding = Number(p.shares || 0) > 0;
     const finished = !!st.finished;
-    const disabled = this.busy || !!this.result;
+    // 最后一跳结算时服务端已按收盘价平仓，持仓状态用 finalHolding 记下来
+    const holdingF = finished ? !!this.finalHolding : holding;
+    // 最后一跳先静置一会儿，保证玩家一定看得见最后的形态，之后才放出按钮
+    const holdLeft = finished ? Math.max(0, (this.finalHoldAt || 0) - Date.now()) : 0;
+    const disabled = this.busy || !!this.result || holdLeft > 0;
     const U = this.ui();
     const LT = U.light;
 
@@ -3896,7 +3908,7 @@ class Game {
     this.strokeRound(bx - 9, by - 20, totalW + 18, bh + 28, 12, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
     const eqNum = Number((st.portfolio && st.portfolio.equity) || 0);
     const eqTxt = eqNum >= 10000 ? (eqNum / 10000).toFixed(2) + '万' : fmt(eqNum);
-    this.textM(finished ? '本关走完 · 看结果' : ((holding ? '持仓中' : '空仓') + ' · ' + eqTxt), bx + totalW / 2, by - 10, 8,
+    this.textM(finished ? (holdingF ? '最后一跳 · 持仓中' : '最后一跳 · 空仓') : ((holding ? '持仓中' : '空仓') + ' · ' + eqTxt), bx + totalW / 2, by - 10, 8,
       LT ? 'rgba(150,108,90,.95)' : 'rgba(255,255,255,.60)', 'center');
 
     const cTop = holding ? '#4FA6D2' : '#F4725E';
@@ -3915,11 +3927,11 @@ class Game {
     };
 
     if (finished) {
-      // 最后一跳预览完，只留一个「→」，再点一下才进结算
+      // 最后一跳预览完：持仓只留「卖」，空仓只留「→」，再点一下才进结算
       face(bx, [cTop, cBot], false);
-      this.textM('→', bx + bw / 2, by + bh / 2, 18,
+      this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 15 : 18,
         disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
-      if (!disabled) this.hit.skip = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
+      if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
       return;
     }
 
@@ -4218,10 +4230,11 @@ class Game {
     const gap = 7;
     const sw = (W - 28 - gap * 2) / 3;
     const p = (this.state && this.state.portfolio) || { equity: 10000, returnPct: 0, shares: 0 };
+    const holdNow = (this.state && this.state.finished && this.finalPending) ? !!this.finalHolding : p.shares > 0;
     const items = [
       { k: '总资产', v: fmt(p.equity), c: U.text },
       { k: '本关收益', v: (p.returnPct >= 0 ? '+' : '') + fmt(p.returnPct) + '%', c: p.returnPct >= 0 ? U.red : U.green },
-      { k: '持仓', v: p.shares > 0 ? '持股' : '空仓', c: p.shares > 0 ? U.accent : U.muted }
+      { k: '持仓', v: holdNow ? '持股' : '空仓', c: holdNow ? U.accent : U.muted }
     ];
     items.forEach((it, i) => {
       const x = 14 + i * (sw + gap);

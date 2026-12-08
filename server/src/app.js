@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.45';
+const VERSION = '0.9.46';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -676,6 +676,8 @@ function createApp(options = {}) {
       try {
         const { done, revealStart, revealCount, price: fillPrice } = engine.applyAction(run, body.action);
         if (done) {
+          // 结算前先记下持仓：最后一跳预览时按钮要显示「卖」，空仓显示「→」
+          const holdingAtEnd = Number(run.shares) > 0;
           const result = engine.calculateResult(run);
           store.finishRun(run, result);
           // 关卡收益累加到账户：下一关的起点就是这关结算后的总资产
@@ -689,6 +691,7 @@ function createApp(options = {}) {
           return send(res, 200, {
             done: true,
             final: true,
+            holding: holdingAtEnd,
             frame: run.stepIndex + 1,
             totalFrames: run.stepBars.length,
             totalBars: run.totalBars,
