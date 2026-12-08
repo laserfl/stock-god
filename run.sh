@@ -16,16 +16,22 @@ fi
 
 # 1) 先把对象存储里的关卡库拉回来：远端有就以远端为准。
 #    后台调整的顺序、新增/删除的关卡都写在远端，不能被镜像里的种子盖掉。
+#    退出码：0 成功 / 2 远端为空（首次部署）/ 1 拉取异常（网络、权限等）
+PULL=1
 if [ "$HAVE_SYNC" = "1" ]; then
-  node "$SYNC" pull || echo "[sync] pull skip"
+  node "$SYNC" pull || PULL=$?
 fi
 
-# 2) 远端也没有（第一次部署）才用镜像种子播种，并推回对象存储。
+# 2) 只有远端确实为空（首次部署）才用镜像种子播种，并推回对象存储。
+#    拉取异常时绝不播种、绝不回写，宁可这一次用镜像种子只读启动，
+#    也不能把运营中的关卡库覆盖成镜像种子。
 if [ ! -f "$LEVELS_FILE" ] && [ -f "$SEED" ]; then
   cp "$SEED" "$LEVELS_FILE"
   printf '%s' "${LEVELS_SEED_VERSION:-1}" > "$VERSION_FILE"
-  if [ "$HAVE_SYNC" = "1" ]; then
+  if [ "$PULL" = "2" ] && [ "$HAVE_SYNC" = "1" ]; then
     node "$SYNC" seed || echo "[sync] seed push skip"
+  else
+    echo "[boot] 远端关卡库拉取异常(code=$PULL)，本次仅用镜像种子本地启动，不回写对象存储"
   fi
 fi
 
