@@ -260,7 +260,7 @@
             </table>
           </div>
           <div class="pager" id="lvPager"></div>
-          <div class="hint" style="margin:4px 0 0">已生效的关卡左侧是绿条、行内亮色；未生效是灰条、整行压暗。勾选即写入对象存储，玩家下一次进游戏就按新集合下发。行内小框填名次、回车即移动 · ⇈ 置顶 · ↑↓ 微调一步 · × 进回收站。</div>
+          <div class="hint" style="margin:4px 0 0">勾选＝玩家端可见，释放即写入对象存储，下一次进游戏就生效。行内小框填名次回车即移动 · ⇈ 置顶 · ↑↓ 微调一步 · × 进回收站。</div>
           <div class="trash" id="trashBox">
             <div class="th"><span>回收站 · 已回收的关卡不参与闯关，恢复后排在最后一关</span><button class="ghost mini" id="btnTrashClose">收起</button></div>
             <div class="list" id="trashList"></div>
@@ -787,10 +787,11 @@ function moveLevelTo(fromId, toId) {
   persistOrder();
 }
 async function persistOrder(note) {
-  setStatus('orderStatus', '保存顺序中…');
   try {
     await api('/api/admin/levels/reorder', { method: 'POST', body: JSON.stringify({ ids: levels.map(l => l.id) }) });
-    setStatus('orderStatus', (note ? note + '，' : '') + '顺序已保存（共 ' + levels.length + ' 关）', 'ok');
+    // 排序就是上面表格的行序，不再往下刷一长串 id
+    setStatus('orderStatus', '', 'ok');
+    toast(note ? note + ' · 顺序已保存' : '顺序已保存', true);
   } catch (e) {
     setStatus('orderStatus', '顺序保存失败：' + e.message, 'err');
   }
