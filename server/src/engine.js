@@ -140,7 +140,8 @@ function groupPrice(group) {
   return group && group.length ? avgPrice(group[group.length - 1]) : 0;
 }
 
-// 初始本金 10000，跨关卡连续累加；BASE_CASH 是长线账户的起点。
+// 初始本金 10000；本关开局本金 = 10000 依次吃「本关之前」各关的收益（不含本关自己），
+// 这样重玩第一关永远从 1 万起步，不会把上一把在本关赚的钱当成新本金。
 const BASE_CASH = 10000;
 
 // 玩家此刻“看得见的最后一根”：开局只有历史，之后是已经走出来的跳

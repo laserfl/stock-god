@@ -3939,53 +3939,51 @@ class Game {
     const U = this.ui();
     const LT = U.light;
 
-    const bw = 48, bh = 28, gap = 8;
+    const bw = 32, bh = 19, gap = 6;
     const totalW = finished ? bw : bw * 2 + gap;
     const bx = g.plotLeft + g.pw - totalW - 8;
-    const by = g.mainBot - bh - 10;
+    const by = g.mainBot - bh - 8;
 
-    // 背板：持仓/资金写在上方，按钮在下面，整体贴住 K 线右下角
-    this.fillRound(bx - 9, by - 20, totalW + 18, bh + 28, 12, LT ? 'rgba(255,252,249,.72)' : 'rgba(9,15,27,.72)');
-    this.strokeRound(bx - 9, by - 20, totalW + 18, bh + 28, 12, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
-    const eqNum = Number((st.portfolio && st.portfolio.equity) || 0);
-    const eqTxt = eqNum >= 10000 ? (eqNum / 10000).toFixed(2) + '万' : fmt(eqNum);
-    this.textM(finished ? (holdingF ? '最后一跳 · 持仓中' : '最后一跳 · 空仓') : ((holding ? '持仓中' : '空仓') + ' · ' + eqTxt), bx + totalW / 2, by - 10, 8,
-      LT ? 'rgba(150,108,90,.95)' : 'rgba(255,255,255,.60)', 'center');
+    // 背板：上面只留持仓状态，不写资金——「空仓 · X万」太抢眼，也没用
+    this.fillRound(bx - 7, by - 16, totalW + 14, bh + 24, 10, LT ? 'rgba(255,252,249,.78)' : 'rgba(9,15,27,.74)');
+    this.strokeRound(bx - 7, by - 16, totalW + 14, bh + 24, 10, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
+    const stateTxt = finished ? (holdingF ? '最后一跳 · 持仓中' : '最后一跳 · 空仓') : (holding ? '持仓中' : '空仓');
+    this.textM(stateTxt, bx + totalW / 2, by - 8, 7.5, LT ? 'rgba(150,108,90,.95)' : 'rgba(255,255,255,.60)', 'center');
 
     const cTop = holding ? '#4FA6D2' : '#F4725E';
     const cBot = holding ? '#2E93CC' : '#E0574F';
     const face = (x0, paint, light) => {
-      this.fillRound(x0 + 1, by + 3, bw, bh, 10, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
-      if (disabled) this.fillRound(x0, by, bw, bh, 10, LT ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.12)');
-      else if (light) this.fillRound(x0, by, bw, bh, 10, paint);
+      this.fillRound(x0 + 1, by + 2, bw, bh, 8, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
+      if (disabled) this.fillRound(x0, by, bw, bh, 8, LT ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.12)');
+      else if (light) this.fillRound(x0, by, bw, bh, 8, paint);
       else {
         const grd = ctx.createLinearGradient(x0, by, x0, by + bh);
         grd.addColorStop(0, paint[0]); grd.addColorStop(1, paint[1]);
-        this.fillRound(x0, by, bw, bh, 10, grd);
+        this.fillRound(x0, by, bw, bh, 8, grd);
       }
-      this.strokeRound(x0, by, bw, bh, 10,
-        disabled ? 'rgba(150,146,142,.40)' : (light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)'), 1.5);
+      this.strokeRound(x0, by, bw, bh, 8,
+        disabled ? 'rgba(150,146,142,.40)' : (light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)'), 1.4);
     };
 
     if (finished) {
       // 最后一跳预览完：持仓只留「卖」，空仓只留「→」，再点一下才进结算
       face(bx, [cTop, cBot], false);
-      this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 15 : 18,
+      this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 11 : 13,
         disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
-      if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
+      if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
       return;
     }
 
     face(bx, [cTop, cBot], false);
-    this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 15,
+    this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 11,
       disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
-    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 5, y: by - 6, w: bw + 10, h: bh + 12 };
+    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
 
     const ax = bx + bw + gap;
     face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
-    this.textM('→', ax + bw / 2, by + bh / 2, 18,
+    this.textM('→', ax + bw / 2, by + bh / 2, 13,
       disabled ? (LT ? 'rgba(120,116,112,.50)' : 'rgba(255,255,255,.30)') : (LT ? '#E0574F' : C.text), 'center', 'bold');
-    if (!disabled) this.hit.skip = { x: ax - 5, y: by - 6, w: bw + 10, h: bh + 12 };
+    if (!disabled) this.hit.skip = { x: ax - 4, y: by - 5, w: bw + 8, h: bh + 10 };
   }
 
   // 十字星：点/拖 K 线区，显示这一根的价格与日期
@@ -4008,16 +4006,16 @@ class Game {
     this.fillRound(g.x + g.padL + g.pw - 40, cy - 8, 42, 15, 4, P.tag);
     this.text(c.close.toFixed(2), g.x + g.padL + g.pw - 19, cy - 7, 8, P.tagInk, 'center', 'bold');
 
-    // 顶部信息块
+    // 顶部信息块：只留开高低收，日期不显示（位置让给行情数字）
     const up = c.close >= c.open;
     const pct = ((c.close - c.open) / (c.open || 1) * 100);
     const boxW = Math.min(g.pw, 236);
+    const boxH = 22;
     const bx = clamp(x - boxW / 2, g.x + g.padL, g.x + g.padL + g.pw - boxW);
-    this.fillRound(bx, g.mainTop + 3, boxW, 30, 6, P.box);
-    this.strokeRound(bx, g.mainTop + 3, boxW, 30, 6, 'rgba(217,95,61,.35)', 1);
-    this.text(c.date, bx + 6, g.mainTop + 5, 8, P.boxText, 'left');
-    this.text('开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2), bx + 6, g.mainTop + 16, 8, P.boxText);
-    this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 16, 9, up ? '#E0574F' : '#2E93CC', 'right', 'bold');
+    this.fillRound(bx, g.mainTop + 3, boxW, boxH, 6, P.box);
+    this.strokeRound(bx, g.mainTop + 3, boxW, boxH, 6, 'rgba(217,95,61,.35)', 1);
+    this.text('开' + c.open.toFixed(2) + ' 高' + c.high.toFixed(2) + ' 低' + c.low.toFixed(2) + ' 收' + c.close.toFixed(2), bx + 6, g.mainTop + 9, 8, P.boxText);
+    this.text((up ? '+' : '') + pct.toFixed(2) + '%', bx + boxW - 8, g.mainTop + 8, 9, up ? '#E0574F' : '#2E93CC', 'right', 'bold');
   }
 
   // 十字星落在哪根，就在副图/成交量上贴着标出这根的值
@@ -4249,17 +4247,21 @@ class Game {
     const cw = (W - 28 - gap * (names.length - 1)) / Math.max(1, names.length);
     let x = 14;
     const h = 21;
+    // 未解锁的指标用暖金色，别用灰白——这一条是道具入口，得看起来「值得点」
+    const lockedFill = U.light ? 'rgba(255,203,96,.97)' : 'rgba(255,186,72,.30)';
+    const lockedInk = U.light ? '#5B3B05' : '#FFD489';
+    const lockedEdge = U.light ? 'rgba(226,146,18,.95)' : 'rgba(255,198,92,.72)';
     names.forEach(name => {
       const active = st.activeIndicator === name;
       const unlocked = st.unlocked.includes(name);
       const meta = metaOf(name);
       const label = meta ? (meta.short || meta.name || name) : name;
       this.fillRound(x, y, cw, h, 9, active ? U.accent
-        : (unlocked ? (U.light ? 'rgba(255,255,255,.99)' : 'rgba(255,255,255,.16)') : (U.light ? 'rgba(255,255,255,.62)' : 'rgba(7,13,24,.55)')));
+        : (unlocked ? (U.light ? 'rgba(255,255,255,.99)' : 'rgba(255,255,255,.16)') : lockedFill));
       this.strokeRound(x, y, cw, h, 9, active ? 'rgba(255,255,255,.95)'
-        : (U.light ? (unlocked ? 'rgba(232,64,44,.30)' : 'rgba(217,95,61,.20)') : (unlocked ? 'rgba(255,255,255,.30)' : 'rgba(255,255,255,.13)')), 1.4);
+        : (unlocked ? (U.light ? 'rgba(232,64,44,.30)' : 'rgba(255,255,255,.30)') : lockedEdge), 1.4);
       const fitLabel = this.fitTabLabel(label, cw - 8, 10);
-      this.text(fitLabel, x + cw / 2, y + 5, 10, active ? U.onAccent : (unlocked ? (U.light ? U.text : C.text) : (U.light ? 'rgba(140,100,84,.60)' : C.dim)), 'center', 'bold');
+      this.text(fitLabel, x + cw / 2, y + 5, 10, active ? U.onAccent : (unlocked ? (U.light ? U.text : C.text) : lockedInk), 'center', 'bold');
       this.hit['ind:' + name] = { x, y, w: cw, h };
       x += cw + gap;
     });

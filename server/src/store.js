@@ -488,18 +488,39 @@ class Store {
     return { already: false, items: this.itemsOf(openid), reward: { type: 'hint', amount: 1 } };
   }
 
+  // 每个关卡「最新一次」的成绩（按 levelId），重玩只替换本关因数
+  latestByLevel(openid) {
+    const latest = {};
+    for (const r of (this.db.results || [])) {
+      if (r.openid !== openid) continue;
+      const cur = latest[r.levelId];
+      if (!cur || String(r.createdAt) > String(cur.createdAt)) latest[r.levelId] = r;
+    }
+    return latest;
+  }
+
+  // 本关开局本金 = 10000 依次吃「本关之前」各关最新收益率。
+  // 关键：不含本关自己的历史成绩，否则重玩第一关会把上次赚的钱当成新本金滚进来。
+  startCashFor(openid, levelId) {
+    if (!this.db.users[openid]) return 10000;
+    const latest = this.latestByLevel(openid);
+    let cash = 10000;
+    for (const l of (this.levels || [])) {
+      if (l.id === levelId) break;
+      const r = latest[l.id];
+      if (!r) break; // 关卡顺序解锁，前面没打过的关不参与
+      cash *= 1 + (Number(r.returnPct) || 0) / 100;
+    }
+    return Math.round(cash * 100) / 100;
+  }
+
   // 账户累计资金：新号 10000；老号没有 cash 字段时用历史盈亏补一次并落库。
   cashOf(openid, persist) {
     const u = this.db.users[openid];
     if (!u) return 10000;
     // 按关卡顺序，用每关「最新一次」的收益率连续累乘：
     // 重演某一关只替换这一关的因数，不会把同一关的盈亏重复叠加，后面的关卡会自动跟着复利重算。
-    const latest = {};
-    for (const r of this.db.results) {
-      if (r.openid !== openid) continue;
-      const cur = latest[r.levelId];
-      if (!cur || String(r.createdAt) > String(cur.createdAt)) latest[r.levelId] = r;
-    }
+    const latest = this.latestByLevel(openid);
     let cash = 10000;
     for (const l of (this.levels || [])) {
       const r = latest[l.id];

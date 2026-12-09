@@ -11,7 +11,7 @@ const {
 } = require('./util');
 
 const MAX_BODY = 1024 * 1024;
-const VERSION = '0.9.52';
+const VERSION = '0.9.53';
 const PUBLIC_DEMO = path.join(__dirname, '..', 'public', 'demo.html');
 const PUBLIC_ADMIN = path.join(__dirname, '..', 'public', 'admin.html');
 const PUBLIC_PREVIEW = path.join(__dirname, '..', 'public', 'preview.html');
@@ -513,7 +513,7 @@ function createApp(options = {}) {
       const level = store.getPlayableLevel(body.levelId);
       if (!level) return send(res, 404, { error: '关卡不存在或还没启用' });
       const me = store.user(user.openid) || {};
-      const startCash = store.cashOf(user.openid);
+      const startCash = store.startCashFor(user.openid, level.id);
       const run = engine.createRun(level, user.openid, startCash);
       store.saveRun(run);
       const payload = engine.startPayload(run, level);
