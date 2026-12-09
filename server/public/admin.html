@@ -98,6 +98,12 @@
   .lvtbl .tools button.del:hover{border-color:#e0555a;color:#ff8a8f}
   .lvtbl .tools button.top:hover{border-color:var(--gold);color:#ffd98a}
   .lvtbl .tools button:disabled{opacity:.22;cursor:default}
+  .lvtbl .tools .rank{width:42px;height:19px;padding:0 2px;text-align:center;font-size:10px;border-radius:5px;border:1px solid #3a4664;background:#141c2e;color:#9fb3ff;font-family:ui-monospace,Consolas,monospace;-moz-appearance:textfield}
+  .lvtbl .tools .rank::-webkit-outer-spin-button,.lvtbl .tools .rank::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .lvtbl .tools .rank:focus{outline:none;border-color:var(--gold);color:#ffe0a0;background:#1b2438}
+  .pager .pgjump{display:inline-flex;align-items:center;gap:4px}
+  .pager .pgjump input{width:46px;height:22px;padding:0 3px;text-align:center;font-size:11px;border-radius:5px;border:1px solid #3a4664;background:#141c2e;color:#c3cfe6;font-family:ui-monospace,Consolas,monospace}
+  .pager .pgjump input:focus{outline:none;border-color:var(--gold);color:#ffe0a0}
   .pager{display:flex;align-items:center;gap:10px;justify-content:flex-end;margin-top:8px;font-size:11px;color:var(--muted)}
   .lv-box .hd b.on-n{color:var(--green)}
   .lv-box .hd b.off-n{color:#9aa8c0}
@@ -248,13 +254,13 @@
                 <th style="width:170px">窗口</th>
                 <th style="width:96px">每跳根数</th>
                 <th style="width:70px">指标</th>
-                <th style="width:110px;text-align:right">排序 / 删除</th>
+                <th style="width:150px;text-align:right">名次 / 排序 / 删除</th>
               </tr></thead>
               <tbody id="levelList"></tbody>
             </table>
           </div>
           <div class="pager" id="lvPager"></div>
-          <div class="hint" style="margin:4px 0 0">已生效的关卡左侧是绿条、行内亮色；未生效是灰条、整行压暗。勾选即写入对象存储，玩家下一次进游戏就按新集合下发。⇈ 置顶 · ⇢ 跳到指定名次 · ↑↓ 微调一步 · × 进回收站。</div>
+          <div class="hint" style="margin:4px 0 0">已生效的关卡左侧是绿条、行内亮色；未生效是灰条、整行压暗。勾选即写入对象存储，玩家下一次进游戏就按新集合下发。行内小框填名次、回车即移动 · ⇈ 置顶 · ↑↓ 微调一步 · × 进回收站。</div>
           <div class="trash" id="trashBox">
             <div class="th"><span>回收站 · 已回收的关卡不参与闯关，恢复后排在最后一关</span><button class="ghost mini" id="btnTrashClose">收起</button></div>
             <div class="list" id="trashList"></div>
@@ -660,7 +666,7 @@ function renderLevelList() {
       '<td class="sm">' + ((l.indicators || []).length) + ' / 5</td>' +
       '<td><div class="tools">' +
         (i === 0 ? '<button class="top" disabled title="已经是第 1 关">⇈</button>' : '<button class="top" data-top="' + esc(l.id) + '" title="移到第 1 关">⇈</button>') +
-        '<button data-goto="' + esc(l.id) + '" title="移到指定名次">⇢</button>' +
+        '<input class="rank" type="number" min="1" max="' + levels.length + '" value="' + (i + 1) + '" data-rank="' + esc(l.id) + '" title="填目标名次，回车生效">' +
         '<button data-up="' + esc(l.id) + '" title="上移">↑</button>' +
         '<button data-down="' + esc(l.id) + '" title="下移">↓</button>' +
         '<button class="del" data-del="' + esc(l.id) + '" title="删除（进回收站，可找回）">×</button>' +
@@ -670,12 +676,25 @@ function renderLevelList() {
 
   $('lvPager').innerHTML = '<span>共 ' + rows.length + ' 条' + (rows.length === levels.length ? '' : '（筛选前 ' + levels.length + '）') + '</span>' +
     '<button class="ghost mini" data-pg="prev"' + (lvPage <= 0 ? ' disabled' : '') + '>上一页</button>' +
-    '<span style="color:#c3cfe6">第 ' + (lvPage + 1) + ' / ' + pages + ' 页</span>' +
+    '<span class="pgjump">第 <input id="lvPageIn" type="number" min="1" max="' + pages + '" value="' + (lvPage + 1) + '" title="填页码，回车跳转"> / ' + pages + ' 页</span>' +
     '<button class="ghost mini" data-pg="next"' + (lvPage >= pages - 1 ? ' disabled' : '') + '>下一页</button>';
   document.querySelectorAll('#lvPager [data-pg]').forEach(el => el.onclick = () => {
     lvPage += el.getAttribute('data-pg') === 'prev' ? -1 : 1;
     renderLevelList();
   });
+  const pgIn = $('lvPageIn');
+  if (pgIn) {
+    pgIn.onclick = ev => ev.stopPropagation();
+    pgIn.onfocus = () => pgIn.select();
+    pgIn.onkeydown = ev => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const v = parseInt(String(pgIn.value).trim(), 10);
+      if (!Number.isFinite(v) || v < 1 || v > pages) { pgIn.value = lvPage + 1; return; }
+      lvPage = v - 1;
+      renderLevelList();
+    };
+  }
 
   document.querySelectorAll('#levelList .lvr').forEach(el => {
     const id = el.dataset.id;
@@ -687,9 +706,24 @@ function renderLevelList() {
   });
   const on2 = (attr, fn) => document.querySelectorAll('#levelList [' + attr + ']').forEach(el => el.onclick = ev => { ev.stopPropagation(); fn(el.getAttribute(attr)); });
   on2('data-top', id => moveLevelToIndex(id, 0));
-  on2('data-goto', id => askGoto(id));
   on2('data-up', id => stepLevel(id, -1));
   on2('data-down', id => stepLevel(id, 1));
+  document.querySelectorAll('#levelList .rank').forEach(el => {
+    el.onclick = ev => ev.stopPropagation();
+    el.onfocus = () => el.select();
+    el.onkeydown = ev => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      const v = parseInt(String(el.value).trim(), 10);
+      const cur = levels.findIndex(x => x.id === el.dataset.rank) + 1;
+      if (!Number.isFinite(v) || v < 1 || v > levels.length) {
+        el.value = cur;
+        setStatus('orderStatus', '名次要填 1~' + levels.length + ' 之间的整数', 'err');
+        return;
+      }
+      moveLevelToIndex(el.dataset.rank, v - 1);
+    };
+  });
   document.querySelectorAll('#levelList .del').forEach(el => el.onclick = ev => { ev.stopPropagation(); removeLevel(el.dataset.del); });
 }
 
@@ -730,16 +764,6 @@ function moveLevelToIndex(id, target) {
   renderLevelList();
   persistOrder('第 ' + (j + 1) + ' 关 ← ' + id);
 }
-function askGoto(id) {
-  const i = levels.findIndex(l => l.id === id);
-  if (i < 0) return;
-  const ans = prompt('把 ' + id + '「' + (levels[i].name || '') + '」移到第几关？（当前第 ' + (i + 1) + ' 关，共 ' + levels.length + ' 关）', String(i + 1));
-  if (ans == null) return;
-  const n = parseInt(String(ans).trim(), 10);
-  if (!Number.isFinite(n) || n < 1 || n > levels.length) return setStatus('orderStatus', '名次要在 1~' + levels.length + ' 之间', 'err');
-  moveLevelToIndex(id, n - 1);
-}
-
 function stepLevel(id, dir) {
   const i = levels.findIndex(l => l.id === id);
   const j = i + dir;
@@ -766,7 +790,7 @@ async function persistOrder(note) {
   setStatus('orderStatus', '保存顺序中…');
   try {
     await api('/api/admin/levels/reorder', { method: 'POST', body: JSON.stringify({ ids: levels.map(l => l.id) }) });
-    setStatus('orderStatus', (note ? note + '，' : '') + '顺序已保存：' + levels.map(l => l.id).join(' → '), 'ok');
+    setStatus('orderStatus', (note ? note + '，' : '') + '顺序已保存（共 ' + levels.length + ' 关）', 'ok');
   } catch (e) {
     setStatus('orderStatus', '顺序保存失败：' + e.message, 'err');
   }
