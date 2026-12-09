@@ -3578,7 +3578,7 @@ class Game {
     const innerTop = y + 4 + topH + infoH;
     const innerH = h - (innerTop - y) - 6;
     // 主图与下方（副图/成交量）之间留一条操作带：买 / → 按钮放这里，不再压在 K 线上
-    const opH = 27;
+    const opH = 24;
     const bodyH = innerH - opH;
     const paneH = hasPane ? Math.round(bodyH * 0.25) : 0;
     const mainH = hasPane ? Math.round(bodyH * 0.5) : Math.round((bodyH - 4) * 0.75);
@@ -3759,14 +3759,19 @@ class Game {
     // 3D 蜡烛：高光、暗面、投影。决策窗口里的本跳 K 线按 kAnim 从开盘价逐渐长出来
     const animK = (this.kAnim == null) ? 1 : this.kAnim;
     const grow = 1 - Math.pow(1 - Math.max(0, Math.min(1, animK)), 3);
-    const drawOne = (c, cx, width, alpha, growK, isLast, pyFn) => {
+    const drawOne = (c, cx, width, alpha, growK, isLast, pyFn, baseY) => {
       const up = c.close >= c.open;
       const pyf = pyFn || py;
-      const oy = pyf(c.open);
+      // 一字板（涨停/跌停）开高低收同价，从 open 长出来没有长度，等于"啪"地出现。
+      // 这里改成整根从上一根收盘价平移过来 + 淡入（外部已降 alpha），像跳空板砸进去。
       const gk = growK == null ? 1 : growK;
-      const closeY = oy + (pyf(c.close) - oy) * gk;
-      const highY = oy + (pyf(c.high) - oy) * gk;
-      const lowY = oy + (pyf(c.low) - oy) * gk;
+      const flat = baseY != null;
+      const off = flat ? (baseY - pyf(c.close)) * (1 - gk) : 0;
+      const pv = v => pyf(v) + off;
+      const oy = flat ? pv(c.open) : pyf(c.open);
+      const closeY = flat ? pv(c.close) : oy + (pyf(c.close) - oy) * gk;
+      const highY = flat ? pv(c.high) : oy + (pyf(c.high) - oy) * gk;
+      const lowY = flat ? pv(c.low) : oy + (pyf(c.low) - oy) * gk;
       const top = Math.min(oy, closeY);
       const bot = Math.max(oy, closeY);
       const bodyH = Math.max(1.6, bot - top);
@@ -3805,7 +3810,16 @@ class Game {
       if (lastN > 0 && i >= jumpStart) {
         gk = Math.max(0, Math.min(1, animK * lastN - (i - jumpStart)));
       }
-      drawOne(cs[i], px(i), cw, i < histN ? (LT ? 0.86 : 0.9) : 1, gk, i === n - 1 && n > histN);
+      let baseY = null;
+      let alpha = i < histN ? (LT ? 0.86 : 0.9) : 1;
+      if (gk < 1 && i > 0) {
+        const flatPx = Math.abs(py(cs[i].high) - py(cs[i].low));
+        if (flatPx < 2.6) {
+          baseY = py(cs[i - 1].close);          // 涨停/跌停一字板：从上一根收盘价滑过来
+          alpha = alpha * (0.55 + 0.45 * gk);   // 同时淡入，避免"啪"地一下出现
+        }
+      }
+      drawOne(cs[i], px(i), cw, alpha, gk, i === n - 1 && n > histN, py, baseY);
     }
 
     // 指标线：服务端算好整段序列，这里按可见区间切片直接画（可见多少根画多少根）
@@ -3943,11 +3957,11 @@ class Game {
     const U = this.ui();
     const LT = U.light;
 
-    const bw = 32, bh = 19, gap = 6;
+    const bw = 30, bh = 15, gap = 6;
     const totalW = finished ? bw : bw * 2 + gap;
     const bx = g.plotLeft + g.pw - totalW - 8;
-    // 落在 K 线区与指标区之间的操作带里：距 K 线底部 5px，不再遮挡行情
-    const by = g.mainBot + 5;
+    // 落在 K 线区与指标区之间的操作带里：距 K 线底部 4px，按钮更扁，带更窄
+    const by = g.mainBot + 4;
 
     // 不再垫背板：两个按钮直接落在操作带上
     // 买=红、卖=绿（全站统一）；请求中整组淡化，不再闪一层白
@@ -3955,21 +3969,21 @@ class Game {
     const paintSell = ['#5FCB86', '#2E9E5C'];
     if (disabled) { ctx.save(); ctx.globalAlpha = 0.55; }
     const face = (x0, paint, light) => {
-      this.fillRound(x0 + 1, by + 2, bw, bh, 8, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
-      if (light) this.fillRound(x0, by, bw, bh, 8, paint);
+      this.fillRound(x0 + 1, by + 2, bw, bh, 7, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
+      if (light) this.fillRound(x0, by, bw, bh, 7, paint);
       else {
         const grd = ctx.createLinearGradient(x0, by, x0, by + bh);
         grd.addColorStop(0, paint[0]); grd.addColorStop(1, paint[1]);
-        this.fillRound(x0, by, bw, bh, 8, grd);
+        this.fillRound(x0, by, bw, bh, 7, grd);
       }
-      this.strokeRound(x0, by, bw, bh, 8,
+      this.strokeRound(x0, by, bw, bh, 7,
         light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)', 1.4);
     };
 
     if (finished) {
       // 最后一跳预览完：持仓只留「卖」，空仓只留「→」，再点一下才进结算
       face(bx, holdingF ? paintSell : paintBuy, false);
-      this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 11 : 13,
+      this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 9.5 : 11,
         C.white, 'center', 'bold');
       if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 2, y: by - 2, w: bw + 4, h: bh + 4 };
       if (disabled) ctx.restore();
@@ -3977,13 +3991,13 @@ class Game {
     }
 
     face(bx, holding ? paintSell : paintBuy, false);
-    this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 11,
+    this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 9.5,
       C.white, 'center', 'bold');
     if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 2, y: by - 2, w: bw + 4, h: bh + 4 };
 
     const ax = bx + bw + gap;
     face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
-    this.textM('→', ax + bw / 2, by + bh / 2, 13,
+    this.textM('→', ax + bw / 2, by + bh / 2, 11,
       LT ? '#E0574F' : C.text, 'center', 'bold');
     if (!disabled) this.hit.skip = { x: ax - 2, y: by - 2, w: bw + 4, h: bh + 4 };
     if (disabled) ctx.restore();
@@ -4005,9 +4019,11 @@ class Game {
     ctx.beginPath(); ctx.moveTo(g.x + g.padL, cy); ctx.lineTo(g.x + g.padL + g.pw, cy); ctx.stroke();
     ctx.setLineDash && ctx.setLineDash([]);
 
-    // 右侧价格标签
-    this.fillRound(g.x + g.padL + g.pw - 40, cy - 8, 42, 15, 4, P.tag);
-    this.text(c.close.toFixed(2), g.x + g.padL + g.pw - 19, cy - 7, 8, P.tagInk, 'center', 'bold');
+    // 价格标签默认贴在左侧刻度轴上，不再挡住右侧最新几根 K 线
+    const tagW = 40, tagH = 15;
+    const tagX = g.x + 3;
+    this.fillRound(tagX, cy - tagH / 2, tagW, tagH, 4, P.tag);
+    this.text(c.close.toFixed(2), tagX + tagW / 2, cy - 7, 8, P.tagInk, 'center', 'bold');
 
     // 顶部信息块：只留开高低收，日期不显示（位置让给行情数字）
     const up = c.close >= c.open;

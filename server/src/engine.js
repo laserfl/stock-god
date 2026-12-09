@@ -332,16 +332,32 @@ function calculateResult(run) {
     return avgPrice(group[group.length - 1]);
   });
   let maxReturnPct = 0;
+  let minReturnPct = 0;
   for (let i = 0; i < ends.length; i++) {
     for (let j = i + 1; j < ends.length; j++) {
-      maxReturnPct = Math.max(maxReturnPct, (ends[j] - ends[i]) / ends[i] * 100);
+      const v = (ends[j] - ends[i]) / ends[i] * 100;
+      if (v > maxReturnPct) maxReturnPct = v;
+      if (v < minReturnPct) minReturnPct = v;
     }
   }
   maxReturnPct = round(maxReturnPct, 2);
+  minReturnPct = round(minReturnPct, 2);
 
+  // 星级口径（用户定）：
+  //   正收益：按「本段最优收益」折算，最优＝5 星，0.00% 只给 1 星；
+  //   负收益：按「本段最大亏损」折算 0~2 星，小亏还有 1-2 星，只有做到最差才是 0 星；
+  //   本段没有任何正收益机会时，保本给 2 星封顶。
   let stars = 0;
-  if (returnPct > 0 && maxReturnPct > 0) {
-    stars = clamp(Math.round(returnPct / maxReturnPct * 5), 1, 5);
+  if (returnPct >= 0) {
+    if (maxReturnPct > 0) {
+      const r = returnPct / maxReturnPct;
+      stars = r >= 1 ? 5 : clamp(Math.round(r * 5), 1, 5);
+    } else {
+      stars = 2;
+    }
+  } else if (minReturnPct < 0) {
+    const lr = Math.min(1, returnPct / minReturnPct);
+    stars = clamp(Math.round((1 - lr) * 2), 0, 2);
   }
 
   return {
