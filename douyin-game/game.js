@@ -3944,46 +3944,47 @@ class Game {
     const bx = g.plotLeft + g.pw - totalW - 8;
     const by = g.mainBot - bh - 8;
 
-    // 背板：上面只留持仓状态，不写资金——「空仓 · X万」太抢眼，也没用
-    this.fillRound(bx - 7, by - 16, totalW + 14, bh + 24, 10, LT ? 'rgba(255,252,249,.78)' : 'rgba(9,15,27,.74)');
-    this.strokeRound(bx - 7, by - 16, totalW + 14, bh + 24, 10, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
-    const stateTxt = finished ? (holdingF ? '最后一跳 · 持仓中' : '最后一跳 · 空仓') : (holding ? '持仓中' : '空仓');
-    this.textM(stateTxt, bx + totalW / 2, by - 8, 7.5, LT ? 'rgba(150,108,90,.95)' : 'rgba(255,255,255,.60)', 'center');
+    // 背板：只托住按钮，不再写任何状态文字（「空仓」「最后一跳 · 持仓中」都不要）
+    this.fillRound(bx - 5, by - 5, totalW + 10, bh + 10, 9, LT ? 'rgba(255,252,249,.78)' : 'rgba(9,15,27,.74)');
+    this.strokeRound(bx - 5, by - 5, totalW + 10, bh + 10, 9, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
 
-    const cTop = holding ? '#4FA6D2' : '#F4725E';
-    const cBot = holding ? '#2E93CC' : '#E0574F';
+    // 买=红、卖=绿（全站统一）；请求中整组淡化，不再闪一层白
+    const paintBuy = ['#F4725E', '#E0574F'];
+    const paintSell = ['#5FCB86', '#2E9E5C'];
+    if (disabled) { ctx.save(); ctx.globalAlpha = 0.55; }
     const face = (x0, paint, light) => {
       this.fillRound(x0 + 1, by + 2, bw, bh, 8, LT ? 'rgba(120,30,20,.14)' : 'rgba(10,4,28,.4)');
-      if (disabled) this.fillRound(x0, by, bw, bh, 8, LT ? 'rgba(255,255,255,.82)' : 'rgba(255,255,255,.12)');
-      else if (light) this.fillRound(x0, by, bw, bh, 8, paint);
+      if (light) this.fillRound(x0, by, bw, bh, 8, paint);
       else {
         const grd = ctx.createLinearGradient(x0, by, x0, by + bh);
         grd.addColorStop(0, paint[0]); grd.addColorStop(1, paint[1]);
         this.fillRound(x0, by, bw, bh, 8, grd);
       }
       this.strokeRound(x0, by, bw, bh, 8,
-        disabled ? 'rgba(150,146,142,.40)' : (light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)'), 1.4);
+        light ? 'rgba(232,64,44,.32)' : 'rgba(255,255,255,.90)', 1.4);
     };
 
     if (finished) {
       // 最后一跳预览完：持仓只留「卖」，空仓只留「→」，再点一下才进结算
-      face(bx, [cTop, cBot], false);
+      face(bx, holdingF ? paintSell : paintBuy, false);
       this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 11 : 13,
-        disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
+        C.white, 'center', 'bold');
       if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
+      if (disabled) ctx.restore();
       return;
     }
 
-    face(bx, [cTop, cBot], false);
+    face(bx, holding ? paintSell : paintBuy, false);
     this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 11,
-      disabled ? (LT ? 'rgba(120,116,112,.55)' : 'rgba(255,255,255,.45)') : C.white, 'center', 'bold');
+      C.white, 'center', 'bold');
     if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
 
     const ax = bx + bw + gap;
     face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
     this.textM('→', ax + bw / 2, by + bh / 2, 13,
-      disabled ? (LT ? 'rgba(120,116,112,.50)' : 'rgba(255,255,255,.30)') : (LT ? '#E0574F' : C.text), 'center', 'bold');
+      LT ? '#E0574F' : C.text, 'center', 'bold');
     if (!disabled) this.hit.skip = { x: ax - 4, y: by - 5, w: bw + 8, h: bh + 10 };
+    if (disabled) ctx.restore();
   }
 
   // 十字星：点/拖 K 线区，显示这一根的价格与日期
