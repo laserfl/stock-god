@@ -3577,14 +3577,18 @@ class Game {
     const infoH = 14;
     const innerTop = y + 4 + topH + infoH;
     const innerH = h - (innerTop - y) - 6;
-    const paneH = hasPane ? Math.round(innerH * 0.25) : 0;
-    const mainH = hasPane ? Math.round(innerH * 0.5) : Math.round((innerH - 4) * 0.75);
-    const volH = innerH - mainH - paneH - (hasPane ? 8 : 4);
+    // 主图与下方（副图/成交量）之间留一条操作带：买 / → 按钮放这里，不再压在 K 线上
+    const opH = 27;
+    const bodyH = innerH - opH;
+    const paneH = hasPane ? Math.round(bodyH * 0.25) : 0;
+    const mainH = hasPane ? Math.round(bodyH * 0.5) : Math.round((bodyH - 4) * 0.75);
+    const volH = bodyH - mainH - paneH - (hasPane ? 8 : 4);
     const mainTop = innerTop;
     const mainBot = mainTop + mainH;
     this.chartMainBottom = mainBot;
-    const paneTop = mainBot + 4;
-    const volTop = hasPane ? paneTop + paneH + 4 : mainBot + 4;
+    this.chartOpTop = mainBot;
+    const paneTop = mainBot + opH;
+    const volTop = hasPane ? paneTop + paneH + 4 : mainBot + opH;
     const volBot = volTop + volH;
     const padL = 34, padR = 8;
     const chartX = x + 2;
@@ -3942,12 +3946,10 @@ class Game {
     const bw = 32, bh = 19, gap = 6;
     const totalW = finished ? bw : bw * 2 + gap;
     const bx = g.plotLeft + g.pw - totalW - 8;
-    const by = g.mainBot - bh - 8;
+    // 落在 K 线区与指标区之间的操作带里：距 K 线底部 5px，不再遮挡行情
+    const by = g.mainBot + 5;
 
-    // 背板：只托住按钮，不再写任何状态文字（「空仓」「最后一跳 · 持仓中」都不要）
-    this.fillRound(bx - 5, by - 5, totalW + 10, bh + 10, 9, LT ? 'rgba(255,252,249,.78)' : 'rgba(9,15,27,.74)');
-    this.strokeRound(bx - 5, by - 5, totalW + 10, bh + 10, 9, LT ? 'rgba(232,64,44,.20)' : 'rgba(255,255,255,.16)', 1);
-
+    // 不再垫背板：两个按钮直接落在操作带上
     // 买=红、卖=绿（全站统一）；请求中整组淡化，不再闪一层白
     const paintBuy = ['#F4725E', '#E0574F'];
     const paintSell = ['#5FCB86', '#2E9E5C'];
@@ -3969,7 +3971,7 @@ class Game {
       face(bx, holdingF ? paintSell : paintBuy, false);
       this.textM(holdingF ? '卖' : '→', bx + bw / 2, by + bh / 2, holdingF ? 11 : 13,
         C.white, 'center', 'bold');
-      if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
+      if (!disabled) this.hit[holdingF ? 'sell' : 'skip'] = { x: bx - 2, y: by - 2, w: bw + 4, h: bh + 4 };
       if (disabled) ctx.restore();
       return;
     }
@@ -3977,13 +3979,13 @@ class Game {
     face(bx, holding ? paintSell : paintBuy, false);
     this.textM(holding ? '卖' : '买', bx + bw / 2, by + bh / 2, 11,
       C.white, 'center', 'bold');
-    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 4, y: by - 5, w: bw + 8, h: bh + 10 };
+    if (!disabled) this.hit[holding ? 'sell' : 'buy'] = { x: bx - 2, y: by - 2, w: bw + 4, h: bh + 4 };
 
     const ax = bx + bw + gap;
     face(ax, LT ? 'rgba(255,244,241,.97)' : 'rgba(255,255,255,.14)', true);
     this.textM('→', ax + bw / 2, by + bh / 2, 13,
       LT ? '#E0574F' : C.text, 'center', 'bold');
-    if (!disabled) this.hit.skip = { x: ax - 4, y: by - 5, w: bw + 8, h: bh + 10 };
+    if (!disabled) this.hit.skip = { x: ax - 2, y: by - 2, w: bw + 4, h: bh + 4 };
     if (disabled) ctx.restore();
   }
 
