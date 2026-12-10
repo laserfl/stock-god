@@ -81,9 +81,20 @@ function normalizeStepBars(stepBars, totalBars) {
   return defaultStepBars(totalBars, 5);
 }
 
+// 开始日期落在所有 K 线之后：把实际取到的范围告诉用户，别只说“往前挪”。
+// 停牌、退市、未上市在数据上都表现为“这一天之后没有K线”，提示词要说清楚。
+function noTradeAfter(candles, start) {
+  const first = candles[0] && candles[0].date;
+  const last = candles[candles.length - 1] && candles[candles.length - 1].date;
+  return Object.assign(new Error(
+    `所选开始日期 ${start} 之后没有该股的交易数据：实际取到 ${first} ~ ${last}，最后一根是 ${last}。` +
+    `该股在这段时间可能停牌、退市或尚未上市，请把开始日期调到 ${last} 之前`
+  ), { status: 400, actualFirst: first, actualLast: last });
+}
+
 function sliceWindow(candles, start, end, before, stepBars) {
   const a = candles.findIndex(c => c.date >= start);
-  if (a < 0) throw Object.assign(new Error('开始日期晚于取到的最后一根 K 线，请把日期往前挪'), { status: 400 });
+  if (a < 0) throw noTradeAfter(candles, start);
   let b = -1;
   for (let i = a; i < candles.length; i++) {
     if (candles[i].date <= end) b = i;
@@ -114,13 +125,13 @@ const MIN_BEFORE = 8;
 
 function sliceWindowInside(candles, start, end, stepBars, historyBars) {
   const a = candles.findIndex(c => c.date >= start);
-  if (a < 0) throw Object.assign(new Error('开始日期晚于取到的最后一根 K 线，请把日期往前挪'), { status: 400 });
+  if (a < 0) throw noTradeAfter(candles, start);
   let b = -1;
   for (let i = a; i < candles.length; i++) {
     if (candles[i].date <= end) b = i;
     else break;
   }
-  if (b < a) throw Object.assign(new Error('所选日期区间内没有交易日（该股当时可能还没上市或长期停牌），请换日期或换股票'), { status: 400 });
+  if (b < a) throw Object.assign(new Error(`所选日期区间 ${start} ~ ${end} 内没有交易日（实际取到 ${candles[0] && candles[0].date} ~ ${candles[candles.length - 1] && candles[candles.length - 1].date}，该股当时可能停牌、退市或还没上市），请换日期或换股票`), { status: 400 });
   const windowBars = b - a + 1;
   const hasSteps = typeof stepBars === 'string'
     ? stepBars.trim().length > 0
@@ -363,6 +374,12 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     }, null, 2) + '\n', 'utf8');
   }
 
+  // 实际数据范围：开始/结束只是请求区间，停牌股的实际最后一根可能远早于 end，
+  // 不把这件事显式告诉后台，用户就会觉得“改了结束日期图却没变”是 bug
+  const actualFirst = parsed.candles[0].date;
+  const actualLast = parsed.candles[parsed.candles.length - 1].date;
+  const tailGap = end > actualLast ? { end, lastDate: actualLast } : null;
+
   return {
     code: String(code),
     symbol: raw.symbol,
@@ -371,6 +388,9 @@ async function preview({ code, start, end, before = 20, frames = 5, stepBars, in
     attempts: raw.attempts || [],
     start,
     end,
+    actualFirst,
+    actualLast,
+    tailGap,
     before: win.beforeN,
     layout: inside ? 'inside' : 'legacy',
     windowBars: win.windowBars || win.play.length,

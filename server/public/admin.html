@@ -1017,10 +1017,15 @@ async function doPreview() {
     if (!$('fName').value.trim()) $('fName').value = r.suggestedName;
     $('stockBadge').textContent = r.stockName + ' · ' + r.start + ' ~ ' + r.end;
     $('dataMeta').textContent = '总 K 线 ' + r.windowBars + ' 根 · 前置展示 ' + r.before + ' 根 · 可决策 ' + r.totalBars +
-      ' 根 · 决策 ' + r.stepBars.length + ' 跳（' + r.stepBars.join('+') + '） · 标的 ' + r.symbol + ' · 数据源 ' + (r.source || '—');
+      ' 根 · 决策 ' + r.stepBars.length + ' 跳（' + r.stepBars.join('+') + '） · 实际数据 ' + r.actualFirst + ' ~ ' + r.actualLast +
+      ' · 标的 ' + r.symbol + ' · 数据源 ' + (r.source || '—');
     drawChart(r.candles, r.play, r);
     renderIndicators(r);
-    setStatus('status', '抓取成功，可保存', 'ok');
+    if (r.tailGap) {
+      setStatus('status', '抓取成功，但该股最后一根是 ' + r.tailGap.lastDate + '，结束日期再往后调图表不会变（停牌/退市/区间无交易）', 'ok');
+    } else {
+      setStatus('status', '抓取成功，可保存', 'ok');
+    }
   } catch (e) {
     setStatus('status', '抓取失败', 'err');
     showErr(e.message);
